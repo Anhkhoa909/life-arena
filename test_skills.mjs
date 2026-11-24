@@ -762,6 +762,28 @@ console.log('\n[Trận] Bot né chiêu');
   check('Pháo Thạch: 3 viên đá chung 1 lần tung xu né', new Set(hazardsAfter('golem', 'X').map(h => h.ref)).size === 1);
   check('Dậm Đất / Gầm Thét (tức thời) không khai báo', hazardsAfter('brawler', 'X').length === 0 && hazardsAfter('brawler', 'C').length === 0);
   check('mọi độ khó né 50%', ['easy', 'normal', 'hard'].every(d => BOT_DIFFICULTY[d].dodgeChance === 0.5));
+  // Mặt Trời có vệt báo -> bot phản xạ như người; đạn bay nhanh vẫn phản xạ nhanh
+  check('Mặt Trời là chiêu có vệt báo, Phi Giáo thì không', hazardsAfter('tyrant', 'C')[0].telegraph === true && !hazardsAfter('tyrant', 'Z')[0].telegraph);
+  check('phản xạ với chiêu có vệt báo chậm hơn đạn bay', ['easy', 'normal', 'hard'].every(d => BOT_DIFFICULTY[d].telegraphReaction > BOT_DIFFICULTY[d].dodgeReaction));
+  {
+    const scene = new THREE.Scene();
+    const world = new World();
+    const ty = world.add(new SunTyrant(scene, { team: 'blue' }));
+    const def = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    def.position.set(0, 0, -12);
+    const bot = new BotController(def, world, 'normal');
+    bot.cfg = { ...bot.cfg, dodgeChance: 1 };
+    bot.engaged = true; bot.reactTimer = 99; bot.skillGap = 99;
+    ty.castSkill('C', def.position.clone(), null, world, null);
+    const dt = 1 / 60;
+    let movedAt = null;
+    const z0 = def.position.clone();
+    for (let t = 0; t < 0.6; t += dt) {
+      ty.update(dt, null, world, null); def.update(dt, null, world, null); bot.update(dt, null); world.update(dt);
+      if (movedAt === null && horizontalDistance(def.position, z0) > 0.05) movedAt = t;
+    }
+    check(`bot chỉ bắt đầu chạy khỏi Mặt Trời sau ~${BOT_DIFFICULTY.normal.telegraphReaction}s`, movedAt !== null && movedAt >= BOT_DIFFICULTY.normal.telegraphReaction - 0.02, `(chạy lúc ${movedAt?.toFixed(2)}s)`);
+  }
 }
 {
   // Bot (đứng yên, không ra chiêu) bị bắn 1 chiêu; dodgeChance ép 0 hoặc 1
@@ -1536,7 +1558,7 @@ console.log('\n[Hộ Vệ] Z ở sảnh - cõng hình nhân tập');
   check('hết Z thì quăng hình nhân xuống đất', dummy.carriedBy === null && dummy.position.y === 0);
 }
 
-console.log('\n[Hộ Vệ] X - Pháo Thạch lăn ra rồi cuộn về');
+console.log('\n[Hộ Vệ] X - Pháo Thạch lăn ra rồi thành tường đá');
 {
   const { scene, world, g } = golemArena();
   const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
@@ -1544,11 +1566,53 @@ console.log('\n[Hộ Vệ] X - Pháo Thạch lăn ra rồi cuộn về');
   check('tung được X', g.castSkill('X', new THREE.Vector3(0, 0, -20), null, world, null));
   check('lăn ra 3 viên', g.boulders.length === 3);
   runAll(world, [g], 0.4);
-  check(`viên giữa trúng khi lăn ra -${GX.damage}`, foe.health.current === CHAMPION.maxHp - GX.damage, `(hp: ${foe.health.current})`);
-  check('trúng thì được TÁT (ô X sẵn sàng)', g.slapTimer > 0 && g.getCooldown('X') === 0 && g.canCast('X'));
-  runAll(world, [g], 1.5);
-  check(`cuộn về trúng thêm lần nữa (-${GX.damage * 2})`, foe.health.current === CHAMPION.maxHp - GX.damage * 2, `(hp: ${foe.health.current})`);
-  check('đá đã về hết', g.boulders.length === 0);
+  check(`trúng 1 lần dù 3 viên -${GX.damage}`, foe.health.current === CHAMPION.maxHp - GX.damage, `(hp: ${foe.health.current})`);
+  check('trúng thì được VẬT (ô X sẵn sàng)', g.slapTimer > 0 && g.getCooldown('X') === 0 && g.canCast('X'));
+  const mid = g.boulders.find(b => Math.abs(b.dir.x) < 0.01);
+  check('trúng rồi đá vẫn lăn xuyên qua', mid.phase === 'roll' && mid.holder.position.z < -6);
+  runAll(world, [g], 1.0);
+  check('không cuộn về: 3 viên đều thành tường', g.boulders.length === 3 && g.boulders.every(b => b.phase === 'wall') && world.obstacles.length === 3);
+  check('tường dựng SAU LƯNG mục tiêu (phía xa Hộ Vệ)', mid.holder.position.z < foe.position.z - 3, `(đá z ${mid.holder.position.z.toFixed(1)}, địch z ${foe.position.z.toFixed(1)})`);
+  // Khe giữa 2 tảng đá cạnh nhau hẹp hơn thân tướng -> không lách qua được
+  const walls = [...world.obstacles].sort((a, b) => a.x - b.x);
+  const gap = Math.hypot(walls[1].x - walls[0].x, walls[1].z - walls[0].z) - 2 * GX.wallRadius;
+  check('khe giữa các tảng đá hẹp hơn thân tướng', gap < 2 * CHAMPION.hitRadius, `(khe ${gap.toFixed(2)}m)`);
+  check('không trúng thêm lần nào', foe.health.current === CHAMPION.maxHp - GX.damage);
+  runAll(world, [g], GX.wallDuration);
+  check(`sau ${GX.wallDuration}s tường đá biến mất`, g.boulders.length === 0 && world.obstacles.length === 0);
+}
+{
+  // Tường đá chặn đường cả 2 phe (đứng dưới đất); đang bay qua thì không chặn
+  const { scene, world, g } = golemArena();
+  g.castSkill('X', new THREE.Vector3(0, 0, -20), null, world, null);
+  runAll(world, [g], 1.0);
+  const mid = g.boulders.find(b => Math.abs(b.dir.x) < 0.01).holder.position.clone();
+  check(`viên giữa dừng ở hết tầm ${GX.range}m`, Math.abs(mid.z + GX.range + 1.6) < 1);
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  foe.position.set(mid.x, 0, mid.z - 4);
+  const dt = 1 / 60;
+  for (let t = 0; t < 1.5; t += dt) {
+    foe.applyMovement(new THREE.Vector3(0, 0, 1), true, false, dt); // chạy thẳng vào đá
+    foe.update(dt, null, world, null);
+    world.update(dt);
+    world.resolveCollisions();
+  }
+  check('kẻ địch không xuyên qua được tường đá', foe.position.z < mid.z, `(z ${foe.position.z.toFixed(1)}, đá ${mid.z.toFixed(1)})`);
+  // Hộ Vệ cũng bị chặn
+  g.position.set(mid.x, 0, mid.z + 4);
+  for (let t = 0; t < 1.5; t += dt) {
+    g.applyMovement(new THREE.Vector3(0, 0, -1), true, false, dt);
+    g.update(dt, null, world, null);
+    world.update(dt);
+    world.resolveCollisions();
+  }
+  check('Hộ Vệ cũng bị tường đá chặn', g.position.z > mid.z);
+  // Đang ở trên cao (nhảy / bị hất) thì không bị chặn
+  const flier = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  flier.position.set(mid.x + 0.3, 3, mid.z);
+  world.resolveCollisions();
+  check('đang ở trên cao thì bay qua được', Math.abs(flier.position.x - (mid.x + 0.3)) < 1e-9);
+  check('đá đã dừng không còn là đòn né được', g.dodgeHazards().length === 0);
 }
 {
   const { scene, world, g } = golemArena();
@@ -1560,30 +1624,33 @@ console.log('\n[Hộ Vệ] X - Pháo Thạch lăn ra rồi cuộn về');
   check('viên lệch bên trúng mục tiêu lệch góc', left.health.current < CHAMPION.maxHp);
 }
 
-console.log('\n[Hộ Vệ] X lần 2 - TÁT gạt sang một bên');
+console.log('\n[Hộ Vệ] X lần 2 - VẬT quật ra sau lưng');
 {
   const { scene, world, g } = golemArena();
-  const f1 = world.add(new RobloxCharacter(scene, { team: 'red' }));
-  const f2 = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  const minion = world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(0, 0, -2.5)));
   const behind = world.add(new RobloxCharacter(scene, { team: 'red' }));
-  f1.position.set(-1.5, 0, -4);
-  f2.position.set(1.5, 0, -4);
-  behind.position.set(0, 0, 5);
+  foe.position.set(1.5, 0, -4);
+  behind.position.set(0, 0, 8);
   g.slapTimer = GX.slapWindow;
   const mana = g.mana.current;
-  check('tát được', g.castSkill('X', new THREE.Vector3(0, 0, -10), null, world, null));
-  check('tát không tốn năng lượng, dùng hết lượt tát', g.mana.current === mana && g.slapTimer === 0);
-  check(`trúng cả 2 kẻ địch phía trước -${GX.slapDamage}`, f1.health.current === CHAMPION.maxHp - GX.slapDamage && f2.health.current === CHAMPION.maxHp - GX.slapDamage);
-  check('sau lưng không bị tát', behind.health.current === CHAMPION.maxHp);
-  const x1 = f1.position.x, x2 = f2.position.x;
-  runAll(world, [f1, f2], 0.4);
-  check('cả 2 bị gạt về cùng một bên', (f1.position.x - x1) * (f2.position.x - x2) > 0 && Math.abs(f1.position.x - x1) > 2, `(dx: ${(f1.position.x - x1).toFixed(1)}, ${(f2.position.x - x2).toFixed(1)})`);
+  check('vật được', g.castSkill('X', new THREE.Vector3(0, 0, -10), null, world, null));
+  check('vật không tốn năng lượng, dùng hết lượt', g.mana.current === mana && g.slapTimer === 0);
+  check(`túm tướng (ưu tiên hơn lính đứng gần hơn) -${GX.slapDamage}`, foe.health.current === CHAMPION.maxHp - GX.slapDamage && minion.health.current === minion.health.max);
+  check('chỉ túm 1 mục tiêu, sau lưng không sao', behind.health.current === CHAMPION.maxHp);
+  check('đang bay thì bị khống chế', !foe.canAct);
+  runAll(world, [g, foe], GX.throwTime + 0.02);
+  check(`bị quật ra sau lưng Hộ Vệ ~${GX.throwDistance}m`, Math.abs(foe.position.z - GX.throwDistance) < 0.3 && foe.position.y === 0, `(z: ${foe.position.z.toFixed(2)})`);
+  check(`tiếp đất còn choáng ~${GX.throwStun}s`, foe.status.isStunned);
+  runAll(world, [g, foe], GX.throwStun + 0.05);
+  check('hết choáng thì hành động được', foe.canAct);
+  check('Hộ Vệ không bị trói, đi lại được', g.canAct);
 }
 {
   const { world, g } = golemArena();
   g.castSkill('X', new THREE.Vector3(0, 0, -20), null, world, null);
   runAll(world, [g], 2.0);
-  check('trượt thì không được tát', g.slapTimer === 0 && g.getCooldown('X') > 0);
+  check('trượt thì không được vật', g.slapTimer === 0 && g.getCooldown('X') > 0);
 }
 
 console.log('\n[Hộ Vệ] C - Hoá Đá');
@@ -1629,7 +1696,8 @@ console.log('\n[Tiễn Nữ] Chỉ số');
   const { ar } = archerArena();
   check(`máu ${ARCHER_STATS.maxHp}, năng lượng ${ARCHER_STATS.maxMana}`, ar.health.max === ARCHER_STATS.maxHp && ar.mana.max === ARCHER_STATS.maxMana);
   check('hồi chiêu mọi chiêu ≤ 8s', ['Z', 'X', 'C'].every(k => ARCHER_SKILLS[k].cooldown <= 8));
-  check('tầm bắn xa nhất game', AM.range > MAGE_SKILLS.M1.range);
+  // 12 -> 11m: bằng Pháp Sư để Pháp Sư không bị khắc chế cứng (bắn xa hơn lại đau hơn)
+  check('tầm bắn không vượt Pháp Sư', AM.range <= MAGE_SKILLS.M1.range);
 }
 
 console.log('\n[Tiễn Nữ] Bắn tên + nội tại Tên Cắm');
@@ -1855,6 +1923,27 @@ console.log('\n[Chỉ báo] Dựng được vùng ngắm cho cả 5 tướng');
     }
   } catch (e) { ok = false; console.log(e); }
   check('không lỗi', ok);
+}
+
+console.log('\n[Tên] Tên riêng · danh hiệu, tên chiêu');
+{
+  const { CHAMPIONS, champLabel } = await import('./src/skillConfig.js');
+  const all = Object.values(CHAMPIONS);
+  check('mọi tướng có tên riêng & danh hiệu', all.every(c => c.name && c.title));
+  check('mọi chiêu có tên', all.every(c => c.basic.name && ['Z', 'X', 'C'].every(k => c.skills[k].name)));
+  check('tên tướng không trùng tên chiêu', all.every(c => !['Z', 'X', 'C'].some(k => c.skills[k].name === c.name)));
+  check('Bạo Quân hiệu Thiên Vương', champLabel(CHAMPIONS.tyrant) === 'Thiên Cung Bạo Quân · Thiên Vương');
+  check('chỉ Bạo Quân mang chữ "Vương" trong danh hiệu', all.filter(c => c.title.includes('Vương')).map(c => c.id).join() === 'tyrant');
+  check('chiêu cuối Bạo Quân: thường / đủ Thiên Quang', CHAMPIONS.tyrant.skills.C.name === 'Liệt Nhật Thiên Phạt' && CHAMPIONS.tyrant.skills.C.empoweredName === 'Thiên Vương Phán Quyết');
+  check('Hộ Vệ: Z là Bắt Cóc, X lần 2 là Thạch Thủ Quật', CHAMPIONS.golem.skills.Z.name === 'Bắt Cóc' && CHAMPIONS.golem.skills.X.recastName === 'Thạch Thủ Quật');
+  // Bắn tia đủ Thiên Quang thì báo cho giao diện
+  const ty = new SunTyrant(new THREE.Scene(), { team: 'blue' });
+  const fired = [];
+  ty.onBeamFire = (e) => fired.push(e);
+  ty.radiance = TYRANT_SKILLS.PASSIVE.maxLevel;
+  ty.castSkill('C', new THREE.Vector3(0, 0, -10), null, [], null);
+  for (let t = 0; t < TYRANT_SKILLS.C.chargeTime + 0.1; t += 1 / 60) ty.update(1 / 60, null, [], null);
+  check('bắn tia đủ Thiên Quang: báo giao diện hiện "Thiên Vương Phán Quyết"', fired.length === 1 && fired[0] === true);
 }
 
 console.log(`\nKết quả: ${passed} đạt, ${failed} lỗi`);

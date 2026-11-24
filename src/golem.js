@@ -9,8 +9,8 @@ import { lineHazard } from './hazards.js';
 // ========================================================
 // TƯỚNG 4: THẠCH GIÁP HỘ VỆ (đỡ đòn, 4200 máu, chạy chậm)
 //  Z - Cõng Chạy : tăng tốc chạy trốn; có đồng đội đứng gần thì cõng họ chạy cùng
-//  X - Pháo Thạch: lăn 3 viên đá hình quạt rồi cuộn về; trúng thì bấm X lần nữa = TÁT
-//                  gạt hết kẻ địch phía trước sang một bên
+//  X - Pháo Thạch: lăn 3 viên đá hình quạt, dừng lại thành tường đá chắn đường;
+//                  trúng thì bấm X lần nữa = VẬT: túm kẻ địch phía trước quật ra sau lưng
 //  C - Hoá Đá    : hoá đá MỌI đơn vị trong vùng (kể cả bản thân) 3 giây, vẫn nhận sát thương
 // ========================================================
 
@@ -34,7 +34,7 @@ export class StoneGolem extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
     super(scene, {
-      name: 'Thạch Giáp Hộ Vệ',
+      name: 'Bàn Thạch',
       ...opts,
       kit: GOLEM_SKILLS,
       stats: GOLEM_STATS,
@@ -46,7 +46,7 @@ export class StoneGolem extends RobloxCharacter {
     this.runTimer = 0;          // > 0: đang Cõng Chạy (tăng tốc)
     this.carried = null;        // đồng đội đang được cõng
     this.boulders = [];         // đá Pháo Thạch đang lăn
-    this.slapTimer = 0;         // > 0: được TÁT (dùng lại X)
+    this.slapTimer = 0;         // > 0: được VẬT (dùng lại X)
     this.shells = [];           // vỏ đá bọc các đơn vị bị hoá đá
     this.effects = [];
   }
@@ -136,7 +136,7 @@ export class StoneGolem extends RobloxCharacter {
     return this.runTimer > 0 ? 1 + GOLEM_SKILLS.Z.speedBonus : 1;
   }
 
-  // TÁT: lần dùng lại X không tính hồi chiêu & năng lượng
+  // VẬT: lần dùng lại X không tính hồi chiêu & năng lượng
   getCooldown(key) {
     if (key === 'X' && this.slapTimer > 0) return 0;
     return super.getCooldown(key);
@@ -262,10 +262,9 @@ export class StoneGolem extends RobloxCharacter {
     this.castPoseTimer = 0.25;
 
     const base = Math.atan2(dir.x, dir.z);
-    // Dùng chung cho cả 3 viên: mỗi mục tiêu chỉ trúng tối đa 1 lần khi lăn ra + 1 lần khi cuộn về
-    // (3 viên để phủ rộng, không phải để dồn sát thương khi đứng sát)
+    // Dùng chung cho cả 3 viên: mỗi mục tiêu chỉ trúng tối đa 1 lần
+    // (3 viên để phủ rộng & dựng tường, không phải để dồn sát thương khi đứng sát)
     const hitOut = new Set();
-    const hitBack = new Set();
     for (const off of [-cfg.spread, 0, cfg.spread]) {
       const a = base + off;
       const d = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
@@ -277,7 +276,7 @@ export class StoneGolem extends RobloxCharacter {
       rock.castShadow = true;
       holder.add(rock);
       this.scene.add(holder);
-      this.boulders.push({ holder, rock, dir: d, traveled: 0, phase: 'out', hitOut, hitBack });
+      this.boulders.push({ holder, rock, dir: d, traveled: 0, phase: 'roll', hitOut, wall: null, wallTimer: 0 });
     }
 
     soundFX.playEarthStomp();
@@ -287,58 +286,75 @@ export class StoneGolem extends RobloxCharacter {
 
   updateBoulder(b, i, dt, vfx, targets) {
     const cfg = GOLEM_SKILLS.X;
-    let step;
-    if (b.phase === 'out') {
-      step = cfg.speed * dt;
-      b.holder.position.addScaledVector(b.dir, step);
-      b.traveled += step;
-      if (b.traveled >= cfg.range) b.phase = 'back';
-    } else {
-      // Cuộn về phía Hộ Vệ (bám theo vị trí hiện tại)
-      const to = new THREE.Vector3(this.position.x - b.holder.position.x, 0, this.position.z - b.holder.position.z);
-      const d = to.length();
-      step = cfg.speed * 1.15 * dt;
-      if (d <= Math.max(step, 1.4) || this.isDead) { this.removeBoulder(i); return; }
-      b.dir.copy(to.multiplyScalar(1 / d));
-      b.holder.rotation.y = Math.atan2(b.dir.x, b.dir.z);
-      b.holder.position.addScaledVector(b.dir, step);
+
+    // Đã thành tảng đá chắn đường: đứng yên tới hết giờ, cuối cùng lún xuống đất rồi biến mất
+    if (b.phase === 'wall') {
+      b.wallTimer -= dt;
+      if (b.wallTimer < 0.4) b.holder.position.y = cfg.wallRadius * (Math.max(0, b.wallTimer) / 0.4 * 1.3 - 0.3);
+      if (b.wallTimer <= 0) this.removeBoulder(i);
+      return;
     }
+
+    const step = cfg.speed * dt;
+    b.holder.position.addScaledVector(b.dir, step);
+    b.traveled += step;
     b.rock.rotation.x += step / cfg.hitRadius; // lăn
 
-    const hitSet = b.phase === 'out' ? b.hitOut : b.hitBack;
+    // Trúng kẻ địch: sát thương (mỗi mục tiêu 1 lần dù 3 viên), đá lăn xuyên qua
     for (const t of this.getSkillTargets(targets)) {
-      if (hitSet.has(t)) continue;
+      if (b.hitOut.has(t)) continue;
       if (this.world && !this.world.canSee(this.team, t)) continue;
       const r = t.hitRadius ?? CHAMPION.hitRadius;
       if (horizontalDistance(b.holder.position, t.position) > cfg.hitRadius + r) continue;
-      hitSet.add(t);
+      b.hitOut.add(t);
       t.takeDamage(cfg.damage, 'skill', this);
       soundFX.playHitImpact(false);
       if (vfx) vfx.spawnHitSparks(b.holder.position.clone());
-      if (!this.isDead) this.slapTimer = cfg.slapWindow; // trúng -> được TÁT
+      if (!this.isDead) this.slapTimer = cfg.slapWindow; // trúng -> được VẬT
     }
+
+    // Hết đà hoặc chạm mép bản đồ -> dựng thành tường đá
+    const p = b.holder.position;
+    const edge = this.world && (Math.abs(p.x) > this.world.bounds.halfWidth - cfg.wallRadius ||
+      Math.abs(p.z) > this.world.bounds.halfLength - cfg.wallRadius);
+    if (edge || b.traveled >= cfg.range) this.settleBoulder(b);
   }
 
-  // Chiêu né được: 3 viên đá Pháo Thạch (lăn ra, rồi cuộn về phía Hộ Vệ)
+  // Viên đá dừng lại, phình to thành vật cản chặn đường (cả 2 phe) trong wallDuration giây
+  settleBoulder(b) {
+    const cfg = GOLEM_SKILLS.X;
+    b.phase = 'wall';
+    b.wallTimer = cfg.wallDuration;
+    this.world?.clampToBounds(b.holder.position, cfg.wallRadius);
+    b.holder.position.y = cfg.wallRadius;
+    b.rock.scale.setScalar(cfg.wallRadius);
+    b.wall = { x: b.holder.position.x, z: b.holder.position.z, radius: cfg.wallRadius };
+    this.world?.obstacles.push(b.wall);
+    this.spawnRing(b.holder.position.clone(), cfg.wallRadius + 0.8, 0.3, 0xd8c9b0);
+  }
+
+  // Chiêu né được: các viên đá Pháo Thạch đang lăn (đá đã dừng là tường, không phải đòn đánh)
   dodgeHazards() {
     const cfg = GOLEM_SKILLS.X;
-    return this.boulders.map(b => {
-      const out = b.phase === 'out';
-      const reach = out ? cfg.range - b.traveled : horizontalDistance(b.holder.position, this.position);
-      const dir = out ? b.dir : new THREE.Vector3(this.position.x - b.holder.position.x, 0, this.position.z - b.holder.position.z).normalize();
+    return this.boulders.filter(b => b.phase === 'roll').map(b =>
       // ref = cả loạt 3 viên (hitOut dùng chung): bot quyết định né cả loạt hoặc không
-      return lineHazard(b.hitOut, b.holder.position, dir, reach, cfg.hitRadius, cfg.speed * (out ? 1 : 1.15));
-    });
+      lineHazard(b.hitOut, b.holder.position, b.dir, cfg.range - b.traveled, cfg.hitRadius, cfg.speed));
   }
 
   removeBoulder(i) {
     const b = this.boulders[i];
+    if (b.wall && this.world) {
+      const k = this.world.obstacles.indexOf(b.wall);
+      if (k >= 0) this.world.obstacles.splice(k, 1);
+    }
     this.scene.remove(b.holder);
     b.rock.material.dispose();
     this.boulders.splice(i, 1);
   }
 
-  // ---------- X lần 2: TÁT ----------
+  // ---------- X lần 2: VẬT ----------
+  // Túm 1 kẻ địch phía trước (ưu tiên tướng, rồi tới gần nhất) quật qua đầu ra sau lưng Hộ Vệ,
+  // choáng ngắn khi tiếp đất. Hộ Vệ không bị trói -> quay lại đấm tiếp được ngay.
   castSlap(aim, vfx, targets, camera) {
     if (!this.canCast('X')) return false;
     const cfg = GOLEM_SKILLS.X;
@@ -346,18 +362,30 @@ export class StoneGolem extends RobloxCharacter {
     const dir = this.forwardTo(aim);
     this.faceTowards(this.position.clone().add(dir));
     this.castPoseTimer = 0.3;
-    // Gạt từ phải sang trái (nhìn theo hướng mặt): mọi kẻ địch bị hất về cùng một phía
     const side = new THREE.Vector3(-dir.z, 0, dir.x);
 
+    let grab = null;
+    let best = Infinity;
     for (const t of this.getSkillTargets(targets)) {
       const to = new THREE.Vector3(t.position.x - this.position.x, 0, t.position.z - this.position.z);
       const r = t.hitRadius ?? CHAMPION.hitRadius;
       const d = to.length();
       if (d - r > cfg.slapRange) continue;
       if (d > 0.01 && Math.acos(THREE.MathUtils.clamp(dir.dot(to.normalize()), -1, 1)) > cfg.slapAngle) continue;
-      t.takeDamage(cfg.slapDamage, 'skill', this);
-      if (!t.isDead) t.knockback?.(side.clone().addScaledVector(dir, 0.3).normalize(), cfg.slapForce, 5);
-      if (vfx) vfx.spawnHitSparks(t.position.clone().setY(2.5));
+      const score = d - (t.isChampion ? 100 : 0);
+      if (score < best) { best = score; grab = t; }
+    }
+    if (grab) {
+      grab.takeDamage(cfg.slapDamage, 'skill', this);
+      if (vfx) vfx.spawnHitSparks(grab.position.clone().setY(2.5));
+      if (!grab.isDead) {
+        const dest = this.position.clone().addScaledVector(dir, -cfg.throwDistance).setY(0);
+        this.world?.clampToBounds(dest, grab.hitRadius ?? CHAMPION.hitRadius);
+        // Bay qua đầu (bị kéo = bị khống chế) rồi choáng thêm throwStun sau khi tiếp đất
+        grab.pullTowards?.(dest, cfg.throwTime, cfg.throwTime + cfg.throwStun, vfx);
+        const target = grab;
+        this.addEffect(cfg.throwTime, () => {}, () => this.spawnRing(target.position.clone().setY(0), 2.6, 0.3, 0xd8c9b0));
+      }
     }
 
     this.spawnSwipe(dir, side);

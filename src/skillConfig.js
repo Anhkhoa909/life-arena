@@ -46,7 +46,8 @@ export const BOT_DIFFICULTY = {
     xRangeFactor: 0.55,      // chỉ dùng X khi đối thủ trong (tầm X * hệ số)
     canDive: false,          // có dám lao vào trụ để kết liễu không
     dodgeChance: 0.5,        // xác suất bot chịu né mỗi chiêu định hướng (người dùng chọn 50% mọi mức)
-    dodgeReaction: 0.1       // thấy chiêu bao lâu thì mới bắt đầu né (giây)
+    dodgeReaction: 0.1,      // thấy chiêu bao lâu thì mới bắt đầu né (giây) - đạn bay nhanh
+    telegraphReaction: 0.35  // chiêu có vệt báo trên đất (Mặt Trời, Mưa Tên): phản xạ như người
   },
   normal: {
     label: 'Thường',
@@ -62,7 +63,8 @@ export const BOT_DIFFICULTY = {
     xRangeFactor: 0.65,
     canDive: false,
     dodgeChance: 0.5,
-    dodgeReaction: 0.08
+    dodgeReaction: 0.08,
+    telegraphReaction: 0.3
   },
   hard: {
     label: 'Khó',
@@ -78,7 +80,8 @@ export const BOT_DIFFICULTY = {
     xRangeFactor: 0.8,
     canDive: true,
     dodgeChance: 0.5,
-    dodgeReaction: 0.06
+    dodgeReaction: 0.06,
+    telegraphReaction: 0.25
   }
 };
 export const DEFAULT_BOT_DIFFICULTY = 'normal';
@@ -317,7 +320,7 @@ export const TYRANT_SKILLS = {
     length: 34.0,         // chiều dài tia (26 -> 34)
     widthNear: 4.0,       // bề rộng ở sát Bạo Quân
     widthFar: 18.0,       // bề rộng ở cuối tia (trước đây tia thẳng rộng 7m)
-    chargeSlow: 0.5,      // kẻ địch trong vệt báo lúc nạp: chậm 50% ...
+    chargeSlow: 0.35,     // kẻ địch trong vệt báo lúc nạp: chậm 35% (50 -> 30 -> 35) ...
     chargeLock: true,     // ... và không lướt / nhảy / tốc biến được
     damage: 1200,         // 1400 -> 1200 (siêu buff x2.5 = 3000; thêm Thánh Vực = 3900)
     beamDuration: 0.5     // tia hiện trên màn hình bao lâu (chỉ gây sát thương 1 lần)
@@ -369,21 +372,27 @@ export const GOLEM_SKILLS = {
     carryRange: 7.0       // tướng (đồng đội hoặc địch) trong tầm này thì bị cõng (4.5 -> 7)
   },
 
-  // CHIÊU 2: PHÁO THẠCH - lăn 3 viên đá hình quạt ra trước rồi cuộn về.
-  // Trúng kẻ địch thì được dùng lại X thành TÁT: gạt hết kẻ địch phía trước sang một bên.
+  // CHIÊU 2: PHÁO THẠCH - lăn 3 viên đá hình quạt ra trước, lăn XUYÊN qua kẻ địch, hết đà thì
+  // dừng lại thành TẢNG ĐÁ CHẮN ĐƯỜNG sau lưng đối thủ (ý người dùng: không cuộn về nữa;
+  // chơi thử: dừng ngay khi trúng thì đá nằm cạnh đối thủ, họ vẫn chạy bình thường).
+  // Trúng kẻ địch thì được dùng lại X thành VẬT: túm 1 kẻ địch phía trước quật ra sau lưng.
   X: {
     cooldown: 7.0,
     manaCost: 60,
-    range: 11.0,          // quãng lăn ra
+    range: 14.0,          // quãng lăn ra (11 -> 14: chơi thử thấy hơi ngắn)
     speed: 24.0,          // tốc độ lăn
     spread: 0.35,         // (radian) góc lệch 2 viên ngoài so với viên giữa
-    hitRadius: 1.2,       // bán kính viên đá
-    damage: 160,          // mỗi mục tiêu trúng tối đa 1 lần khi lăn ra + 1 lần khi cuộn về (dù 3 viên)
-    slapWindow: 3.0,      // trúng thì được tát trong bao lâu
-    slapRange: 6.5,       // tầm tát (hình quạt phía trước)
-    slapAngle: 1.2,       // (radian) nửa góc quạt tát
-    slapDamage: 260,
-    slapForce: 30.0       // lực gạt sang ngang
+    hitRadius: 1.2,       // bán kính viên đá khi lăn
+    wallRadius: 1.8,      // dừng lại thì phình to thành tảng đá: 3 tảng ở hết tầm cách nhau ~5.4m -> khe ~1.8m < thân tướng 2.2m
+    damage: 220,          // 160 -> 220; mỗi mục tiêu trúng tối đa 1 lần (dù 3 viên)
+    wallDuration: 4.0,    // tảng đá đứng chắn bao lâu (chặn cả 2 phe, không chặn đạn)
+    slapWindow: 3.0,      // trúng thì được Vật trong bao lâu
+    slapRange: 6.5,       // tầm túm (hình quạt phía trước)
+    slapAngle: 1.2,       // (radian) nửa góc quạt túm
+    slapDamage: 350,      // Tát 260 -> Vật 350
+    throwDistance: 5.0,   // quật ra sau lưng Hộ Vệ cách bao xa
+    throwTime: 0.35,      // thời gian bay khi bị quật
+    throwStun: 0.2        // choáng thêm sau khi tiếp đất
   },
 
   // CHIÊU CUỐI: HOÁ ĐÁ - hoá đá MỌI đơn vị trong vùng (kể cả bản thân) trong 3 giây.
@@ -458,7 +467,7 @@ export const ARCHER_SKILLS = {
 
   // ĐÁNH THƯỜNG (M1): bắn tên tầm xa, phát thứ 4 chí mạng
   M1: {
-    range: 12.0,
+    range: 11.0,            // 12 -> 11: bằng Pháp Sư (trước đây bắn xa hơn lại đau hơn -> Pháp Sư thua 75-100%)
     speed: 46.0,
     hitRadius: 0.8,
     interval: 0.55,
@@ -490,70 +499,85 @@ export const ARCHER_STATS = {
 //   'point'    : vòng tầm + vùng tròn tại chuột (bị giới hạn tầm)
 //   'converge' : như 'point' + 2 đường chéo từ hai bên người tới điểm
 // ========================================================
+// Tên: phong cách Hán Việt kiếm hiệp đồng bộ + tên riêng · danh hiệu (người dùng chọn, 24/11/2026).
+// name = tên riêng (hiện trên thanh máu bot, chip phòng đấu), title = danh hiệu; champLabel() ghép cả hai.
 export const CHAMPIONS = {
   brawler: {
     id: 'brawler',
-    name: 'Đấu Sĩ Rung Chấn',
+    name: 'Hùng Chấn',
+    title: 'Địa Chấn Quyền Sư',
     role: 'Đấu sĩ cận chiến · khống chế diện rộng',
     color: '#00e5ff',
     kit: SKILLS,
-    basic: { name: 'Đấm', desc: 'Đấm thường' },
+    basic: { name: 'Thiết Quyền', desc: 'Đấm thường' },
     skills: {
-      Z: { name: 'Nhảy Bổ', desc: 'Dập đất trừ máu & rung chấn', indicator: { type: 'leap', range: SKILLS.Z.maxRange, radius: SKILLS.Z.radius } },
-      X: { name: 'Dậm Đất', desc: 'Rung chấn kéo đối thủ lại & choáng', indicator: { type: 'line', length: SKILLS.X.length, width: SKILLS.X.width } },
-      C: { name: 'Gầm Thét', desc: `Hất tung & choáng ${SKILLS.C.stun}s`, indicator: { type: 'circle', radius: SKILLS.C.radius } }
+      Z: { name: 'Thiên Chùy Giáng', desc: 'Nhảy bổ dập đất trừ máu & rung chấn', indicator: { type: 'leap', range: SKILLS.Z.maxRange, radius: SKILLS.Z.radius } },
+      X: { name: 'Địa Long Cuốn', desc: 'Dậm đất kéo đối thủ lại & choáng', indicator: { type: 'line', length: SKILLS.X.length, width: SKILLS.X.width } },
+      C: { name: 'Hổ Khiếu Sơn Lâm', desc: `Gầm thét hất tung & choáng ${SKILLS.C.stun}s`, indicator: { type: 'circle', radius: SKILLS.C.radius } }
     }
   },
   mage: {
     id: 'mage',
-    name: 'Pháp Sư Xóa Trắng',
+    name: 'Hư Thanh',
+    title: 'Bạch Diệt Pháp Sư',
     role: 'Pháp sư · sát thương bùng nổ từ xa',
     color: '#e9e4ff',
     kit: MAGE_SKILLS,
-    basic: { name: 'Bắn Cầu', desc: 'Bắn cầu phép tầm xa' },
+    basic: { name: 'Hư Cầu', desc: 'Bắn cầu phép tầm xa' },
     skills: {
-      Z: { name: 'Thoái Cầu', desc: 'Giật lùi về sau, tung cầu ra trước gây choáng', indicator: { type: 'line', length: MAGE_SKILLS.Z.orbRange, width: MAGE_SKILLS.Z.orbHitRadius * 2 } },
-      X: { name: 'Cầu Hư Vô', desc: `Tung ${MAGE_SKILLS.X.count} cầu đuổi theo tướng địch trong tầm đánh (lính đứng chắn sẽ đỡ)`, indicator: { type: 'circle', radius: MAGE_SKILLS.X.range } },
-      C: { name: 'Xóa Trắng', desc: '2 cầu bay chéo hội tụ, nổ trắng xoá', indicator: { type: 'converge', range: MAGE_SKILLS.C.range, radius: MAGE_SKILLS.C.radius, spread: MAGE_SKILLS.C.spread } }
+      Z: { name: 'Thoái Bộ Phong Cầu', desc: 'Giật lùi về sau, tung cầu ra trước gây choáng', indicator: { type: 'line', length: MAGE_SKILLS.Z.orbRange, width: MAGE_SKILLS.Z.orbHitRadius * 2 } },
+      X: { name: 'Truy Hồn Ngũ Cầu', desc: `Tung ${MAGE_SKILLS.X.count} cầu đuổi theo tướng địch trong tầm đánh (lính đứng chắn sẽ đỡ)`, indicator: { type: 'circle', radius: MAGE_SKILLS.X.range } },
+      C: { name: 'Bạch Diệt', desc: '2 cầu bay chéo hội tụ, nổ trắng xoá', indicator: { type: 'converge', range: MAGE_SKILLS.C.range, radius: MAGE_SKILLS.C.radius, spread: MAGE_SKILLS.C.spread } }
     }
   },
   tyrant: {
     id: 'tyrant',
     name: 'Thiên Cung Bạo Quân',
+    title: 'Thiên Vương',
     role: 'Sát thủ · giáo ánh sáng, cơ động cao',
     color: '#ffd54a',
     kit: TYRANT_SKILLS,
-    basic: { name: 'Đâm Giáo', desc: `Bấm: đâm giáo. Giữ: đứng yên tụ Hào Quang (trúng đòn mất 1 bậc), giữ ${(TYRANT_SKILLS.PASSIVE.secondsPerLevel * TYRANT_SKILLS.PASSIVE.maxLevel).toFixed(1)}s đủ bậc ${TYRANT_SKILLS.PASSIVE.maxLevel} thì chiêu C kế tiếp x${TYRANT_SKILLS.PASSIVE.ultMultiplier} sát thương` },
+    basic: { name: 'Thiên Thương', desc: `Bấm: đâm giáo. Giữ: đứng yên tụ Thiên Quang (trúng đòn mất 1 bậc), giữ ${(TYRANT_SKILLS.PASSIVE.secondsPerLevel * TYRANT_SKILLS.PASSIVE.maxLevel).toFixed(1)}s đủ bậc ${TYRANT_SKILLS.PASSIVE.maxLevel} thì chiêu C kế tiếp thành Thiên Vương Phán Quyết x${TYRANT_SKILLS.PASSIVE.ultMultiplier} sát thương` },
     skills: {
-      Z: { name: 'Phi Giáo', desc: 'Phi giáo, trúng thì tốc biến tới & phi thêm 1 lần', indicator: { type: 'line', length: TYRANT_SKILLS.Z.range, width: TYRANT_SKILLS.Z.hitRadius * 2 } },
+      Z: { name: 'Phi Thương Truy Ảnh', desc: 'Phi giáo, trúng thì tốc biến tới & phi thêm 1 lần', indicator: { type: 'line', length: TYRANT_SKILLS.Z.range, width: TYRANT_SKILLS.Z.hitRadius * 2 } },
       X: { name: 'Thánh Vực', desc: `Vòng sáng lớn: giam địch trong vòng (vô hiệu chiêu di chuyển); bản thân miễn khống chế, +${Math.round(TYRANT_SKILLS.X.damageBonus * 100)}% sát thương`, indicator: { type: 'circle', radius: TYRANT_SKILLS.X.radius } },
-      C: { name: 'Mặt Trời Phán Xét', desc: `Nạp mặt trời sau lưng (kẻ địch trong vệt sáng chậm ${Math.round(TYRANT_SKILLS.C.chargeSlow * 100)}%, không lướt được), bắn tia tử nhiệt toả rộng ${TYRANT_SKILLS.C.length}m`, indicator: { type: 'cone', length: TYRANT_SKILLS.C.length, widthNear: TYRANT_SKILLS.C.widthNear, widthFar: TYRANT_SKILLS.C.widthFar } }
+      C: {
+        name: 'Liệt Nhật Thiên Phạt',
+        empoweredName: 'Thiên Vương Phán Quyết', // đủ Thiên Quang: đổi tên trên ô chiêu + hiện chữ to lúc bắn
+        desc: `Nạp mặt trời sau lưng (kẻ địch trong vệt sáng chậm ${Math.round(TYRANT_SKILLS.C.chargeSlow * 100)}%, không lướt được), bắn tia tử nhiệt toả rộng ${TYRANT_SKILLS.C.length}m`,
+        indicator: { type: 'cone', length: TYRANT_SKILLS.C.length, widthNear: TYRANT_SKILLS.C.widthNear, widthFar: TYRANT_SKILLS.C.widthFar }
+      }
     }
   },
   golem: {
     id: 'golem',
-    name: 'Thạch Giáp Hộ Vệ',
+    name: 'Bàn Thạch',
+    title: 'Thạch Giáp Hộ Vệ',
     role: 'Đỡ đòn · rất trâu, khống chế diện rộng',
     color: '#c9a27a',
     kit: GOLEM_SKILLS,
-    basic: { name: 'Đấm Đá', desc: 'Đấm đá chậm nhưng đau' },
+    basic: { name: 'Thạch Quyền', desc: 'Đấm đá chậm nhưng đau' },
     skills: {
-      Z: { name: 'Cõng Chạy', desc: `Tăng tốc ${Math.round(GOLEM_SKILLS.Z.speedBonus * 100)}% trong ${GOLEM_SKILLS.Z.duration}s; cõng đồng đội đứng gần, không có thì bắt cóc luôn đối thủ về trụ`, indicator: { type: 'circle', radius: GOLEM_SKILLS.Z.carryRange } },
-      X: { name: 'Pháo Thạch', desc: 'Lăn 3 viên đá rồi cuộn về; trúng thì bấm X lần nữa để TÁT gạt địch sang một bên', indicator: { type: 'fan', length: GOLEM_SKILLS.X.range, width: GOLEM_SKILLS.X.hitRadius * 2, spread: GOLEM_SKILLS.X.spread } },
-      C: { name: 'Hoá Đá', desc: `Hoá đá mọi thứ trong vùng (kể cả bản thân) ${GOLEM_SKILLS.C.duration}s, vẫn nhận sát thương`, indicator: { type: 'circle', radius: GOLEM_SKILLS.C.radius } }
+      Z: { name: 'Bắt Cóc', desc: `Tăng tốc ${Math.round(GOLEM_SKILLS.Z.speedBonus * 100)}% trong ${GOLEM_SKILLS.Z.duration}s; cõng đồng đội đứng gần, không có thì bắt cóc luôn đối thủ về trụ`, indicator: { type: 'circle', radius: GOLEM_SKILLS.Z.carryRange } },
+      X: { name: 'Pháo Thạch', recastName: 'Thạch Thủ Quật', desc: `Lăn 3 viên đá, dừng lại thành tường chắn đường ${GOLEM_SKILLS.X.wallDuration}s; trúng thì bấm X lần nữa: Thạch Thủ Quật - túm địch quật ra sau lưng`, indicator: { type: 'fan', length: GOLEM_SKILLS.X.range, width: GOLEM_SKILLS.X.hitRadius * 2, spread: GOLEM_SKILLS.X.spread } },
+      C: { name: 'Vạn Thạch Hoá', desc: `Hoá đá mọi thứ trong vùng (kể cả bản thân) ${GOLEM_SKILLS.C.duration}s, vẫn nhận sát thương`, indicator: { type: 'circle', radius: GOLEM_SKILLS.C.radius } }
     }
   },
   archer: {
     id: 'archer',
-    name: 'Phong Linh Tiễn Nữ',
+    name: 'Phong Linh',
+    title: 'Thần Tiễn Phong Vân',
     role: 'Xạ thủ · bắn xa, thả diều',
     color: '#7dffa8',
     kit: ARCHER_SKILLS,
-    basic: { name: 'Bắn Tên', desc: `Bắn tên tầm ${ARCHER_SKILLS.M1.range}m (giữ chuột để bắn liên tục). Trúng tướng thì cắm tên lên người (tối đa ${ARCHER_SKILLS.PASSIVE.maxArrows} mũi)` },
+    basic: { name: 'Phong Tiễn', desc: `Bắn tên tầm ${ARCHER_SKILLS.M1.range}m (giữ chuột để bắn liên tục). Trúng tướng thì cắm Hồn Tiễn Ấn lên người (tối đa ${ARCHER_SKILLS.PASSIVE.maxArrows} mũi)` },
     skills: {
       Z: { name: 'Phong Tiễn Trận', desc: `Vùng gió ${ARCHER_SKILLS.Z.duration}s: đứng trong vùng +${Math.round(ARCHER_SKILLS.Z.attackSpeedBonus * 100)}% tốc đánh, +${Math.round(ARCHER_SKILLS.Z.damageBonus * 100)}% sát thương`, indicator: { type: 'circle', radius: ARCHER_SKILLS.Z.radius } },
       X: { name: 'Câu Hồn Tiễn', desc: `Giật tên đang cắm: mỗi mũi kéo đối thủ ${ARCHER_SKILLS.X.pullPerArrow}m về phía mình, rồi làm chậm ${Math.round(ARCHER_SKILLS.X.slow * 100)}%`, indicator: { type: 'circle', radius: ARCHER_SKILLS.X.range } },
-      C: { name: 'Lùi Bước Tiễn Vũ', desc: `Tốc biến lùi ${ARCHER_SKILLS.C.blinkDistance}m, mưa tên ${ARCHER_SKILLS.C.waves} đợt phủ phía trước (trúng thì cắm thêm tên)`, indicator: { type: 'line', length: ARCHER_SKILLS.C.rainLength, width: ARCHER_SKILLS.C.rainWidth, offset: ARCHER_SKILLS.C.rainOffset - ARCHER_SKILLS.C.blinkDistance, range: ARCHER_SKILLS.C.rainLength } }
+      C: { name: 'Thoái Bộ Tiễn Vũ', desc: `Tốc biến lùi ${ARCHER_SKILLS.C.blinkDistance}m, mưa tên ${ARCHER_SKILLS.C.waves} đợt phủ phía trước (trúng thì cắm thêm tên)`, indicator: { type: 'line', length: ARCHER_SKILLS.C.rainLength, width: ARCHER_SKILLS.C.rainWidth, offset: ARCHER_SKILLS.C.rainOffset - ARCHER_SKILLS.C.blinkDistance, range: ARCHER_SKILLS.C.rainLength } }
     }
   }
 };
+
+// Tên đầy đủ "Tên riêng · Danh hiệu"
+export const champLabel = (c) => `${c.name} · ${c.title}`;

@@ -29,6 +29,10 @@ export class World {
       { team: 'red', x: 0, z: -MAP.spawnZ, radius: FOUNTAIN.radius }
     ];
 
+    // Vật cản tạm thời hình tròn { x, z, radius } (vd. đá Pháo Thạch): chặn đường mọi đơn vị
+    // đang đứng dưới đất (đang nhảy / bị hất / được cõng trên cao thì vượt qua được), không chặn đạn
+    this.obstacles = [];
+
     // Callbacks cho UI / luật chơi
     this.onDamage = null; // (target, amount, kind, source)
     this.onDeath = null;  // (unit, killer)
@@ -129,6 +133,23 @@ export class World {
           u.position.x += dx * push;
           u.position.z += dz * push;
         }
+      }
+    }
+
+    // Đẩy ra khỏi vật cản (đá chắn đường)
+    for (const o of this.obstacles) {
+      for (const u of mobile) {
+        if (u.position.y > 1.5) continue;
+        const dx = u.position.x - o.x;
+        const dz = u.position.z - o.z;
+        const minD = u.hitRadius + o.radius;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= minD * minD) continue;
+        const d = Math.sqrt(d2);
+        if (d < 1e-3) { u.position.x += minD; continue; }
+        const push = (minD - d) / d;
+        u.position.x += dx * push;
+        u.position.z += dz * push;
       }
     }
 

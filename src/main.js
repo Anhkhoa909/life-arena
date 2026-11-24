@@ -25,7 +25,7 @@ import { CAMERA_FOV } from './camera.js';
 import { HealthPackManager } from './healthPack.js';
 import { NetRoom } from './net.js';
 import { HostSync, GuestSync } from './online.js';
-import { CHAMPIONS, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY, BOT_CHAMPION_POOL } from './skillConfig.js';
+import { CHAMPIONS, champLabel, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY, BOT_CHAMPION_POOL } from './skillConfig.js';
 
 // --- CHẾ ĐỘ: sảnh luyện tập (mặc định), trận 1v1 với bot (?mode=1v1),
 //     hoặc trận với bạn qua mạng (?mode=online&room=48213&role=host|guest&champ=..&opp=..) ---
@@ -347,7 +347,7 @@ $('leave-btn')?.addEventListener('click', () => gotoMode('lobby'));
 $('enter-match-btn')?.addEventListener('click', (e) => { e.stopPropagation(); openMatchSetup(); });
 
 // Bảng hướng dẫn + tên chiêu trên thanh chiêu theo tướng đang chọn
-setText($('guide-title'), `⚔️ ${CHAMP.name}`);
+setText($('guide-title'), `⚔️ ${champLabel(CHAMP)}`);
 for (const key of ['Z', 'X', 'C']) {
   const s = CHAMP.skills[key];
   setText($(`guide-${key.toLowerCase()}-name`), `${s.name}:`);
@@ -362,7 +362,7 @@ const champPicker = $('champ-picker');
 if (champPicker) {
   champPicker.innerHTML = Object.values(CHAMPIONS).map(c => `
     <button class="champ-card${c.id === CHAMP_ID ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">
-      <span class="cc-name">${c.name}</span>
+      <span class="cc-name">${c.name} <small>· ${c.title}</small></span>
       <span class="cc-role">${c.role}</span>
     </button>`).join('');
   champPicker.querySelectorAll('.champ-card').forEach(btn => {
@@ -397,7 +397,7 @@ function renderMatchChamps() {
   if (!box) return;
   box.innerHTML = Object.values(CHAMPIONS).map(c => `
     <button class="ms-card${c.id === matchChamp ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">
-      <span class="ms-card-name">${c.name}</span>
+      <span class="ms-card-name">${c.name} <small>· ${c.title}</small></span>
       <span class="ms-card-role">${c.role}</span>
       <span class="ms-card-skills">
         <span><b>Z</b>${c.skills.Z.name}</span>
@@ -553,7 +553,17 @@ function hookWhiteout(champ) {
   };
 }
 hookWhiteout(character);
-if (enemy) hookWhiteout(enemy); // bot Pháp Sư nổ Xóa Trắng gần người chơi cũng chớp trắng
+if (enemy) hookWhiteout(enemy); // bot Pháp Sư nổ Bạch Diệt gần người chơi cũng chớp trắng
+
+// Bạo Quân bắn tia đủ Thiên Quang: hiện tên chiêu siêu buff to giữa màn hình (của mình hay của địch)
+function hookJudgement(champ) {
+  const empName = CHAMPIONS.tyrant.skills.C.empoweredName;
+  champ.onBeamFire = (empowered) => {
+    if (empowered) showAnnounce(`${empName.toUpperCase()}!`, champ === character ? '#ffb300' : '#ff5a3d');
+  };
+}
+hookJudgement(character);
+if (enemy) hookJudgement(enemy);
 
 // Lời khuyên trong bảng hướng dẫn theo chế độ
 const tip = $('guide-tip');
@@ -825,10 +835,13 @@ function updateHotbar() {
   }
   // Bạo Quân: ô Z sáng vàng khi đang được phi giáo lần 2
   slots.Z.slot?.classList.toggle('recast', (character.zRecastTimer ?? 0) > 0);
-  // Hộ Vệ: ô X sáng khi được TÁT (dùng lại X)
-  slots.X.slot?.classList.toggle('recast', (character.slapTimer ?? 0) > 0);
-  // Bạo Quân: ô C rực cam khi Hào Quang đủ bậc (chiêu C kế tiếp siêu buff)
+  // Hộ Vệ: ô X sáng & đổi tên thành Thạch Thủ Quật khi được dùng lại X
+  const canThrow = (character.slapTimer ?? 0) > 0;
+  slots.X.slot?.classList.toggle('recast', canThrow);
+  if (CHAMP.skills.X.recastName) setText($('name-x'), canThrow ? CHAMP.skills.X.recastName : CHAMP.skills.X.name);
+  // Bạo Quân: ô C rực cam & đổi tên thành Thiên Vương Phán Quyết khi Thiên Quang đủ bậc
   slots.C.slot?.classList.toggle('empowered', !!character.isEmpowered);
+  if (CHAMP.skills.C.empoweredName) setText($('name-c'), character.isEmpowered ? CHAMP.skills.C.empoweredName : CHAMP.skills.C.name);
 
   if (dashCdOverlay && slotDash) {
     const cd = character.dashCooldown;

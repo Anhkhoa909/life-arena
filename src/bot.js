@@ -10,7 +10,7 @@ import { horizontalDistance } from './world.js';
 //   X ném vào đối thủ, C khi đối thủ bị choáng / máu thấp
 // - Bạo Quân: thấy đối thủ từ xa thì đứng tụ Hào Quang; phi giáo tốc biến áp sát (phi tiếp lần 2),
 //   Thánh Vực giam đối thủ rồi bắn Mặt Trời Phán Xét
-// - Hộ Vệ: áp sát thì BẮT CÓC đối thủ chạy về trụ nhà rồi Hoá Đá; Pháo Thạch -> Tát
+// - Hộ Vệ: áp sát thì BẮT CÓC đối thủ chạy về trụ nhà rồi Hoá Đá; Pháo Thạch -> Vật
 // - Tiễn Nữ: thả diều bắn cắm tên, Phong Tiễn Trận khi giao tranh, đủ tên thì Câu Hồn Tiễn giật về,
 //   bị áp sát thì Lùi Bước Tiễn Vũ
 // - Không lao vào trụ địch trừ khi đối thủ gần chết (chỉ ở độ khó cho phép)
@@ -73,7 +73,8 @@ export class BotController {
         roll = { dodge: Math.random() < cfg.dodgeChance, at: now };
         this.dodgeRolls.set(h.ref, roll);
       }
-      if (roll.dodge && now - roll.at >= cfg.dodgeReaction) dodging.push(h);
+      const reaction = h.telegraph ? cfg.telegraphReaction : cfg.dodgeReaction;
+      if (roll.dodge && now - roll.at >= reaction) dodging.push(h);
     }
 
     const r = c.hitRadius + DODGE_MARGIN;
@@ -99,6 +100,25 @@ export class BotController {
     if (need / runSpeed > soonest && c.dashCooldown <= 0 && !c.isDashing && !c.isMobilityLocked) {
       const dir = new THREE.Vector3(this.dodgeGoal.x - c.position.x, 0, this.dodgeGoal.z - c.position.z);
       if (dir.lengthSq() > 0.01) c.dash(dir.normalize(), vfx);
+    }
+  }
+
+  // Đá chắn đường (world.obstacles) ngay phía trước: rẽ ngang để đi vòng thay vì húc mãi vào đá
+  steerAroundObstacles(dir, goalDist) {
+    const c = this.champ;
+    for (const o of this.world.obstacles ?? []) {
+      const tx = o.x - c.position.x, tz = o.z - c.position.z;
+      const along = tx * dir.x + tz * dir.z;
+      const clear = o.radius + c.hitRadius;
+      if (along <= 0 || along > clear + 2 || along > goalDist) continue;
+      const lat = tx * dir.z - tz * dir.x; // > 0: đá lệch về bên phải hướng đi
+      if (Math.abs(lat) >= clear) continue;
+      const s = lat > 0 ? -1 : 1; // rẽ sang phía ngược với đá
+      const nx = dir.x * 0.35 + s * dir.z;
+      const nz = dir.z * 0.35 - s * dir.x;
+      const n = Math.hypot(nx, nz);
+      dir.set(nx / n, 0, nz / n);
+      return;
     }
   }
 
@@ -443,7 +463,7 @@ export class BotController {
         // Gần trụ nhà (hoặc đối thủ yếu): hoá đá cho trụ / lính bắn
         if (this.willCast()) cast = this.cast('C', null, vfx);
       } else if (c.slapTimer > 0 && dist <= K.X.slapRange) {
-        // Pháo Thạch đã trúng: Tát
+        // Pháo Thạch đã trúng: Vật (quật ra sau lưng)
         if (this.willCast()) cast = this.cast('X', opp.position.clone(), vfx);
       } else if (c.slapTimer <= 0 && c.canCast('X') && dist <= K.X.range * 0.9) {
         if (this.willCast()) cast = this.cast('X', this.aimAt(opp.position), vfx);
@@ -461,7 +481,7 @@ export class BotController {
     const c = this.champ;
     const cfg = this.cfg;
     const K = ARCHER_SKILLS;
-    const keepDist = 10;
+    const keepDist = K.M1.range - 2; // theo tầm bắn (đứng cố định 10m thì tầm 11m không với tới)
 
     const away = new THREE.Vector3(c.position.x - opp.position.x, 0, c.position.z - opp.position.z);
     if (away.lengthSq() < 0.01) away.set(0, 0, c.team === 'red' ? -1 : 1);
@@ -548,6 +568,7 @@ export class BotController {
       if (d > (dodging ? 0.2 : this.stopDistance)) {
         dir.multiplyScalar(1 / d);
         has = true;
+        this.steerAroundObstacles(dir, d);
       }
     }
     c.applyMovement(dir, has, dodging || this.sprint, dt);

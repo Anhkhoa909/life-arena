@@ -377,7 +377,8 @@ console.log('\n[Mạng] Sửa lỗi rà soát');
 
 console.log('\n[Mạng] Trận đầy đủ: chủ phòng Đấu Sĩ (bot) vs khách Tiễn Nữ, trễ 2 khung hình');
 {
-  const r = playOnline('brawler', 'archer', 40);
+  // 60s (trước 40s): từ khi bot biết né chiêu, bot ra chiêu ít hơn -> 40s đôi khi chỉ được 3 lần tung chiêu (sát ngưỡng)
+  const r = playOnline('brawler', 'archer', 60);
   check('không lỗi ở cả 2 bên', r.errors.length === 0, r.errors.slice(0, 2).join('\n'));
   check('khách nhận ảnh chụp trạng thái', !!r.guest.state);
   check('khách điều khiển được tướng của mình (chủ phòng thấy đã tung chiêu)', r.casts.Z + r.casts.X + r.casts.C > 3, JSON.stringify(r.casts));

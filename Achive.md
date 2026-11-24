@@ -237,6 +237,48 @@
 - Bot đấu bot (Thường, 20 trận/cặp): Pháp Sư **15% → 25%**; Tiễn Nữ 79%, Bạo Quân 48%, Hộ Vệ 43%, Đấu Sĩ 31%. Bạo Quân vẫn thắng Pháp Sư 95%, Tiễn Nữ thắng 100%.
 - Kiểm thử: `test_skills` **368/368** (test X mới: đủ 5 cầu, ngoài tầm / chỉ có lính thì không tung, chạy nước rút vẫn trúng, lính chắn đỡ, núp cỏ thì tan, quá 4s thì tan); `test_online` 39/39 (test mạng: đưa Pháp Sư lại gần trước khi X vì Z vừa giật lùi). Một lần chạy `test_online` lỗi "chiêu & đòn đánh được diễn lại bên khách" (fxCast 3, cần > 3, trận Đấu Sĩ vs Tiễn Nữ) — chạy lại 4 lần đều đạt → test ngẫu nhiên hơi sát ngưỡng. Build OK.
 
+### 28. Tiễn Nữ tầm 12 → 11m, Mặt Trời làm chậm 50% → 30%
+- Phân tích (bot đấu bot 3 mức): Tiễn Nữ Dễ 43% / **Thường 79%** / Khó 49% → mạnh chủ yếu do cách bot chơi ở mức Thường; nhưng chỉ số có điểm thật: đánh thường tầm xa nhất (12m) **và** sát thương/giây cao nhất (~420, trong vùng gió ~700) → Pháp Sư (11m, ~345) thua 75–100%. Bạo Quân Dễ 61% / Thường 48% / Khó 39% → tổng thể ổn; điểm đáng lo: Mặt Trời siêu buff 3000 ≥ máu mọi tướng (người dùng chọn giữ).
+- Người dùng chốt: **Tiễn Nữ tầm đánh 12 → 11m** (bằng Pháp Sư); **Mặt Trời Phán Xét: kẻ địch trong vệt nạp chậm 50% → 30%** ("chết không kịp ngáp"), vẫn khoá lướt.
+- Lỗi test bắt được: bot Tiễn Nữ giữ khoảng cách cố định 10m, tầm mới 11m (bot bắn khi ≤ 10.2m) → đứng xa không bắn được phát nào. Sửa: giữ khoảng cách = tầm bắn − 2m.
+- Bot đấu bot sau chỉnh (Thường): Tiễn Nữ vẫn **80%**, Hộ Vệ 54%, Bạo Quân 39%, Đấu Sĩ 36%, Pháp Sư 19% (Tiễn Nữ vẫn thắng Pháp Sư 100%) → cắt tầm không đổi kết quả giả lập; ưu thế của Tiễn Nữ ở mức Thường là do bot, nên chơi thật mới chốt tiếp.
+- Kiểm thử: `test_skills` **368/368** (test "tầm bắn xa nhất game" đổi thành "không vượt Pháp Sư"), `test_online` 39/39, build OK.
+
+### 29. Hộ Vệ làm lại: Pháo Thạch thành tường đá, Tát → Vật (ý người dùng: "yếu kinh khủng")
+- Phân tích: Pháo Thạch cả đi lẫn về chỉ 320, Tát 260 và gạt địch sang ngang (giúp họ thoát); bộ chiêu toàn khống chế nên gặp Bạo Quân trong Thánh Vực (miễn khống chế) gần như vô dụng.
+- **X – Pháo Thạch**: 3 viên lăn quạt như cũ, **không cuộn về**; trúng kẻ địch thì dừng ngay tại đó, không thì lăn hết tầm 11m (hoặc tới mép bản đồ) rồi **thành tảng đá chắn đường 4s** (`World.obstacles`: chặn cả 2 phe đang đứng dưới đất, kể cả Hộ Vệ; đang nhảy / bị hất / được cõng trên cao thì vượt qua; không chặn đạn). Sát thương 160 → **220**, mỗi mục tiêu trúng 1 lần dù 3 viên. 3 viên dừng ở hết tầm cách nhau ~3.8m → khe 1.4m, tướng (2.2m) không lọt.
+- **X lần 2 – Vật** (thay Tát): túm **1** kẻ địch phía trước (ưu tiên tướng) trong tầm 6.5m, **350** sát thương, quật qua đầu ra **sau lưng Hộ Vệ 5m** (bay 0.35s) rồi **choáng 0.2s**. Hộ Vệ không bị trói → quay lại đấm ngay. Bạo Quân trong Thánh Vực miễn (vẫn mất máu).
+- **C – Hoá Đá**: giữ nguyên (vẫn hoá đá cả bản thân, người dùng chọn).
+- Bot: đi vòng tường đá (`steerAroundObstacles`: đá ngay phía trước thì rẽ ngang); bot Hộ Vệ dùng Vật như Tát cũ.
+- Bot đấu bot (20 trận/cặp): Hộ Vệ Dễ 65% / Thường 55% / **Khó 80%** (trước 69/54/56). Khó: Bạo Quân tụt 39% → **15%** (thua Hộ Vệ 95%) — cần theo dõi.
+- Kiểm thử: `test_skills` **379/379** (test mới: dừng khi trúng, 3 viên thành tường, tan sau 4s, chặn kẻ địch & chính Hộ Vệ, bay trên cao thì qua được, Vật túm tướng ưu tiên hơn lính, quật ra sau 5m + choáng, Hộ Vệ không bị trói), `test_online` 39/39, build OK.
+
+- **Chỉnh theo chơi thử** (ảnh người dùng: đá trúng hình nhân dừng ngay cạnh nó → "ông kia vẫn chạy bình thường"; đạn ổn nhưng tầm hơi ngắn): đá **lăn xuyên qua** kẻ địch (vẫn trúng 1 lần) và chỉ dựng tường ở cuối tầm → tường nằm **sau lưng** đối thủ; tầm **11 → 14m**; dừng lại thì phình to bán kính 1.2 → **1.8m** (lần đầu thử 1.6m: test đo khe 2.23m, tướng 2.2m lách qua được → tăng lên 1.8, khe ~1.8m). Bot đấu bot: Hộ Vệ Thường 64% / Khó 78%. `test_skills` **381/381**, `test_online` 39/39, build OK.
+
+### 30. Mặt Trời: bot né quá nhanh → phản xạ như người
+- Người dùng cầm Bạo Quân: "bắn chiêu mà con bot chạy ra rất nhanh nên như không có hiệu ứng". Đo: bot phản xạ 0.08s (đặt nhanh để né được đạn bay) + chạy đúng hướng tối ưu → khi chịu né thì thoát Mặt Trời **100% ở mọi khoảng cách**.
+- Vùng né có cờ `telegraph` (chiêu có vệt báo trên đất, chờ lâu): bot phản xạ `telegraphReaction` — Dễ 0.35s / Thường 0.3s / Khó 0.25s (đạn bay vẫn 0.1 / 0.08 / 0.06s). Hiện chỉ Mặt Trời Phán Xét (thử cả Mưa Tên nhưng đợt đầu rơi sau 0.3s → bot không né nổi → buff ngầm Tiễn Nữ, bỏ).
+- Làm chậm lúc nạp 30% → **35%** (người dùng).
+- Đo (chậm 35%, bot luôn né): phản xạ 0.3s → trúng 8m 0% · 12m 0% · 16m 13% · 20m+ 100%; phản xạ 0.4s → 8m 59% · 12m+ 100%; 0.5s → luôn trúng. Có "vách" rất gắt giữa 0.3 và 0.4s.
+- `test_skills` **384/384** (3 test mới), `test_online` 39/39, build OK.
+
+### 31. Đổi tên tướng & chiêu: Hán Việt kiếm hiệp đồng bộ + tên riêng · danh hiệu
+- Người dùng thấy tên "hơi ngố" (trộn tên kiếm hiệp với tên động tác đời thường: Cõng Chạy, Vật, Nhảy Bổ...; "Pháp Sư Xóa Trắng" trùng tên chiêu cuối). Chọn hướng A (Hán Việt) + C (tên riêng).
+- `CHAMPIONS[..].name` = tên riêng, thêm `title` = danh hiệu, `champLabel()` = "Tên · Danh hiệu" (bảng hướng dẫn, thẻ chọn tướng). "Vương" chỉ dành cho Bạo Quân.
+
+| Tướng | Đánh thường | Z | X | C |
+|---|---|---|---|---|
+| **Hùng Chấn** · Địa Chấn Quyền Sư | Thiết Quyền | Thiên Chùy Giáng | Địa Long Cuốn | Hổ Khiếu Sơn Lâm |
+| **Hư Thanh** · Bạch Diệt Pháp Sư | Hư Cầu | Thoái Bộ Phong Cầu | Truy Hồn Ngũ Cầu | Bạch Diệt |
+| **Thiên Cung Bạo Quân** · Thiên Vương | Thiên Thương (nội tại Thiên Quang) | Phi Thương Truy Ảnh | Thánh Vực | Liệt Nhật Thiên Phạt / đủ Thiên Quang: **Thiên Vương Phán Quyết** |
+| **Bàn Thạch** · Thạch Giáp Hộ Vệ | Thạch Quyền | **Bắt Cóc** (người dùng: để cho vui) | Pháo Thạch → lần 2: Thạch Thủ Quật | Vạn Thạch Hoá |
+| **Phong Linh** · Thần Tiễn Phong Vân | Phong Tiễn (nội tại Hồn Tiễn Ấn) | Phong Tiễn Trận | Câu Hồn Tiễn | Thoái Bộ Tiễn Vũ |
+
+- Ô chiêu đổi tên theo trạng thái: ô X Hộ Vệ thành "Thạch Thủ Quật" khi được dùng lại; ô C Bạo Quân thành "Thiên Vương Phán Quyết" khi đủ Thiên Quang; bắn tia siêu buff thì hiện chữ to **"THIÊN VƯƠNG PHÁN QUYẾT!"** (vàng: của mình, đỏ cam: của địch) qua `SunTyrant.onBeamFire`.
+- Tên trong code (comment, biến) giữ nguyên để không vỡ lịch sử; chỉ đổi chữ hiển thị.
+- Test mạng "chiêu & đòn đánh được diễn lại bên khách" lỗi lần 2 (fxCast 3, cần > 3): bot biết né nên ra chiêu ít hơn → trận thử 40s → **60s**, chạy 6 lần đều đạt.
+- `test_skills` **392/392** (8 test tên mới), `test_online` 39/39, build OK.
+
 ### Việc có thể làm tiếp
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
 - Chủ phòng rớt mạng / chuyển tab → trận dừng cho cả hai (trận chạy trên máy chủ phòng). Mạng chặn kết nối trực tiếp → cần máy chủ trung chuyển (TURN).

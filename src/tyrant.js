@@ -677,7 +677,7 @@ export class SunTyrant extends RobloxCharacter {
     const list = this.spears.map(s => lineHazard(s, s.mesh.position, s.dir, cfg.Z.range - s.traveled, cfg.Z.hitRadius, cfg.Z.speed));
     const s = this.sun;
     if (s && !s.fired) {
-      list.push(shapeHazard(s, (pos, r) => this.inBeam(s.origin, s.dir, pos, r), cfg.C.chargeTime - s.timer));
+      list.push(shapeHazard(s, (pos, r) => this.inBeam(s.origin, s.dir, pos, r), cfg.C.chargeTime - s.timer, true));
     }
     return list;
   }
@@ -723,6 +723,7 @@ export class SunTyrant extends RobloxCharacter {
     const empowered = this.isEmpowered;
     const damage = this.beamDamage();
     if (empowered) this.radiance = 0;
+    this.onBeamFire?.(empowered); // giao diện: đủ Thiên Quang thì hiện chữ "THIÊN VƯƠNG PHÁN QUYẾT!"
 
     // Sát thương 1 lần: vùng hình loa phía trước
     for (const target of this.getSkillTargets(targets)) {

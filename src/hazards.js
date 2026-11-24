@@ -40,7 +40,9 @@ export function circleHazard(ref, center, radius, time) {
   };
 }
 
-// Vùng hình bất kỳ (tia hình loa, mưa tên...): hàm kiểm tra riêng
-export function shapeHazard(ref, hitsFn, time) {
-  return { ref, hits: hitsFn, timeTo() { return Math.max(0, time); } };
+// Vùng hình bất kỳ (tia hình loa, mưa tên...): hàm kiểm tra riêng.
+// telegraph: chiêu có vệt báo trên mặt đất & thời gian chờ dài -> bot phản xạ chậm như người
+// (telegraphReaction) thay vì phản xạ tức thì (người dùng: bot chạy ra khỏi Mặt Trời quá nhanh)
+export function shapeHazard(ref, hitsFn, time, telegraph = false) {
+  return { ref, telegraph, hits: hitsFn, timeTo() { return Math.max(0, time); } };
 }
