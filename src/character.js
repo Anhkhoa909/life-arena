@@ -1,0 +1,968 @@
+import * as THREE from 'three';
+import { soundFX } from './audio.js';
+import { SKILLS, CHAMPION } from './skillConfig.js';
+import { Vital } from './vitals.js';
+import { UnitStatus } from './status.js';
+import { horizontalDistance } from './world.js';
+
+// Bảng màu theo phe
+const PALETTES = {
+  blue: { torso: 0x181e2e, legs: 0x0f131d, accent: 0x00e5ff, accentEmissive: 0x003344, skin: 0xf5cd30 },
+  red: { torso: 0x3a1420, legs: 0x1d0a10, accent: 0xff3355, accentEmissive: 0x440011, skin: 0xf5cd30 }
+};
+
+export class RobloxCharacter {
+  constructor(scene, { team = 'blue', name = 'Đấu Sĩ Rung Chấn', spawnPoint = null, palette = null, kit = SKILLS, championId = 'brawler', stats = null } = {}) {
+    const S = { ...CHAMPION, ...(stats || {}) }; // chỉ số riêng của tướng ghi đè chỉ số chung
+    this.scene = scene;
+    this.group = new THREE.Group();
+    this.scene.add(this.group);
+
+    // Phe & định danh
+    this.team = team;
+    this.name = name;
+    this.championId = championId;
+    this.kit = kit;            // bộ chỉ số chiêu của tướng này
+    this.isCharging = false;   // đang lao (dùng cho tư thế lao của các tướng khác)
+    this.castPoseTimer = 0;    // > 0: đang giơ tay niệm chiêu
+    this.isChampion = true;
+    this.hitRadius = CHAMPION.hitRadius;
+    this.walkSpeed = S.walkSpeed;     // tốc độ chạy riêng của tướng (ghi đè được qua stats)
+    this.sprintSpeed = S.sprintSpeed;
+    this.mobilityLockTimer = 0;       // > 0: bị giam (Thánh Vực) - chiêu di chuyển mất tác dụng
+    this.carriedBy = null;            // đang được tướng đồng đội cõng trên lưng (Cõng Chạy)
+    this.world = null;
+    this.bushIndex = -1;
+    this.revealTimer = 0;
+    this.aggroUntil = 0;       // đến lúc này lính/trụ địch ưu tiên đánh mình
+    this.lastDamageSource = null;
+
+    // Physics / Transform
+    this.spawnPoint = spawnPoint ? spawnPoint.clone() : new THREE.Vector3(0, 0, 0);
+    this.position = this.spawnPoint.clone();
+    this.facingAngle = team === 'blue' ? Math.PI : 0;
+    this.currentYaw = this.facingAngle;
+    this.isGrounded = true;
+    this.jumpVelocity = 0;
+
+    // Movement state
+    this.isMoving = false;
+    this.isSprinting = false;
+    this.isDashing = false;
+    this.isBlocking = false;
+    this.dashTimer = 0;
+    this.dashDuration = 0.22;
+    this.dashCooldown = 0;
+    this.dashCooldownMax = 0.8;
+    this.dashDirection = new THREE.Vector3();
+
+    // M1 Basic Attack state
+    this.attackCooldown = 0;   // giãn cách giữa 2 đòn đánh thường
+    this.comboIndex = 0;
+    this.comboTimer = 0;
+    this.punchTimer = 0;
+    this.isPunching = false;
+
+    // ========================================================
+    // BỘ CHIÊU THỨC CON TƯỚNG ĐẦU TIÊN (CHAMPION 1)
+    // Cooldown nhanh để test mượt mà không phải đợi lâu
+    // ========================================================
+
+    // CHIÊU 1: NHẢY BỔ (Z)
+    this.cdZ = 0;
+    this.cdZMax = kit.Z.cooldown;
+    this.isLeaping = false;
+    this.leapTimer = 0;
+    this.leapDuration = SKILLS.Z.leapDuration;
+    this.leapStartPos = new THREE.Vector3();
+    this.leapTargetPos = new THREE.Vector3();
+
+    // CHIÊU 2: DẬM ĐẤT KÉO ĐỐI THỦ & CHOÁNG (X)
+    this.cdX = 0;
+    this.cdXMax = kit.X.cooldown;
+    this.isStomping = false;
+    this.stompTimer = 0;
+
+    // CHIÊU CUỐI: GẦM THÉT HẤT TUNG & CHOÁNG 2.0 GIÂY (C)
+    this.cdC = 0;
+    this.cdCMax = kit.C.cooldown;
+    this.isRoaring = false;
+    this.roarTimer = 0;
+
+    // Animation internal counters
+    this.animTime = 0;
+    this.runCycle = 0;
+
+    // ========================================================
+    // MÁU & NĂNG LƯỢNG (KIỂU LIÊN QUÂN)
+    // ========================================================
+    this.health = new Vital({
+      max: S.maxHp,
+      regen: S.hpRegen,
+      outOfCombatRegen: S.outOfCombatHpRegen,
+      outOfCombatDelay: S.outOfCombatDelay
+    });
+    this.mana = new Vital({ max: S.maxMana, regen: S.manaRegen, regenWhenEmpty: true });
+    this.isDead = false;
+    this.respawnTimer = 0;
+
+    // Callback hiển thị số sát thương nhận vào: (amount, worldPos, kind)
+    this.onDamage = null;
+
+    // Khống chế (choáng / kéo / hất tung / đẩy lùi)
+    this.status = new UnitStatus(this, { starHeight: 6.2 });
+
+    this.palette = palette || PALETTES[team] || PALETTES.blue;
+    this.materials = [];
+    this.opacity = 1;
+    this.buildModel();
+  }
+
+  // Đang trong một động tác không thể ngắt (lướt / chiêu) -> không tung chiêu khác
+  get isBusy() {
+    return this.isLeaping || this.isDashing || this.isStomping || this.isRoaring ||
+      this.isCharging || this.castPoseTimer > 0;
+  }
+
+  // Tung chiêu theo phím - lớp con (tướng khác) ghi đè để dùng bộ chiêu riêng.
+  // aimPoint: điểm chuột trên mặt đất.
+  castSkill(key, aimPoint, vfx, targets, camera) {
+    if (key === 'Z') return this.castSkillZ(aimPoint, vfx, targets, camera);
+    if (key === 'X') return this.castSkillX(aimPoint, vfx, targets, camera);
+    if (key === 'C') return this.castSkillC(vfx, targets, camera);
+    return false;
+  }
+
+  // Móc cập nhật chiêu riêng mỗi khung hình (lớp con ghi đè)
+  updateSkills(dt, vfx, targets, camera) {}
+
+  get isControlled() {
+    return this.status.isControlled;
+  }
+
+  // Đang bay trên không khi nhảy bổ / đang được cõng -> không bị va chạm đẩy
+  get ignoreCollision() {
+    return this.isLeaping || !!this.carriedBy;
+  }
+
+  // Hệ số tốc độ chạy (lớp con ghi đè khi có hiệu ứng tăng tốc)
+  get moveSpeedMultiplier() {
+    return 1;
+  }
+
+  // Còn sống và không bị khống chế -> được di chuyển / ra đòn.
+  // Bị tướng ĐỊCH cõng đi (Hộ Vệ bắt cóc) thì không làm gì được; đồng đội cõng thì vẫn ra đòn được.
+  get canAct() {
+    if (this.carriedBy && this.carriedBy.team !== this.team) return false;
+    return !this.isDead && !this.status.isControlled;
+  }
+
+  // Danh sách mục tiêu chiêu thức có thể trúng.
+  // Nhận World (đánh mọi kẻ địch không phải công trình) hoặc 1 đơn vị lẻ (dùng trong test).
+  getSkillTargets(arg) {
+    if (!arg) return [];
+    if (typeof arg.enemiesOf === 'function') {
+      return arg.enemiesOf(this.team).filter(u => !u.isStructure);
+    }
+    const list = Array.isArray(arg) ? arg : [arg];
+    return list.filter(u => u && !u.isDead && u !== this && u.team !== this.team);
+  }
+
+  // Mục tiêu của đòn đánh thường (gồm cả trụ)
+  getAttackTargets(arg) {
+    if (!arg) return [];
+    if (typeof arg.enemiesOf === 'function') return arg.enemiesOf(this.team);
+    const list = Array.isArray(arg) ? arg : [arg];
+    return list.filter(u => u && !u.isDead && u !== this && u.team !== this.team);
+  }
+
+  // Làm mờ khi núp trong cỏ (nhìn từ phe mình)
+  setOpacity(alpha) {
+    if (Math.abs(alpha - this.opacity) < 0.01) return;
+    this.opacity = alpha;
+    for (const m of this.materials) {
+      m.transparent = alpha < 1;
+      m.opacity = alpha;
+      m.depthWrite = alpha >= 1;
+      m.needsUpdate = true;
+    }
+  }
+
+  // --- NHẬN KHỐNG CHẾ (bỏ qua khi đang nhảy bổ) ---
+  cancelActions() {
+    this.isCharging = false;
+    this.castPoseTimer = 0;
+    this.isDashing = false;
+    this.isStomping = false;
+    this.isRoaring = false;
+    this.isPunching = false;
+    this.stompTimer = 0;
+    this.roarTimer = 0;
+    this.isGrounded = true;
+    this.jumpVelocity = 0;
+  }
+
+  // Khống chế cắt ngang cú nhảy bổ: huỷ nhảy (không gây sát thương tiếp đất),
+  // nếu đang ở trên không thì rơi tự do xuống
+  interruptLeap() {
+    if (!this.isLeaping) return;
+    this.isLeaping = false;
+    if (this.position.y > 0.05) {
+      this.status.airborne = true;
+      this.status.velocity.set(0, 0, 0);
+    }
+  }
+
+  applyStun(duration, vfx = null) {
+    if (this.isDead) return;
+    this.interruptLeap();
+    this.cancelActions();
+    this.status.applyStun(duration, vfx);
+  }
+
+  pullTowards(targetPos, duration, stunDuration, vfx = null) {
+    if (this.isDead) return;
+    this.interruptLeap();
+    this.cancelActions();
+    this.status.pullTowards(targetPos, duration, stunDuration, vfx);
+  }
+
+  knockback(dir, force, upVelocity = 0) {
+    if (this.isDead) return;
+    // Đẩy nhẹ (đòn thường) không cắt được cú nhảy; đòn hất lên thì có
+    if (this.isLeaping && upVelocity <= 0) return;
+    this.interruptLeap();
+    if (upVelocity > 0) this.cancelActions();
+    this.status.knockback(dir, force, upVelocity);
+  }
+
+  knockup(upVelocity, stunDuration, vfx = null) {
+    if (this.isDead) return;
+    this.interruptLeap();
+    this.cancelActions();
+    this.status.knockup(upVelocity, stunDuration, vfx);
+  }
+
+  // --- DI CHUYỂN (dùng chung cho người chơi & bot) ---
+  applyMovement(moveDir, hasInput, sprint, dt) {
+    if (this.carriedBy) { this.isMoving = false; return; } // đang được cõng: người cõng lo di chuyển
+    this.isMoving = hasInput && this.canAct;
+    this.isSprinting = this.isMoving && sprint;
+    if (!this.isMoving || this.isDashing || this.isLeaping || this.isRoaring || this.isStomping ||
+        this.isCharging || this.castPoseTimer > 0) return;
+
+    const speed = (sprint ? this.sprintSpeed : this.walkSpeed) * this.moveSpeedMultiplier;
+    this.position.x += moveDir.x * speed * dt;
+    this.position.z += moveDir.z * speed * dt;
+    this.facingAngle = Math.atan2(moveDir.x, moveDir.z);
+  }
+
+  faceTowards(pos) {
+    const dx = pos.x - this.position.x;
+    const dz = pos.z - this.position.z;
+    if (dx * dx + dz * dz > 0.0025) {
+      this.facingAngle = Math.atan2(dx, dz);
+      this.currentYaw = this.facingAngle;
+    }
+  }
+
+  // Bị giam: lướt / nhảy / giật lùi không còn dịch chuyển (chiêu vẫn dùng được)
+  get isMobilityLocked() {
+    return this.mobilityLockTimer > 0;
+  }
+
+  lockMobility(duration) {
+    this.mobilityLockTimer = Math.max(this.mobilityLockTimer, duration);
+  }
+
+  // Hệ số sát thương gây ra (lớp con ghi đè khi có hiệu ứng tăng sát thương)
+  get damageMultiplier() {
+    return 1;
+  }
+
+  // Thời gian hồi chiêu còn lại theo phím
+  getCooldown(key) {
+    return { Z: this.cdZ, X: this.cdX, C: this.cdC }[key] ?? 0;
+  }
+
+  hasManaFor(key) {
+    return this.mana.current >= (this.kit[key]?.manaCost ?? 0);
+  }
+
+  // Có thể tung chiêu ngay bây giờ không (hồi chiêu, năng lượng, trạng thái)
+  canCast(key) {
+    return this.canAct && !this.isBusy && this.getCooldown(key) <= 0 && this.hasManaFor(key);
+  }
+
+  // Bắt đầu tung chiêu: trừ năng lượng + đặt hồi chiêu
+  beginCast(key) {
+    if (!this.canCast(key)) return false;
+    this.mana.spend(this.kit[key].manaCost);
+    if (key === 'Z') this.cdZ = this.cdZMax;
+    if (key === 'X') this.cdX = this.cdXMax;
+    if (key === 'C') this.cdC = this.cdCMax;
+    return true;
+  }
+
+  // --- NHẬN SÁT THƯƠNG ---
+  takeDamage(amount, kind = 'taken', source = null) {
+    if (this.isDead) return 0;
+    const actual = this.health.damage(amount);
+    if (source) this.lastDamageSource = source;
+    if (actual > 0) {
+      // Số bay lên = toàn bộ sát thương gây ra, không bị cắt theo máu còn lại
+      if (this.onDamage) this.onDamage(amount, this.position, 'taken');
+      this.world?.notifyDamage(this, amount, kind, source);
+    }
+    if (this.health.isEmpty) this.die(source || this.lastDamageSource);
+    return actual;
+  }
+
+  die(killer = null) {
+    this.isDead = true;
+    this.respawnTimer = CHAMPION.respawnTime;
+    this.status.clear();
+
+    // Hủy mọi trạng thái đang dở
+    this.isLeaping = false;
+    this.isDashing = false;
+    this.isStomping = false;
+    this.isRoaring = false;
+    this.isPunching = false;
+    this.isBlocking = false;
+    this.isCharging = false;
+    this.castPoseTimer = 0;
+    this.stompTimer = 0;
+    this.roarTimer = 0;
+    this.isGrounded = true;
+    this.jumpVelocity = 0;
+    this.position.y = 0;
+
+    soundFX.playGroundSlamImpact();
+    this.world?.notifyDeath(this, killer);
+  }
+
+  respawn() {
+    this.isDead = false;
+    this.health.refill();
+    this.mana.refill();
+    this.status.clear();
+    this.position.copy(this.spawnPoint);
+    this.cdZ = 0;
+    this.cdX = 0;
+    this.cdC = 0;
+    this.dashCooldown = 0;
+    this.root.rotation.x = 0;
+    this.revealTimer = 0;
+    this.lastDamageSource = null;
+    this.facingAngle = this.team === 'blue' ? Math.PI : 0;
+    this.currentYaw = this.facingAngle;
+  }
+
+  buildModel() {
+    const P = this.palette;
+    const headMat = new THREE.MeshStandardMaterial({
+      color: P.skin,
+      roughness: 0.35,
+      metalness: 0.1
+    });
+
+    const torsoMat = new THREE.MeshStandardMaterial({
+      color: P.torso,
+      roughness: 0.5,
+      metalness: 0.2
+    });
+
+    const legMat = new THREE.MeshStandardMaterial({
+      color: P.legs,
+      roughness: 0.6,
+      metalness: 0.1
+    });
+
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: P.skin,
+      roughness: 0.35
+    });
+
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: P.accent,
+      emissive: P.accentEmissive,
+      roughness: 0.2
+    });
+    this.materials = [headMat, torsoMat, legMat, skinMat, accentMat];
+
+    this.root = new THREE.Group();
+    this.group.add(this.root);
+
+    // Torso (2 x 2 x 1)
+    const torsoGeo = new THREE.BoxGeometry(2.0, 2.0, 1.0);
+    this.torso = new THREE.Mesh(torsoGeo, torsoMat);
+    this.torso.position.y = 3.0;
+    this.torso.castShadow = true;
+    this.torso.receiveShadow = true;
+    this.root.add(this.torso);
+
+    const crestGeo = new THREE.BoxGeometry(0.8, 0.8, 0.08);
+    const crest = new THREE.Mesh(crestGeo, accentMat);
+    crest.position.set(0, 0.2, 0.51);
+    this.torso.add(crest);
+
+    // Head
+    const headGeo = new THREE.BoxGeometry(1.25, 1.25, 1.25);
+    this.head = new THREE.Mesh(headGeo, headMat);
+    this.head.position.set(0, 1.625, 0);
+    this.head.castShadow = true;
+    this.torso.add(this.head);
+
+    // Left Arm
+    this.leftShoulder = new THREE.Group();
+    this.leftShoulder.position.set(-1.5, 0.8, 0);
+    this.torso.add(this.leftShoulder);
+
+    const armGeo = new THREE.BoxGeometry(1.0, 2.0, 1.0);
+    this.leftArm = new THREE.Mesh(armGeo, torsoMat);
+    this.leftArm.position.y = -1.0;
+    this.leftArm.castShadow = true;
+    this.leftShoulder.add(this.leftArm);
+
+    const handGeo = new THREE.BoxGeometry(1.02, 0.45, 1.02);
+    const leftHand = new THREE.Mesh(handGeo, skinMat);
+    leftHand.position.y = -0.8;
+    this.leftArm.add(leftHand);
+
+    // Right Arm
+    this.rightShoulder = new THREE.Group();
+    this.rightShoulder.position.set(1.5, 0.8, 0);
+    this.torso.add(this.rightShoulder);
+
+    this.rightArm = new THREE.Mesh(armGeo, torsoMat);
+    this.rightArm.position.y = -1.0;
+    this.rightArm.castShadow = true;
+    this.rightShoulder.add(this.rightArm);
+
+    const rightHand = new THREE.Mesh(handGeo, skinMat);
+    rightHand.position.y = -0.8;
+    this.rightArm.add(rightHand);
+
+    // Legs (Khúc 1 & Khúc 2)
+    const thighGeo = new THREE.BoxGeometry(1.0, 1.0, 1.0);
+    const shinGeo = new THREE.BoxGeometry(1.0, 1.0, 1.0);
+
+    // Left Leg
+    this.leftHip = new THREE.Group();
+    this.leftHip.position.set(-0.5, -1.0, 0);
+    this.torso.add(this.leftHip);
+
+    this.leftThigh = new THREE.Mesh(thighGeo, legMat);
+    this.leftThigh.position.y = -0.5;
+    this.leftThigh.castShadow = true;
+    this.leftHip.add(this.leftThigh);
+
+    this.leftKnee = new THREE.Group();
+    this.leftKnee.position.set(0, -1.0, 0);
+    this.leftHip.add(this.leftKnee);
+
+    this.leftShin = new THREE.Mesh(shinGeo, legMat);
+    this.leftShin.position.y = -0.5;
+    this.leftShin.castShadow = true;
+    this.leftKnee.add(this.leftShin);
+
+    // Right Leg
+    this.rightHip = new THREE.Group();
+    this.rightHip.position.set(0.5, -1.0, 0);
+    this.torso.add(this.rightHip);
+
+    this.rightThigh = new THREE.Mesh(thighGeo, legMat);
+    this.rightThigh.position.y = -0.5;
+    this.rightThigh.castShadow = true;
+    this.rightHip.add(this.rightThigh);
+
+    this.rightKnee = new THREE.Group();
+    this.rightKnee.position.set(0, -1.0, 0);
+    this.rightHip.add(this.rightKnee);
+
+    this.rightShin = new THREE.Mesh(shinGeo, legMat);
+    this.rightShin.position.y = -0.5;
+    this.rightShin.castShadow = true;
+    this.rightKnee.add(this.rightShin);
+  }
+
+  // --- CHIÊU 1: NHẢY BỔ (Z) ---
+  castSkillZ(targetLandingPos, vfx, targets, camera) {
+    if (!this.beginCast('Z')) return false;
+
+    this.isLeaping = true;
+    this.isGrounded = true;
+    this.jumpVelocity = 0;
+    this.leapTimer = 0;
+    this.leapStartPos.copy(this.position);
+
+    // Giới hạn tầm nhảy (phòng khi nơi gọi chưa clamp) và không nhảy ra ngoài bản đồ
+    const offset = new THREE.Vector3().subVectors(targetLandingPos, this.position);
+    offset.y = 0;
+    if (offset.length() > SKILLS.Z.maxRange) offset.setLength(SKILLS.Z.maxRange);
+    if (this.isMobilityLocked) offset.set(0, 0, 0); // bị giam: nhảy tại chỗ, vẫn dập đất
+    this.leapTargetPos.copy(this.position).add(offset);
+    this.leapTargetPos.y = 0;
+    this.world?.clampToBounds(this.leapTargetPos, this.hitRadius);
+
+    const toTarget = new THREE.Vector3().subVectors(targetLandingPos, this.position);
+    toTarget.y = 0;
+    if (toTarget.lengthSq() > 0.01) {
+      this.facingAngle = Math.atan2(toTarget.x, toTarget.z);
+      this.currentYaw = this.facingAngle;
+    }
+
+    soundFX.playLeapLaunch();
+    return true;
+  }
+
+  // --- CHIÊU 2: DẬM ĐẤT KÉO ĐỐI THỦ & CHOÁNG (X) ---
+  castSkillX(aimGroundPos, vfx, targets, camera) {
+    if (!this.beginCast('X')) return false;
+
+    const cfg = SKILLS.X;
+    this.isStomping = true;
+    this.stompTimer = 0.35;
+
+    // Xác định hướng dậm đất
+    const toAim = new THREE.Vector3().subVectors(aimGroundPos, this.position);
+    toAim.y = 0;
+    if (toAim.lengthSq() < 0.01) {
+      toAim.set(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));
+    }
+    toAim.normalize();
+
+    this.facingAngle = Math.atan2(toAim.x, toAim.z);
+    this.currentYaw = this.facingAngle;
+
+    soundFX.playEarthStomp();
+    soundFX.playPullWhoosh();
+    camera?.addShake?.(0.3);
+
+    // Vệt nứt dài đúng bằng vùng kéo
+    const fissureEnd = this.position.clone().addScaledVector(toAim, cfg.length);
+    fissureEnd.y = 0;
+    if (vfx) {
+      const fissureStart = this.position.clone();
+      fissureStart.y = 0;
+      vfx.spawnFissureTrail(fissureStart, fissureEnd);
+    }
+
+    // Kiểm tra trúng: hình chữ nhật dài cfg.length, rộng cfg.width phía trước (nhiều mục tiêu)
+    const side = new THREE.Vector3(toAim.z, 0, -toAim.x); // vuông góc hướng dậm
+    for (const target of this.getSkillTargets(targets)) {
+      const toTarget = new THREE.Vector3().subVectors(target.position, this.position);
+      toTarget.y = 0;
+      const projDist = toTarget.dot(toAim);
+      const lateral = toTarget.dot(side);
+      const r = target.hitRadius ?? CHAMPION.hitRadius;
+
+      const inLength = projDist >= -r && projDist <= cfg.length + r;
+      const inWidth = Math.abs(lateral) <= cfg.width / 2 + r;
+      if (!inLength || !inWidth) continue;
+
+      target.takeDamage(cfg.damage, 'skill', this);
+
+      // Chỉ kéo & choáng nếu đòn chưa hạ gục mục tiêu.
+      // Giữ lại một phần độ lệch ngang để nhiều mục tiêu không bị kéo chồng lên nhau.
+      if (!target.isDead && target.pullTowards) {
+        const pullTarget = this.position.clone()
+          .addScaledVector(toAim, cfg.pullStopDistance)
+          .addScaledVector(side, THREE.MathUtils.clamp(lateral, -2, 2));
+        pullTarget.y = 0;
+        this.world?.clampToBounds(pullTarget, r);
+        target.pullTowards(pullTarget, cfg.pullDuration, cfg.stun, vfx);
+      }
+    }
+
+    return true;
+  }
+
+  // --- CHIÊU CUỐI: GẦM THÉT HẤT TUNG & CHOÁNG 2.0 GIÂY (C) ---
+  castSkillC(vfx, targets, camera) {
+    if (!this.beginCast('C')) return false;
+
+    const cfg = SKILLS.C;
+    this.isRoaring = true;
+    this.roarTimer = 0.55;
+
+    soundFX.playFierceRoar();
+    camera?.addShake?.(0.45);
+
+    if (vfx) {
+      vfx.spawnRoarBlast(this.position, cfg.radius);
+    }
+
+    // Sát thương + hất tung + choáng mọi kẻ địch trong bán kính sóng âm
+    for (const target of this.getSkillTargets(targets)) {
+      const r = target.hitRadius ?? CHAMPION.hitRadius;
+      if (horizontalDistance(this.position, target.position) > cfg.radius + r) continue;
+      target.takeDamage(cfg.damage, 'ult', this);
+      if (!target.isDead && target.knockup) {
+        target.knockup(cfg.knockupVelocity, cfg.stun, vfx);
+      }
+    }
+
+    return true;
+  }
+
+  dash(directionVector, vfx) {
+    if (!this.canAct || this.dashCooldown > 0 || this.isDashing || this.isLeaping || this.isMobilityLocked) return;
+
+    this.isDashing = true;
+    this.dashTimer = this.dashDuration;
+    this.dashCooldown = this.dashCooldownMax;
+
+    if (directionVector && directionVector.lengthSq() > 0.01) {
+      this.dashDirection.copy(directionVector).normalize();
+    } else {
+      this.dashDirection.set(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));
+    }
+
+    soundFX.playDash();
+    if (vfx) vfx.spawnDashGhost(this.root);
+  }
+
+  // Đòn đánh thường: trúng 1 mục tiêu gần nhất trong hình nón phía trước (kể cả trụ)
+  punch(vfx, targets) {
+    if (!this.canAct || this.isPunching || this.isDashing || this.isLeaping || this.attackCooldown > 0) return false;
+
+    this.isPunching = true;
+    this.punchTimer = 0.22;
+    this.attackCooldown = this.kit.M1.interval ?? 0.5;
+
+    soundFX.playPunchWhoosh(this.comboIndex);
+
+    const forward = new THREE.Vector3(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle)).normalize();
+
+    let best = null;
+    let bestDist = Infinity;
+    for (const target of this.getAttackTargets(targets)) {
+      if (this.world && !this.world.canSee(this.team, target)) continue;
+      const toTarget = new THREE.Vector3().subVectors(target.position, this.position);
+      toTarget.y = 0;
+      const r = target.hitRadius ?? CHAMPION.hitRadius;
+      const dist = toTarget.length();
+      const edgeDist = dist - r;
+      const dot = dist > 0.001 ? forward.dot(toTarget.normalize()) : 1;
+      if (edgeDist < this.kit.M1.reach - CHAMPION.hitRadius && dot > 0.3 && edgeDist < bestDist) {
+        best = target;
+        bestDist = edgeDist;
+      }
+    }
+
+    let hit = false;
+    if (best) {
+      const isFinisher = (this.comboIndex === 3);
+      const dmg = Math.round((isFinisher ? this.kit.M1.finisherDamage : this.kit.M1.damage) * this.damageMultiplier);
+      best.takeDamage(dmg, isFinisher ? 'crit' : 'basic', this);
+      if (!best.isDead && best.knockback && !best.isStructure) {
+        best.knockback(forward, isFinisher ? 30.0 : 12.0, isFinisher ? 6.0 : 0);
+      }
+      soundFX.playHitImpact(isFinisher);
+      if (vfx) {
+        vfx.spawnHitSparks(best.position.clone().add(new THREE.Vector3(0, 2.5, 0)));
+      }
+      hit = true;
+    }
+
+    this.comboIndex = (this.comboIndex + 1) % 4;
+    this.comboTimer = 1.0;
+    return hit;
+  }
+
+  jump() {
+    if (!this.canAct || !this.isGrounded || this.isDashing || this.isLeaping) return;
+    this.isGrounded = false;
+    this.jumpVelocity = 12.0;
+    soundFX.playJump();
+  }
+
+  update(dt, vfx, targets, camera) {
+    this.animTime += dt;
+
+    // --- ĐÃ BỊ HẠ GỤC: nằm xuống, đếm ngược hồi sinh ---
+    if (this.isDead) {
+      this.health.update(dt); // để vệt mất máu tụt hết về 0
+      this.updateSkills(dt, vfx, targets, camera); // đạn phép đã bắn vẫn bay tiếp
+      this.respawnTimer -= dt;
+      this.root.rotation.x = THREE.MathUtils.lerp(this.root.rotation.x, -Math.PI / 2, 8.0 * dt);
+      this.group.position.copy(this.position);
+      if (this.respawnTimer <= 0) this.respawn();
+      return;
+    }
+
+    this.health.update(dt);
+    this.mana.update(dt);
+
+    // Khống chế: kéo / hất tung / đẩy lùi do UnitStatus điều khiển vị trí
+    if (!this.isLeaping) {
+      this.status.update(dt);
+      if (this.status.isControlled) {
+        this.isDashing = false;
+        this.isMoving = false;
+      }
+    }
+
+    if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    if (this.mobilityLockTimer > 0) this.mobilityLockTimer = Math.max(0, this.mobilityLockTimer - dt);
+    if (this.cdZ > 0) this.cdZ = Math.max(0, this.cdZ - dt);
+    if (this.cdX > 0) this.cdX = Math.max(0, this.cdX - dt);
+    if (this.cdC > 0) this.cdC = Math.max(0, this.cdC - dt);
+    if (this.castPoseTimer > 0) this.castPoseTimer = Math.max(0, this.castPoseTimer - dt);
+    if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+
+    // Chiêu riêng của từng tướng (lao, đạn phép...)
+    this.updateSkills(dt, vfx, targets, camera);
+
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) this.comboIndex = 0;
+    }
+
+    // --- LEAP PHYSICS (CHIÊU 1) ---
+    if (this.isLeaping) {
+      this.leapTimer += dt;
+      const t = Math.min(1.0, this.leapTimer / this.leapDuration);
+
+      this.position.x = THREE.MathUtils.lerp(this.leapStartPos.x, this.leapTargetPos.x, t);
+      this.position.z = THREE.MathUtils.lerp(this.leapStartPos.z, this.leapTargetPos.z, t);
+
+      this.position.y = 4 * SKILLS.Z.arcHeight * t * (1 - t);
+
+      if (vfx && Math.random() < 0.6) {
+        vfx.spawnDashGhost(this.root);
+      }
+
+      if (t >= 1.0) {
+        this.isLeaping = false;
+        this.position.y = 0;
+
+        soundFX.playGroundSlamImpact();
+        camera?.addShake?.(0.4);
+        if (vfx) vfx.spawnSlamImpact(this.position, SKILLS.Z.radius);
+
+        // Dập đất: sát thương + hất văng mọi kẻ địch trong bán kính
+        for (const target of this.getSkillTargets(targets)) {
+          const r = target.hitRadius ?? CHAMPION.hitRadius;
+          if (horizontalDistance(this.position, target.position) > SKILLS.Z.radius + r) continue;
+          target.takeDamage(SKILLS.Z.damage, 'skill', this);
+          if (!target.isDead && target.knockback) {
+            const dir = new THREE.Vector3().subVectors(target.position, this.position);
+            dir.y = 0;
+            if (dir.lengthSq() < 0.01) dir.set(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));
+            dir.normalize();
+            target.knockback(dir, 18.0, 6.0);
+          }
+        }
+      }
+    }
+
+    if (this.stompTimer > 0) {
+      this.stompTimer -= dt;
+      if (this.stompTimer <= 0) this.isStomping = false;
+    }
+
+    if (this.roarTimer > 0) {
+      this.roarTimer -= dt;
+      if (this.roarTimer <= 0) this.isRoaring = false;
+    }
+
+    if (this.isDashing) {
+      this.dashTimer -= dt;
+      const dashSpeed = 40.0;
+      this.position.addScaledVector(this.dashDirection, dashSpeed * dt);
+      if (vfx && Math.random() < 0.5) vfx.spawnDashGhost(this.root);
+      if (this.dashTimer <= 0) this.isDashing = false;
+    }
+
+    if (!this.isGrounded && !this.isLeaping) {
+      this.position.y += this.jumpVelocity * dt;
+      this.jumpVelocity -= 32.0 * dt;
+      if (this.position.y <= 0) {
+        this.position.y = 0;
+        this.jumpVelocity = 0;
+        this.isGrounded = true;
+      }
+    }
+
+    let diff = this.facingAngle - this.currentYaw;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    this.currentYaw += diff * Math.min(1.0, 22.0 * dt);
+    this.root.rotation.y = this.currentYaw;
+
+    this.group.position.copy(this.position);
+
+    this.updateAnimations(dt);
+  }
+
+  updateAnimations(dt) {
+    const t = this.animTime;
+
+    let targetTorsoY = 3.0;
+    let targetTorsoPitch = 0.08;
+    let targetTorsoRoll = 0;
+    let targetHeadPitch = 0;
+
+    let targetLeftArm = 0;
+    let targetRightArm = 0;
+    let targetLeftArmZ = 0;
+    let targetRightArmZ = 0;
+
+    let targetLeftThigh = 0;
+    let targetRightThigh = 0;
+    let targetLeftKnee = 0;
+    let targetRightKnee = 0;
+
+    if (this.isLeaping) {
+      const leapProgress = this.leapTimer / this.leapDuration;
+      if (leapProgress < 0.65) {
+        targetLeftArm = -2.2;
+        targetRightArm = -2.2;
+        targetLeftThigh = -0.6;
+        targetRightThigh = -0.6;
+        targetLeftKnee = 0.9;
+        targetRightKnee = 0.9;
+        targetTorsoPitch = -0.2;
+      } else {
+        targetLeftArm = 1.2;
+        targetRightArm = 1.2;
+        targetLeftThigh = -0.4;
+        targetRightThigh = -0.4;
+        targetTorsoPitch = 0.5;
+      }
+    } else if (this.isStomping) {
+      if (this.stompTimer > 0.18) {
+        targetRightThigh = -1.3;
+        targetRightKnee = 1.4;
+        targetLeftArm = -0.6;
+        targetRightArm = 0.6;
+        targetTorsoPitch = -0.15;
+      } else {
+        targetRightThigh = 0.1;
+        targetRightKnee = 0.05;
+        targetTorsoPitch = 0.35;
+        targetLeftArm = 0.8;
+        targetRightArm = 0.8;
+      }
+    } else if (this.isRoaring) {
+      targetTorsoPitch = -0.4;
+      targetHeadPitch = -0.5;
+      targetLeftArm = -0.4;
+      targetRightArm = -0.4;
+      targetLeftArmZ = -1.1;
+      targetRightArmZ = 1.1;
+      targetTorsoY = 3.1;
+    } else if (this.castPoseTimer > 0) {
+      // Niệm chiêu: hai tay đẩy thẳng về phía trước
+      targetLeftArm = -1.55;
+      targetRightArm = -1.55;
+      targetLeftArmZ = -0.15;
+      targetRightArmZ = 0.15;
+      targetTorsoPitch = 0.1;
+    } else if (this.isCharging) {
+      // Lao tới: ôm cầu trước ngực, người đổ về trước
+      targetTorsoPitch = 0.55;
+      targetRightArm = -1.3;
+      targetLeftArm = -1.1;
+      targetLeftThigh = -0.6;
+      targetLeftKnee = 0.9;
+      targetRightThigh = 0.5;
+      targetRightKnee = 0.2;
+    } else if (this.isDashing) {
+      targetTorsoPitch = 0.45;
+      targetLeftArm = 0.8;
+      targetRightArm = 0.8;
+      targetLeftThigh = -0.5;
+      targetLeftKnee = 0.8;
+      targetRightThigh = 0.4;
+      targetRightKnee = 0.2;
+    } else if (!this.isGrounded) {
+      targetLeftArm = 0.7;
+      targetRightArm = 0.7;
+      targetLeftThigh = -0.4;
+      targetLeftKnee = 0.6;
+      targetRightThigh = -0.4;
+      targetRightKnee = 0.6;
+    } else if (this.isMoving) {
+      const runSpeedFactor = this.isSprinting ? 12.0 : 9.5;
+      this.runCycle += dt * runSpeedFactor;
+      const stride = Math.sin(this.runCycle);
+
+      const armSwingMag = this.isSprinting ? 0.85 : 0.65;
+      targetLeftArm = stride * armSwingMag;
+      targetRightArm = -stride * armSwingMag;
+
+      const thighSwingMag = this.isSprinting ? 0.65 : 0.5;
+      targetLeftThigh = -stride * thighSwingMag;
+      targetRightThigh = stride * thighSwingMag;
+
+      if (stride < 0) {
+        targetLeftKnee = Math.abs(stride) * (this.isSprinting ? 1.25 : 0.95);
+      } else {
+        targetLeftKnee = 0.05;
+      }
+
+      if (stride > 0) {
+        targetRightKnee = Math.abs(stride) * (this.isSprinting ? 1.25 : 0.95);
+      } else {
+        targetRightKnee = 0.05;
+      }
+
+      targetTorsoY = 3.0;
+      targetTorsoRoll = Math.sin(this.runCycle) * 0.04;
+    } else {
+      targetLeftArm = Math.sin(t * 2) * 0.04;
+      targetRightArm = -Math.sin(t * 2) * 0.04;
+      targetLeftThigh = 0;
+      targetRightThigh = 0;
+      targetLeftKnee = 0;
+      targetRightKnee = 0;
+      targetTorsoY = 3.0;
+    }
+
+    if (this.isPunching && !this.isLeaping) {
+      this.punchTimer -= dt;
+      if (this.punchTimer <= 0) {
+        this.isPunching = false;
+      } else {
+        const punchProg = 1.0 - (this.punchTimer / 0.22);
+        const jabExt = Math.sin(punchProg * Math.PI) * 1.6;
+
+        if (this.comboIndex === 1 || this.comboIndex === 3) {
+          targetRightArm = -jabExt;
+          targetLeftArm = 0.25;
+        } else {
+          targetLeftArm = -jabExt;
+          targetRightArm = 0.25;
+        }
+      }
+    }
+
+    if (this.isBlocking) {
+      targetLeftArm = -1.1;
+      targetRightArm = -1.1;
+    }
+
+    // Giới hạn <= 1: khi FPS thấp (dt lớn) hệ số > 1 sẽ làm khớp xoay vọt quá đà và dao động
+    const lerpSpeed = Math.min(1, 26.0 * dt);
+    this.torso.position.y = THREE.MathUtils.lerp(this.torso.position.y, targetTorsoY, lerpSpeed);
+    this.torso.rotation.x = THREE.MathUtils.lerp(this.torso.rotation.x, targetTorsoPitch, lerpSpeed);
+    this.torso.rotation.z = THREE.MathUtils.lerp(this.torso.rotation.z, targetTorsoRoll, lerpSpeed);
+    this.head.rotation.x = THREE.MathUtils.lerp(this.head.rotation.x, targetHeadPitch, lerpSpeed);
+
+    this.leftShoulder.rotation.x = THREE.MathUtils.lerp(this.leftShoulder.rotation.x, targetLeftArm, lerpSpeed);
+    this.leftShoulder.rotation.z = THREE.MathUtils.lerp(this.leftShoulder.rotation.z, targetLeftArmZ, lerpSpeed);
+
+    this.rightShoulder.rotation.x = THREE.MathUtils.lerp(this.rightShoulder.rotation.x, targetRightArm, lerpSpeed);
+    this.rightShoulder.rotation.z = THREE.MathUtils.lerp(this.rightShoulder.rotation.z, targetRightArmZ, lerpSpeed);
+
+    this.leftHip.rotation.x = THREE.MathUtils.lerp(this.leftHip.rotation.x, targetLeftThigh, lerpSpeed);
+    this.rightHip.rotation.x = THREE.MathUtils.lerp(this.rightHip.rotation.x, targetRightThigh, lerpSpeed);
+
+    this.leftKnee.rotation.x = THREE.MathUtils.lerp(this.leftKnee.rotation.x, targetLeftKnee, lerpSpeed);
+    this.rightKnee.rotation.x = THREE.MathUtils.lerp(this.rightKnee.rotation.x, targetRightKnee, lerpSpeed);
+  }
+}

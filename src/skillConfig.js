@@ -1,0 +1,460 @@
+// ========================================================
+// CHỈ SỐ TƯỚNG 1 & HÌNH NHÂN - NGUỒN SỐ LIỆU DUY NHẤT
+// Hitbox, vùng chỉ báo (indicators), VFX và UI đều đọc từ đây
+// để những gì người chơi nhìn thấy khớp với logic.
+// Thang số theo kiểu Liên Quân: máu hàng nghìn, sát thương hàng trăm.
+// ========================================================
+
+// Bán kính thân mục tiêu (hình nhân rộng 2.2) - cộng vào hitbox
+// để đòn trúng khi chạm mép người, không chỉ khi trúng tâm.
+export const TARGET_HIT_RADIUS = 1.1;
+
+// --- CHỈ SỐ TƯỚNG ---
+export const CHAMPION = {
+  maxHp: 3000,
+  hpRegen: 5,            // hồi máu mỗi giây (luôn luôn)
+  outOfCombatHpRegen: 60, // hồi thêm mỗi giây khi thoát giao tranh
+  outOfCombatDelay: 5.0,  // số giây không nhận sát thương để tính là thoát giao tranh
+  maxMana: 400,
+  manaRegen: 15,          // hồi năng lượng mỗi giây
+  respawnTime: 5.0,
+  hitRadius: 1.1,
+  walkSpeed: 9.5,
+  sprintSpeed: 14.5
+};
+
+// --- LUẬT TRẬN 1v1 ---
+export const MATCH = {
+  deathsToLose: 7         // ai chết đủ số mạng này trước là thua
+};
+
+// --- ĐỘ KHÓ CỦA BOT ---
+// Khó = sức mạnh bot cũ (phản xạ 0.18s, combo X -> C gần như 100%).
+// Thường là mặc định.
+export const BOT_DIFFICULTY = {
+  easy: {
+    label: 'Dễ',
+    thinkInterval: 0.45,     // bao lâu bot "nghĩ" lại một lần (giây)
+    reaction: 0.9,           // độ trễ từ lúc gặp tướng địch tới chiêu đầu tiên
+    aimError: 6.0,           // sai số ngắm (mét)
+    skillGap: [2.2, 3.2],    // giãn cách giữa 2 chiêu (min, max)
+    skillChance: 0.5,        // xác suất chịu dùng chiêu khi có cơ hội
+    comboChance: 0.15,       // xác suất nối C ngay khi đối thủ đang bị khống chế
+    hesitate: 0.9,           // bỏ lỡ cơ hội thì chần chừ thêm bao lâu
+    punchDelay: 0.55,        // nghỉ thêm sau mỗi cú đấm
+    retreatHp: 0.4,          // máu dưới mức này thì rút
+    xRangeFactor: 0.55,      // chỉ dùng X khi đối thủ trong (tầm X * hệ số)
+    canDive: false           // có dám lao vào trụ để kết liễu không
+  },
+  normal: {
+    label: 'Thường',
+    thinkInterval: 0.3,
+    reaction: 0.55,
+    aimError: 4.0,
+    skillGap: [1.4, 2.2],
+    skillChance: 0.75,
+    comboChance: 0.45,
+    hesitate: 0.8,
+    punchDelay: 0.35,
+    retreatHp: 0.33,
+    xRangeFactor: 0.65,
+    canDive: false
+  },
+  hard: {
+    label: 'Khó',
+    thinkInterval: 0.18,
+    reaction: 0.2,
+    aimError: 1.2,
+    skillGap: [0.6, 1.1],
+    skillChance: 1,
+    comboChance: 1,
+    hesitate: 0.3,
+    punchDelay: 0,
+    retreatHp: 0.28,
+    xRangeFactor: 0.8,
+    canDive: true
+  }
+};
+export const DEFAULT_BOT_DIFFICULTY = 'normal';
+
+// Tướng bot được chọn ngẫu nhiên mỗi trận (cả 4 tướng đều có AI)
+export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem'];
+
+// --- BẢN ĐỒ 1 ĐƯỜNG (đường chạy dọc trục Z) ---
+// Phe Xanh (người chơi) ở +Z, phe Đỏ (bot) ở -Z
+export const MAP = {
+  halfWidth: 21,          // nửa bề rộng đường (vùng đi được |x| <= halfWidth)
+  halfLength: 92,         // nửa chiều dài (vùng đi được |z| <= halfLength)
+  spawnZ: 81,             // vị trí hồi sinh / nhà chính
+  towerZ: 44,             // vị trí trụ pha lê
+  minionSpawnZ: 73,
+  // Bụi cỏ: tâm (x, z), kích thước (w theo X, d theo Z)
+  bushes: [
+    { x: -12, z: 0, w: 8, d: 11 },
+    { x: 12, z: 0, w: 8, d: 11 },
+    { x: -14, z: 26, w: 8, d: 9 },
+    { x: 14, z: -26, w: 8, d: 9 }
+  ],
+  // Cục máu hai bên sông
+  healthPacks: [
+    { x: -18, z: 0 },
+    { x: 18, z: 0 }
+  ]
+};
+
+// --- CỤC MÁU ---
+export const HEALTH_PACK = {
+  healRatio: 0.3,         // hồi 30% máu tối đa
+  manaRatio: 0.2,         // hồi 20% năng lượng tối đa
+  pickupRadius: 2.4,
+  respawnTime: 30,
+  firstSpawnAt: 15
+};
+
+// --- NHÀ CHÍNH (bệ hồi sinh) ---
+export const FOUNTAIN = {
+  radius: 9,
+  healPerSec: 0.2,        // hồi 20% máu tối đa mỗi giây cho phe mình
+  manaPerSec: 0.3,
+  enemyDamage: 600,       // bắn phe địch đứng trong nhà chính
+  enemyInterval: 0.5
+};
+
+// --- TRỤ PHA LÊ ---
+export const TOWER = {
+  maxHp: 6000,
+  range: 13,
+  hitRadius: 2.2,
+  damageToChampion: 300,
+  damageToMinion: 180,
+  interval: 1.2,
+  projectileSpeed: 34
+};
+
+// --- LÍNH ---
+export const MINION = {
+  firstWaveAt: 5,         // giây đầu trận ra đợt lính đầu
+  waveInterval: 25,
+  spawnGap: 0.9,          // giãn cách giữa từng con trong đợt
+  wave: ['melee', 'melee', 'ranged'],
+  aggroRange: 11,
+  // Tướng đánh tướng địch -> lính/trụ gần đó chuyển sang đánh kẻ tấn công trong bấy lâu
+  championAggroTime: 2.5,
+  melee: { maxHp: 550, damage: 45, range: 2.4, interval: 1.0, speed: 6.5, hitRadius: 0.9 },
+  ranged: { maxHp: 380, damage: 60, range: 10, interval: 1.4, speed: 6.5, hitRadius: 0.8, projectileSpeed: 26 }
+};
+
+// --- HÌNH NHÂN TẬP ĐÁNH (BIẾT ĐÁNH TRẢ) ---
+export const DUMMY = {
+  maxHp: 3000,
+  outOfCombatHpRegen: 400, // hồi nhanh khi bị bỏ mặc để tập tiếp
+  outOfCombatDelay: 4.0,
+  respawnTime: 2.5,
+  attack: {
+    damage: 150,
+    range: 5.0,       // tầm đánh trả (tính từ tâm hình nhân)
+    windup: 0.55,     // thời gian vung đòn - đủ để lướt né hoặc khống chế ngắt đòn
+    interval: 1.6     // thời gian nghỉ giữa 2 đòn
+  }
+};
+
+export const SKILLS = {
+  // CHIÊU 1: NHẢY BỔ
+  Z: {
+    cooldown: 3.0,
+    manaCost: 40,
+    maxRange: 14.0,   // tầm nhảy tối đa
+    radius: 5.5,      // bán kính vùng dập đất khi tiếp đất
+    damage: 450,
+    leapDuration: 0.36,
+    arcHeight: 5.5
+  },
+
+  // CHIÊU 2: DẬM ĐẤT KÉO VỀ & CHOÁNG
+  X: {
+    cooldown: 3.5,
+    manaCost: 35,
+    length: 12.0,     // chiều dài vệt nứt / vùng kéo (24 -> 16 -> 12 cho cân bằng)
+    width: 6.5,       // bề rộng vùng kéo (mỗi bên width / 2)
+    damage: 300,
+    stun: 0.75,       // giảm từ 1.2 cho cân bằng
+    pullDuration: 0.25,
+    pullStopDistance: 2.5 // kéo đối thủ về cách nhân vật bao xa
+  },
+
+  // CHIÊU CUỐI: GẦM THÉT HẤT TUNG & CHOÁNG
+  C: {
+    cooldown: 5.0,
+    manaCost: 80,
+    radius: 22.0,
+    damage: 900,
+    stun: 1.0,        // giảm từ 2.0 cho cân bằng
+    knockupVelocity: 20.0
+  },
+
+  // ĐẤM THƯỜNG (M1) - không tốn năng lượng
+  M1: {
+    reach: 4.5,
+    interval: 0.5,       // giãn cách giữa 2 cú đấm (trước đây không có -> đấm ~4.5 phát/giây)
+    damage: 210,
+    finisherDamage: 315  // đòn thứ 4 trong combo (x1.5)
+  }
+};
+
+// ========================================================
+// TƯỚNG 2: PHÁP SƯ XÓA TRẮNG
+// ========================================================
+export const MAGE_SKILLS = {
+  // CHIÊU 1: THOÁI CẦU - giật lùi về sau, đồng thời tung cầu bay ngắn ra trước.
+  // Cầu trúng kẻ địch đầu tiên: sát thương + choáng + đẩy lùi.
+  Z: {
+    cooldown: 4.0,
+    manaCost: 45,
+    backDistance: 6.0,  // quãng giật lùi
+    backDuration: 0.2,  // thời gian giật lùi
+    orbRange: 7.0,      // quãng bay của cầu
+    orbSpeed: 30.0,
+    orbHitRadius: 1.1,  // bán kính va chạm của cầu
+    damage: 380,
+    stun: 1.0,
+    knockback: 10.0
+  },
+
+  // CHIÊU 2: CẦU HƯ VÔ - bắn cầu bay tới vị trí chọn rồi nổ
+  X: {
+    cooldown: 3.5,
+    manaCost: 50,
+    range: 18.0,        // tầm đặt điểm nổ tối đa
+    speed: 30.0,
+    radius: 4.5,        // bán kính vụ nổ
+    damage: 420
+  },
+
+  // CHIÊU CUỐI: XÓA TRẮNG - 2 quả cầu bay chéo, hội tụ tại điểm chọn và nổ trắng xoá
+  C: {
+    cooldown: 7.0,
+    manaCost: 110,
+    range: 20.0,        // tầm đặt điểm hội tụ
+    spread: 7.0,        // 2 quả cầu xuất phát lệch hai bên người bao xa
+    travelTime: 0.55,   // thời gian bay tới điểm hội tụ
+    pathRadius: 1.6,    // bán kính quét trên đường bay
+    pathDamage: 150,    // sát thương khi bị quả cầu đi qua (mỗi quả, mỗi mục tiêu 1 lần)
+    radius: 5.5,        // bán kính vụ nổ hội tụ
+    damage: 1000,
+    stun: 1.0,
+    knockupVelocity: 14.0
+  },
+
+  // ĐÁNH THƯỜNG (M1): bắn cầu phép tầm xa theo hướng chuột, trúng kẻ địch đầu tiên
+  M1: {
+    range: 11.0,
+    speed: 34.0,
+    hitRadius: 0.9,       // bán kính va chạm của viên cầu
+    interval: 0.55,       // giãn cách giữa 2 phát bắn
+    aimAssist: 0.45,      // (radian) địch lệch hướng ngắm trong góc này thì tự nhắm vào
+    damage: 190,
+    finisherDamage: 285   // phát thứ 4 trong chuỗi: cầu to hơn
+  }
+};
+
+// Chỉ số riêng của Pháp Sư (ghi đè CHAMPION): nhiều năng lượng hơn
+export const MAGE_STATS = {
+  maxMana: 650,
+  manaRegen: 24
+};
+
+// ========================================================
+// TƯỚNG 3: THIÊN CUNG BẠO QUÂN - sát thủ cầm giáo ánh sáng
+// ========================================================
+export const TYRANT_SKILLS = {
+  // CHIÊU 1: PHI GIÁO - phi giáo bay thẳng, trúng kẻ địch đầu tiên thì tốc biến tới
+  // và được phi thêm 1 lần nữa (trong recastWindow giây).
+  Z: {
+    cooldown: 6.0,
+    manaCost: 50,
+    range: 15.0,          // quãng bay của giáo (13 -> 15 theo góp ý chơi thử)
+    speed: 42.0,
+    hitRadius: 1.0,       // bán kính va chạm của giáo
+    damage: 320,
+    recastWindow: 3.0,    // thời gian được phi lần 2 sau khi trúng
+    recastManaCost: 0,    // lần phi thứ 2 không tốn năng lượng
+    blinkOffset: 2.2      // tốc biến tới cách tâm mục tiêu bao xa (phía mình)
+  },
+
+  // CHIÊU 2: THÁNH VỰC - vòng sáng lớn tại chỗ.
+  // - Bạo Quân đứng trong vòng: miễn mọi khống chế (choáng / kéo / hất / đẩy) và tăng sát thương.
+  // - Tướng địch ở trong vòng bị GIAM: vẫn đi lại & dùng chiêu, nhưng không ra khỏi vòng được
+  //   và chiêu di chuyển (lướt, nhảy bổ, giật lùi, tốc biến) mất phần dịch chuyển.
+  X: {
+    cooldown: 16.0,       // 12 -> 16 vì vòng giờ rất lớn và có thêm giam
+    manaCost: 70,
+    radius: 18.0,         // to bằng khu đấu luyện ở sảnh
+    duration: 4.0,
+    damageBonus: 0.3      // +30% sát thương khi đứng trong vòng
+  },
+
+  // CHIÊU CUỐI: MẶT TRỜI PHÁN XÉT - triệu hồi mặt trời vàng sau lưng, nạp năng lượng
+  // rồi bắn tia tử nhiệt thẳng theo hướng ngắm. Đang nạp thì đứng yên;
+  // bị khống chế (ngoài Thánh Vực) thì tia bị huỷ.
+  C: {
+    cooldown: 14.0,
+    manaCost: 120,
+    chargeTime: 1.0,      // thời gian nạp trước khi bắn (đối thủ kịp né)
+    length: 26.0,         // chiều dài tia
+    width: 7.0,           // bề rộng tia (4 -> 7: tia quá dẹt, khó bắn trúng)
+    damage: 1400,
+    beamDuration: 0.45    // tia hiện trên màn hình bao lâu (chỉ gây sát thương 1 lần)
+  },
+
+  // ĐÁNH THƯỜNG (M1): đâm giáo - tầm dài hơn đấm, nhịp nhanh hơn
+  M1: {
+    reach: 5.5,
+    interval: 0.45,
+    damage: 170,
+    finisherDamage: 255
+  },
+
+  // NỘI TẠI: HÀO QUANG - GIỮ chuột trái để tụ sáng (không đâm, không cần trúng ai),
+  // giữ càng lâu người càng sáng. Đủ bậc tối đa thì chiêu C kế tiếp được siêu buff
+  // sát thương (dùng hết hào quang). Đang tụ thì phải ĐỨNG YÊN, bị trúng đòn thì mất bậc.
+  PASSIVE: {
+    holdThreshold: 0.3,   // giữ chuột quá bao lâu thì chuyển từ đâm sang tụ sáng
+    secondsPerLevel: 0.8, // giữ bao lâu thì lên 1 bậc (bậc 4 = 3.2s)
+    maxLevel: 4,
+    hitLossLevels: 1,     // đang tụ mà bị trúng đòn thì mất bao nhiêu bậc
+    decayDelay: 4.0,      // thôi tụ bao lâu thì hào quang bắt đầu tắt
+    decayPerSecond: 1,    // mỗi giây sau đó mất bao nhiêu bậc
+    ultMultiplier: 2.5    // sát thương chiêu C khi đủ bậc 4 (1400 -> 3500)
+  }
+};
+
+// Chỉ số riêng của Bạo Quân: chạy nhanh gấp 1.5 lần, máu rất mỏng (đổi lấy bộ chiêu mạnh)
+export const TYRANT_STATS = {
+  maxHp: 2000,            // 2600 -> 2000: bù cho Thánh Vực giam + nội tại
+  maxMana: 450,
+  manaRegen: 18,
+  walkSpeed: CHAMPION.walkSpeed * 1.5,
+  sprintSpeed: CHAMPION.sprintSpeed * 1.5
+};
+
+// ========================================================
+// TƯỚNG 4: THẠCH GIÁP HỘ VỆ - đỡ đòn bằng đá (ý tưởng của người dùng)
+// ========================================================
+export const GOLEM_SKILLS = {
+  // CHIÊU 1: CÕNG CHẠY - tăng tốc. Cõng tướng đứng gần nhất trên lưng:
+  // ưu tiên đồng đội; không có đồng đội thì BẮT CÓC luôn tướng địch (không làm gì được,
+  // trụ & lính phe mình ưu tiên bắn nó). Hoá Đá khi đang cõng: quăng xuống rồi hoá đá cả hai.
+  Z: {
+    cooldown: 10.0,
+    manaCost: 50,
+    duration: 3.0,
+    speedBonus: 0.6,      // +60% tốc độ chạy
+    carryRange: 7.0       // tướng (đồng đội hoặc địch) trong tầm này thì bị cõng (4.5 -> 7)
+  },
+
+  // CHIÊU 2: PHÁO THẠCH - lăn 3 viên đá hình quạt ra trước rồi cuộn về.
+  // Trúng kẻ địch thì được dùng lại X thành TÁT: gạt hết kẻ địch phía trước sang một bên.
+  X: {
+    cooldown: 7.0,
+    manaCost: 60,
+    range: 11.0,          // quãng lăn ra
+    speed: 24.0,          // tốc độ lăn
+    spread: 0.35,         // (radian) góc lệch 2 viên ngoài so với viên giữa
+    hitRadius: 1.2,       // bán kính viên đá
+    damage: 160,          // mỗi mục tiêu trúng tối đa 1 lần khi lăn ra + 1 lần khi cuộn về (dù 3 viên)
+    slapWindow: 3.0,      // trúng thì được tát trong bao lâu
+    slapRange: 6.5,       // tầm tát (hình quạt phía trước)
+    slapAngle: 1.2,       // (radian) nửa góc quạt tát
+    slapDamage: 260,
+    slapForce: 30.0       // lực gạt sang ngang
+  },
+
+  // CHIÊU CUỐI: HOÁ ĐÁ - hoá đá MỌI đơn vị trong vùng (kể cả bản thân) trong 3 giây.
+  // Bị hoá đá thì không hành động được nhưng VẪN nhận sát thương (lính / trụ vẫn đánh vào).
+  C: {
+    cooldown: 16.0,
+    manaCost: 100,
+    radius: 9.0,
+    duration: 3.0,
+    damage: 150           // sát thương nhẹ lên kẻ địch
+  },
+
+  // ĐÁNH THƯỜNG (M1): đấm đá - chậm nhưng đau
+  M1: {
+    reach: 4.8,
+    interval: 0.8,
+    damage: 230,
+    finisherDamage: 360
+  }
+};
+
+// Chỉ số riêng của Hộ Vệ: rất trâu, chạy chậm hơn tướng thường
+export const GOLEM_STATS = {
+  maxHp: 4500,            // 4200 -> 4500
+  walkSpeed: CHAMPION.walkSpeed * 0.85,
+  sprintSpeed: CHAMPION.sprintSpeed * 0.85
+};
+
+// ========================================================
+// DANH SÁCH TƯỚNG: tên, mô tả chiêu & kiểu vùng chỉ báo
+// indicator.type:
+//   'leap'     : vòng tầm + vùng tiếp đất tại chuột (bị giới hạn tầm)
+//   'line'     : dải chữ nhật từ người theo hướng chuột
+//   'circle'   : vùng tròn quanh người
+//   'point'    : vòng tầm + vùng tròn tại chuột (bị giới hạn tầm)
+//   'converge' : như 'point' + 2 đường chéo từ hai bên người tới điểm
+// ========================================================
+export const CHAMPIONS = {
+  brawler: {
+    id: 'brawler',
+    name: 'Đấu Sĩ Rung Chấn',
+    role: 'Đấu sĩ cận chiến · khống chế diện rộng',
+    color: '#00e5ff',
+    kit: SKILLS,
+    basic: { name: 'Đấm', desc: 'Đấm thường' },
+    skills: {
+      Z: { name: 'Nhảy Bổ', desc: 'Dập đất trừ máu & rung chấn', indicator: { type: 'leap', range: SKILLS.Z.maxRange, radius: SKILLS.Z.radius } },
+      X: { name: 'Dậm Đất', desc: 'Rung chấn kéo đối thủ lại & choáng', indicator: { type: 'line', length: SKILLS.X.length, width: SKILLS.X.width } },
+      C: { name: 'Gầm Thét', desc: `Hất tung & choáng ${SKILLS.C.stun}s`, indicator: { type: 'circle', radius: SKILLS.C.radius } }
+    }
+  },
+  mage: {
+    id: 'mage',
+    name: 'Pháp Sư Xóa Trắng',
+    role: 'Pháp sư · sát thương bùng nổ từ xa',
+    color: '#e9e4ff',
+    kit: MAGE_SKILLS,
+    basic: { name: 'Bắn Cầu', desc: 'Bắn cầu phép tầm xa' },
+    skills: {
+      Z: { name: 'Thoái Cầu', desc: 'Giật lùi về sau, tung cầu ra trước gây choáng', indicator: { type: 'line', length: MAGE_SKILLS.Z.orbRange, width: MAGE_SKILLS.Z.orbHitRadius * 2 } },
+      X: { name: 'Cầu Hư Vô', desc: 'Bắn cầu tới vị trí rồi phát nổ', indicator: { type: 'point', range: MAGE_SKILLS.X.range, radius: MAGE_SKILLS.X.radius } },
+      C: { name: 'Xóa Trắng', desc: '2 cầu bay chéo hội tụ, nổ trắng xoá', indicator: { type: 'converge', range: MAGE_SKILLS.C.range, radius: MAGE_SKILLS.C.radius, spread: MAGE_SKILLS.C.spread } }
+    }
+  },
+  tyrant: {
+    id: 'tyrant',
+    name: 'Thiên Cung Bạo Quân',
+    role: 'Sát thủ · giáo ánh sáng, cơ động cao',
+    color: '#ffd54a',
+    kit: TYRANT_SKILLS,
+    basic: { name: 'Đâm Giáo', desc: `Bấm: đâm giáo. Giữ: đứng yên tụ Hào Quang (trúng đòn mất 1 bậc), giữ ${(TYRANT_SKILLS.PASSIVE.secondsPerLevel * TYRANT_SKILLS.PASSIVE.maxLevel).toFixed(1)}s đủ bậc ${TYRANT_SKILLS.PASSIVE.maxLevel} thì chiêu C kế tiếp x${TYRANT_SKILLS.PASSIVE.ultMultiplier} sát thương` },
+    skills: {
+      Z: { name: 'Phi Giáo', desc: 'Phi giáo, trúng thì tốc biến tới & phi thêm 1 lần', indicator: { type: 'line', length: TYRANT_SKILLS.Z.range, width: TYRANT_SKILLS.Z.hitRadius * 2 } },
+      X: { name: 'Thánh Vực', desc: `Vòng sáng lớn: giam địch trong vòng (vô hiệu chiêu di chuyển); bản thân miễn khống chế, +${Math.round(TYRANT_SKILLS.X.damageBonus * 100)}% sát thương`, indicator: { type: 'circle', radius: TYRANT_SKILLS.X.radius } },
+      C: { name: 'Mặt Trời Phán Xét', desc: 'Nạp mặt trời sau lưng, bắn tia tử nhiệt', indicator: { type: 'line', length: TYRANT_SKILLS.C.length, width: TYRANT_SKILLS.C.width } }
+    }
+  },
+  golem: {
+    id: 'golem',
+    name: 'Thạch Giáp Hộ Vệ',
+    role: 'Đỡ đòn · rất trâu, khống chế diện rộng',
+    color: '#c9a27a',
+    kit: GOLEM_SKILLS,
+    basic: { name: 'Đấm Đá', desc: 'Đấm đá chậm nhưng đau' },
+    skills: {
+      Z: { name: 'Cõng Chạy', desc: `Tăng tốc ${Math.round(GOLEM_SKILLS.Z.speedBonus * 100)}% trong ${GOLEM_SKILLS.Z.duration}s; cõng đồng đội đứng gần, không có thì bắt cóc luôn đối thủ về trụ`, indicator: { type: 'circle', radius: GOLEM_SKILLS.Z.carryRange } },
+      X: { name: 'Pháo Thạch', desc: 'Lăn 3 viên đá rồi cuộn về; trúng thì bấm X lần nữa để TÁT gạt địch sang một bên', indicator: { type: 'fan', length: GOLEM_SKILLS.X.range, width: GOLEM_SKILLS.X.hitRadius * 2, spread: GOLEM_SKILLS.X.spread } },
+      C: { name: 'Hoá Đá', desc: `Hoá đá mọi thứ trong vùng (kể cả bản thân) ${GOLEM_SKILLS.C.duration}s, vẫn nhận sát thương`, indicator: { type: 'circle', radius: GOLEM_SKILLS.C.radius } }
+    }
+  }
+};

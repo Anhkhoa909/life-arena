@@ -1,0 +1,403 @@
+import * as THREE from 'three';
+import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
+import { horizontalDistance } from './world.js';
+
+// ========================================================
+// BOT ĐIỀU KHIỂN TƯỚNG ĐỐI THỦ (cả 4 tướng)
+// - Máu thấp: rút về nhà hồi máu
+// - Đấu Sĩ: lao vào combo (X kéo -> Z dập -> C hất tung) + đấm
+// - Pháp Sư: giữ khoảng cách bắn cầu (thả diều), bị áp sát thì Z giật lùi + choáng,
+//   X ném vào đối thủ, C khi đối thủ bị choáng / máu thấp
+// - Bạo Quân: thấy đối thủ từ xa thì đứng tụ Hào Quang; phi giáo tốc biến áp sát (phi tiếp lần 2),
+//   Thánh Vực giam đối thủ rồi bắn Mặt Trời Phán Xét
+// - Hộ Vệ: áp sát thì BẮT CÓC đối thủ chạy về trụ nhà rồi Hoá Đá; Pháo Thạch -> Tát
+// - Không lao vào trụ địch trừ khi đối thủ gần chết (chỉ ở độ khó cho phép)
+// - Không có ai để đánh: dọn lính, hoặc đứng sau lính phe mình
+// Mọi chỉ số phản xạ / ngắm / combo lấy từ BOT_DIFFICULTY trong skillConfig.js.
+// ========================================================
+
+const randRange = ([min, max]) => min + Math.random() * (max - min);
+
+export class BotController {
+  constructor(champion, world, difficulty = DEFAULT_BOT_DIFFICULTY) {
+    this.champ = champion;
+    this.world = world;
+    this.difficulty = BOT_DIFFICULTY[difficulty] ? difficulty : DEFAULT_BOT_DIFFICULTY;
+    this.cfg = BOT_DIFFICULTY[this.difficulty];
+    this.thinkTimer = 0.5;
+    this.skillGap = 1.0;
+    this.reactTimer = this.cfg.reaction; // đếm ngược phản xạ khi mới vào giao tranh
+    this.engaged = false;
+    this.punchWait = 0;
+    this.retreating = false;
+    this.moveGoal = null;
+    this.stopDistance = 1.0;
+    this.sprint = false;
+    this.wantPunch = null;
+    this.enabled = true;
+    this.kind = champion.championId || 'brawler';
+    this.isMage = this.kind === 'mage';
+  }
+
+  // Tầm đánh thường tới mục tiêu (tính cả thân mục tiêu)
+  attackRange(target) {
+    if (this.isMage) return MAGE_SKILLS.M1.range - 0.8;
+    const reach = this.champ.kit?.M1?.reach ?? SKILLS.M1.reach;
+    return reach + (target.hitRadius ?? 1) - 0.6;
+  }
+
+  // Chiêu thoát thân khi bị đuổi lúc rút lui (null: không có)
+  get escapeKey() {
+    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null }[this.kind] ?? null;
+  }
+
+  // Chiêu dọn lính tụ đông: { key, radius, range } (null: chỉ đánh thường)
+  get clearSkill() {
+    if (this.kind === 'brawler') return { key: 'Z', radius: SKILLS.Z.radius, range: 12 };
+    if (this.kind === 'mage') return { key: 'X', radius: MAGE_SKILLS.X.radius, range: MAGE_SKILLS.X.range };
+    if (this.kind === 'golem') return { key: 'X', radius: GOLEM_SKILLS.X.hitRadius * 3, range: GOLEM_SKILLS.X.range };
+    return null;
+  }
+
+  // Tung chiêu theo phím, dùng chung cho mọi tướng
+  cast(key, aim, vfx) {
+    return this.champ.castSkill(key, aim, vfx, this.world, null);
+  }
+
+  get enemyTeam() {
+    return this.champ.team === 'blue' ? 'red' : 'blue';
+  }
+
+  underEnemyTower(pos, margin = 1.5) {
+    const t = this.world.tower(this.enemyTeam);
+    return !!(t && !t.isDead && horizontalDistance(pos, t.position) <= TOWER.range + margin);
+  }
+
+  aimAt(pos) {
+    const err = this.cfg.aimError;
+    return new THREE.Vector3(
+      pos.x + (Math.random() - 0.5) * err,
+      0,
+      pos.z + (Math.random() - 0.5) * err
+    );
+  }
+
+  // Có chịu dùng chiêu lần này không; không thì chần chừ một lúc
+  willCast(chance = this.cfg.skillChance) {
+    if (Math.random() < chance) return true;
+    this.skillGap = this.cfg.hesitate;
+    return false;
+  }
+
+  think(vfx) {
+    const c = this.champ;
+    const w = this.world;
+    this.wantPunch = null;
+    this.sprint = false;
+
+    const hp = c.health.ratio;
+    if (this.retreating && hp > 0.85) this.retreating = false;
+    if (!this.retreating && hp < this.cfg.retreatHp) this.retreating = true;
+
+    const home = new THREE.Vector3(0, 0, c.team === 'red' ? -MAP.spawnZ : MAP.spawnZ);
+    const opp = w.champion(this.enemyTeam);
+    const oppVisible = opp && !opp.isDead && w.canSee(c.team, opp);
+    const oppDist = oppVisible ? horizontalDistance(c.position, opp.position) : Infinity;
+
+    // 0. HỘ VỆ ĐANG BẮT CÓC: khiêng con tin về trụ nhà rồi hoá đá (ưu tiên trên hết)
+    if (this.kind === 'golem' && c.carried && c.carried.team !== c.team) {
+      this.kidnapRun(vfx);
+      return;
+    }
+
+    // BẠO QUÂN: thấy đối thủ ở xa thì đứng tụ Hào Quang trước khi lao vào
+    if (this.kind === 'tyrant') {
+      const gather = this.shouldGather(opp, oppVisible, oppDist, hp);
+      c.setGathering(gather);
+      if (gather) {
+        this.moveGoal = null;
+        return;
+      }
+    }
+
+    // 1. RÚT LUI: về nhà, hoặc ăn cục máu nếu gần hơn
+    if (this.retreating) {
+      this.engaged = false;
+      this.moveGoal = home;
+      this.stopDistance = 2;
+      this.sprint = true;
+      const homeDist = horizontalDistance(c.position, home);
+      for (const pack of w.healthPacks || []) {
+        if (!pack.available) continue;
+        const d = horizontalDistance(c.position, pack.position);
+        if (d < homeDist && d < 30 && (!oppVisible || horizontalDistance(opp.position, pack.position) > 8)) {
+          this.moveGoal = pack.position;
+          this.stopDistance = 0.5;
+        }
+      }
+      // Bị đuổi sát: Đấu Sĩ dậm đất làm choáng, Pháp Sư giật lùi + tung cầu choáng,
+      // Hộ Vệ Cõng Chạy (tăng tốc - nếu đối thủ đứng sát thì khiêng luôn về nhà)
+      const escapeKey = this.escapeKey;
+      if (escapeKey && oppVisible && oppDist < 8 && c.canCast(escapeKey) && this.skillGap <= 0 && this.willCast()) {
+        this.cast(escapeKey, this.aimAt(opp.position), vfx);
+        this.skillGap = randRange(this.cfg.skillGap);
+      }
+      return;
+    }
+
+    // 2. GIAO TRANH VỚI TƯỚNG ĐỊCH
+    if (oppVisible && oppDist < 18) {
+      const oppUnderTower = this.underEnemyTower(opp.position, 0);
+      const canDive = this.cfg.canDive && opp.health.ratio < 0.3 && hp > 0.5;
+      if (!oppUnderTower || canDive) {
+        if (!this.engaged) {
+          this.engaged = true;
+          this.reactTimer = this.cfg.reaction;
+        }
+        if (this.kind === 'mage') this.fightMage(opp, oppDist, vfx);
+        else if (this.kind === 'tyrant') this.fightTyrant(opp, oppDist, vfx);
+        else if (this.kind === 'golem') this.fightGolem(opp, oppDist, vfx);
+        else this.fight(opp, oppDist, vfx);
+        return;
+      }
+    }
+    this.engaged = false;
+
+    // 3. DỌN LÍNH
+    const enemyTower = w.tower(this.enemyTeam);
+    const towerBusyWithMinion = enemyTower && enemyTower.target && enemyTower.target.isMinion;
+    let best = null;
+    let bestD = Infinity;
+    for (const u of w.enemiesOf(c.team)) {
+      if (!u.isMinion || !w.canSee(c.team, u)) continue;
+      if (this.underEnemyTower(u.position) && !towerBusyWithMinion) continue;
+      const d = horizontalDistance(c.position, u.position);
+      if (d < 16 && d < bestD) { bestD = d; best = u; }
+    }
+    // Phá trụ khi lính phe mình đang đỡ đòn
+    if (!best && enemyTower && !enemyTower.isDead && towerBusyWithMinion) {
+      best = enemyTower;
+      bestD = horizontalDistance(c.position, enemyTower.position);
+    }
+    if (best) {
+      this.moveGoal = best.position;
+      // Pháp Sư đứng xa bắn, Đấu Sĩ áp sát đấm
+      this.stopDistance = this.isMage ? MAGE_SKILLS.M1.range - 3 : 2.4 + best.hitRadius;
+      if (bestD <= this.attackRange(best)) this.wantPunch = best;
+      // Lính tụ đông + dư năng lượng: dùng chiêu diện rộng của tướng để dọn nhanh
+      const clear = this.clearSkill;
+      if (clear && best.isMinion && c.mana.ratio > 0.7 && this.skillGap <= 0 && c.canCast(clear.key) && bestD < clear.range) {
+        const near = w.enemiesOf(c.team).filter(u => u.isMinion && horizontalDistance(u.position, best.position) < clear.radius).length;
+        if (near >= 2) {
+          this.cast(clear.key, best.position.clone(), vfx);
+          this.skillGap = 1.2;
+        }
+      }
+      return;
+    }
+
+    // 4. GIỮ ĐƯỜNG: đứng sau lính phe mình, hoặc trước trụ nhà
+    const forward = c.team === 'red' ? 1 : -1;
+    let frontZ = forward * -MAP.towerZ + forward * 6;
+    for (const u of w.alliesOf(c.team)) {
+      if (!u.isMinion) continue;
+      if (forward * u.position.z > forward * frontZ) frontZ = u.position.z;
+    }
+    this.moveGoal = new THREE.Vector3(c.position.x * 0.5, 0, frontZ - forward * 5);
+    this.stopDistance = 2.5;
+  }
+
+  fight(opp, dist, vfx) {
+    const c = this.champ;
+    const w = this.world;
+    const cfg = this.cfg;
+
+    this.moveGoal = opp.position;
+    this.stopDistance = 2.6;
+    this.sprint = dist > 8;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      const inC = c.canCast('C') && dist <= SKILLS.C.radius * 0.45;
+      if (inC && opp.isControlled) {
+        // Nối combo khi đối thủ đang bị choáng: độ khó thấp hay bỏ lỡ
+        if (this.willCast(cfg.comboChance)) cast = c.castSkillC(vfx, w, null);
+      } else if (inC && opp.health.ratio < 0.5) {
+        if (this.willCast()) cast = c.castSkillC(vfx, w, null);
+      } else if (c.canCast('X') && dist > 3 && dist <= SKILLS.X.length * cfg.xRangeFactor) {
+        if (this.willCast()) cast = c.castSkillX(this.aimAt(opp.position), vfx, w, null);
+      } else if (c.canCast('Z') && dist >= 5 && dist <= SKILLS.Z.maxRange) {
+        if (this.willCast()) cast = c.castSkillZ(this.aimAt(opp.position), vfx, w, null);
+      }
+      if (cast) this.skillGap = randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // PHÁP SƯ: thả diều - giữ khoảng cách, bắn cầu, chiêu khống chế khi bị áp sát
+  fightMage(opp, dist, vfx) {
+    const c = this.champ;
+    const cfg = this.cfg;
+    const K = MAGE_SKILLS;
+    const keepDist = 8.5;
+
+    // Đứng ở điểm cách đối thủ keepDist trên đường nối (xa thì tiến, gần thì lùi)
+    const away = new THREE.Vector3(c.position.x - opp.position.x, 0, c.position.z - opp.position.z);
+    if (away.lengthSq() < 0.01) away.set(0, 0, c.team === 'red' ? -1 : 1);
+    away.normalize();
+    this.moveGoal = opp.position.clone().addScaledVector(away, keepDist);
+    this.world.clampToBounds?.(this.moveGoal, c.hitRadius);
+    this.stopDistance = 1.0;
+    this.sprint = dist > K.M1.range + 4;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      const aim = this.aimAt(opp.position);
+      if (c.canCast('Z') && dist <= 5.5) {
+        // Bị áp sát: giật lùi, tung cầu choáng vào mặt đối thủ
+        if (this.willCast()) cast = this.cast('Z', opp.position.clone(), vfx);
+      } else if (c.canCast('C') && dist <= K.C.range && opp.isControlled) {
+        if (this.willCast(cfg.comboChance)) cast = this.cast('C', opp.position.clone(), vfx);
+      } else if (c.canCast('C') && dist <= K.C.range && opp.health.ratio < 0.5) {
+        if (this.willCast()) cast = this.cast('C', aim, vfx);
+      } else if (c.canCast('X') && dist <= K.X.range * Math.min(1, cfg.xRangeFactor + 0.2)) {
+        if (this.willCast()) cast = this.cast('X', aim, vfx);
+      }
+      if (cast) this.skillGap = randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // ---------- BẠO QUÂN ----------
+  // Tụ Hào Quang khi đối thủ còn ở xa (chưa áp sát được), đủ máu, chưa đầy.
+  // Mức Dễ không biết tụ (comboChance thấp).
+  shouldGather(opp, oppVisible, oppDist, hp) {
+    const c = this.champ;
+    if (this.retreating || hp < 0.5 || c.isEmpowered || this.cfg.comboChance < 0.4) return false;
+    if (!oppVisible || oppDist < 10 || oppDist > 22) return false;
+    // Đang đứng trong tầm trụ địch thì không đứng yên tụ
+    return !this.underEnemyTower(c.position);
+  }
+
+  fightTyrant(opp, dist, vfx) {
+    const c = this.champ;
+    const cfg = this.cfg;
+    const K = TYRANT_SKILLS;
+
+    this.moveGoal = opp.position;
+    this.stopDistance = 2.6;
+    this.sprint = dist > 8;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      const trapped = !!c.sanctuary?.trapped?.has(opp);
+      const lethal = opp.health.current <= c.beamDamage();
+      if (c.canCast('C') && dist <= K.C.length * 0.85 && (c.isEmpowered || trapped || opp.isControlled || lethal)) {
+        // Mặt Trời Phán Xét: đối thủ bị giam / bị khống chế thì gần như chắc trúng
+        const chance = trapped || opp.isControlled ? cfg.comboChance : cfg.skillChance;
+        if (this.willCast(chance)) cast = this.cast('C', opp.position.clone(), vfx);
+      } else if (c.zRecastTimer > 0 && c.canCast('Z') && dist > 3) {
+        // Phi giáo lần 2: bám theo
+        if (this.willCast()) cast = this.cast('Z', this.aimAt(opp.position), vfx);
+      } else if (c.canCast('X') && dist <= 7 && (c.canCast('C') || opp.health.ratio < 0.5)) {
+        // Thánh Vực: giam đối thủ để chuẩn bị tia C
+        if (this.willCast()) cast = this.cast('X', null, vfx);
+      } else if (c.canCast('Z') && dist >= 5 && dist <= K.Z.range * 0.9) {
+        // Phi giáo áp sát (trúng thì tốc biến tới)
+        if (this.willCast()) cast = this.cast('Z', this.aimAt(opp.position), vfx);
+      }
+      if (cast) this.skillGap = randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // ---------- HỘ VỆ ----------
+  get ownTower() {
+    const t = this.world.tower(this.champ.team);
+    return t && !t.isDead ? t : null;
+  }
+
+  fightGolem(opp, dist, vfx) {
+    const c = this.champ;
+    const cfg = this.cfg;
+    const K = GOLEM_SKILLS;
+
+    this.moveGoal = opp.position;
+    this.stopDistance = 2.8;
+    this.sprint = dist > 8;
+
+    const tower = this.ownTower;
+    const nearOwnTower = !!tower && horizontalDistance(c.position, tower.position) <= TOWER.range;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      if (c.canCast('Z') && c.canCast('C') && dist <= K.Z.carryRange * 0.85 && !opp.isUnstoppable) {
+        // Bắt cóc: cõng đối thủ lên lưng (kidnapRun lo phần khiêng về trụ + hoá đá)
+        if (this.willCast(cfg.comboChance)) cast = this.cast('Z', null, vfx);
+      } else if (c.canCast('C') && dist <= K.C.radius * 0.8 && (nearOwnTower || opp.health.ratio < 0.35)) {
+        // Gần trụ nhà (hoặc đối thủ yếu): hoá đá cho trụ / lính bắn
+        if (this.willCast()) cast = this.cast('C', null, vfx);
+      } else if (c.slapTimer > 0 && dist <= K.X.slapRange) {
+        // Pháo Thạch đã trúng: Tát
+        if (this.willCast()) cast = this.cast('X', opp.position.clone(), vfx);
+      } else if (c.slapTimer <= 0 && c.canCast('X') && dist <= K.X.range * 0.9) {
+        if (this.willCast()) cast = this.cast('X', this.aimAt(opp.position), vfx);
+      }
+      if (cast) this.skillGap = randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // Đang cõng con tin: chạy hết tốc về trụ nhà, vào tầm trụ (hoặc sắp hết thời gian cõng) thì Hoá Đá
+  kidnapRun(vfx) {
+    const c = this.champ;
+    const tower = this.ownTower;
+    const home = new THREE.Vector3(0, 0, c.team === 'red' ? -MAP.spawnZ : MAP.spawnZ);
+    this.moveGoal = tower ? tower.position : home;
+    this.stopDistance = 3;
+    this.sprint = true;
+    this.wantPunch = null;
+    const inTower = !!tower && horizontalDistance(c.position, tower.position) <= TOWER.range - 3;
+    if ((inTower || c.runTimer < 0.35) && c.canCast('C')) this.cast('C', null, vfx);
+  }
+
+  update(dt, vfx) {
+    const c = this.champ;
+    if (!this.enabled || c.isDead) {
+      c.applyMovement(new THREE.Vector3(), false, false, dt);
+      return;
+    }
+
+    if (this.skillGap > 0) this.skillGap -= dt;
+    if (this.punchWait > 0) this.punchWait -= dt;
+    if (this.engaged && this.reactTimer > 0) this.reactTimer -= dt;
+    this.thinkTimer -= dt;
+    if (this.thinkTimer <= 0) {
+      this.thinkTimer = this.cfg.thinkInterval;
+      this.think(vfx);
+    }
+
+    // Đấm mục tiêu trong tầm (độ khó thấp nghỉ thêm giữa các cú đấm)
+    if (this.wantPunch && !this.wantPunch.isDead && this.punchWait <= 0 && c.canAct && !c.isBusy && !c.isPunching) {
+      c.faceTowards(this.wantPunch.position);
+      if (c.punch(vfx, this.world)) this.punchWait = this.cfg.punchDelay;
+    }
+
+    // Di chuyển tới đích
+    const dir = new THREE.Vector3();
+    let has = false;
+    if (this.moveGoal) {
+      dir.set(this.moveGoal.x - c.position.x, 0, this.moveGoal.z - c.position.z);
+      const d = dir.length();
+      if (d > this.stopDistance) {
+        dir.multiplyScalar(1 / d);
+        has = true;
+      }
+    }
+    c.applyMovement(dir, has, this.sprint, dt);
+  }
+}

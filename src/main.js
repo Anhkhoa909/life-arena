@@ -1,0 +1,659 @@
+import * as THREE from 'three';
+import { LaneMap } from './map.js';
+import { RobloxCharacter } from './character.js';
+import { MOBAIsometricCamera } from './camera.js';
+import { VFXManager } from './vfx.js';
+import { InputManager } from './controls.js';
+import { SkillIndicatorManager } from './indicators.js';
+import { soundFX } from './audio.js';
+import { MAP, MATCH } from './skillConfig.js';
+import { World, Match } from './world.js';
+import { CrystalTower } from './tower.js';
+import { MinionSpawner } from './minion.js';
+import { ProjectileManager } from './projectile.js';
+import { BotController } from './bot.js';
+import { UnitBars } from './unitBars.js';
+import { TestingArena } from './arena.js';
+import { TrainingDummy } from './dummy.js';
+import { EraserMage } from './mage.js';
+import { SunTyrant } from './tyrant.js';
+import { StoneGolem } from './golem.js';
+import { MobileControls } from './mobileControls.js';
+import { viewport } from './viewport.js';
+import { CAMERA_FOV } from './camera.js';
+import { HealthPackManager } from './healthPack.js';
+import { CHAMPIONS, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY, BOT_CHAMPION_POOL } from './skillConfig.js';
+
+// --- CHẾ ĐỘ: sảnh luyện tập (mặc định) hoặc trận 1v1 (?mode=1v1) ---
+const params = new URLSearchParams(window.location.search);
+const MODE = params.get('mode') === '1v1' ? 'match' : 'lobby';
+const IS_MATCH = MODE === 'match';
+document.body.classList.add(`mode-${MODE}`);
+
+// --- TƯỚNG ĐANG CHỌN: ?champ=..., nếu không có thì lấy lựa chọn lần trước ---
+function loadSavedChamp() {
+  try { return localStorage.getItem('lifeArena.champ'); } catch { return null; }
+}
+function saveChamp(id) {
+  try { localStorage.setItem('lifeArena.champ', id); } catch { /* bỏ qua */ }
+}
+let CHAMP_ID = params.get('champ') || loadSavedChamp() || 'brawler';
+if (!CHAMPIONS[CHAMP_ID]) CHAMP_ID = 'brawler';
+saveChamp(CHAMP_ID);
+const CHAMP = CHAMPIONS[CHAMP_ID];
+
+// --- ĐỘ KHÓ BOT: ?diff=..., nếu không có thì lấy lựa chọn lần trước ---
+function loadSavedDiff() {
+  try { return localStorage.getItem('lifeArena.diff'); } catch { return null; }
+}
+function saveDiff(id) {
+  try { localStorage.setItem('lifeArena.diff', id); } catch { /* bỏ qua */ }
+}
+let DIFF_ID = params.get('diff') || loadSavedDiff() || DEFAULT_BOT_DIFFICULTY;
+if (!BOT_DIFFICULTY[DIFF_ID]) DIFF_ID = DEFAULT_BOT_DIFFICULTY;
+saveDiff(DIFF_ID);
+
+// --- THIẾT BỊ: máy tính (chuột + phím) hoặc điện thoại (joystick + nút cảm ứng) ---
+// ?device=pc|mobile, nếu không có thì lấy lựa chọn lần trước, lần đầu thì tự nhận diện màn cảm ứng
+function detectDevice() {
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+  return coarse && navigator.maxTouchPoints > 0 ? 'mobile' : 'pc';
+}
+function loadSavedDevice() {
+  try { return localStorage.getItem('lifeArena.device'); } catch { return null; }
+}
+function saveDevice(id) {
+  try { localStorage.setItem('lifeArena.device', id); } catch { /* bỏ qua */ }
+}
+let DEVICE = params.get('device') || loadSavedDevice() || detectDevice();
+if (DEVICE !== 'mobile') DEVICE = 'pc';
+document.body.classList.toggle('device-mobile', DEVICE === 'mobile');
+
+function gotoMode(mode, champId = CHAMP_ID) {
+  const url = new URL(window.location.href);
+  if (mode === 'match') url.searchParams.set('mode', '1v1');
+  else url.searchParams.delete('mode');
+  url.searchParams.set('champ', champId);
+  url.searchParams.set('diff', DIFF_ID);
+  saveChamp(champId);
+  window.location.href = url.toString();
+}
+
+// Tạo tướng theo id
+function createChampion(id, opts) {
+  if (id === 'mage') return new EraserMage(scene, opts);
+  if (id === 'tyrant') return new SunTyrant(scene, opts);
+  if (id === 'golem') return new StoneGolem(scene, opts);
+  return new RobloxCharacter(scene, { ...opts, name: opts.name || CHAMPIONS.brawler.name });
+}
+
+// --- Scene, Camera, Renderer ---
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+
+// Màn hình ảo: điện thoại cầm dọc thì cả game xoay ngang (viewport.w/h là kích thước nằm ngang)
+viewport.update(DEVICE === 'mobile');
+const camera = new THREE.PerspectiveCamera(CAMERA_FOV, viewport.w / viewport.h, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(viewport.w, viewport.h);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+container.appendChild(renderer.domElement);
+
+// --- Thế giới ---
+const world = new World();
+const match = new Match(MATCH.deathsToLose);
+const vfx = new VFXManager(scene);
+const projectiles = new ProjectileManager(scene);
+
+let map = null;
+let enemy = null;
+let bot = null;
+let towers = [];
+let spawner = null;
+let dummy = null;
+let healthPacks = null;
+let character;
+
+if (IS_MATCH) {
+  // TRẬN 1v1: người chơi phe Xanh (dưới), Bot phe Đỏ (trên)
+  map = new LaneMap(scene);
+  character = world.add(createChampion(CHAMP_ID, {
+    team: 'blue', name: 'Bạn', spawnPoint: new THREE.Vector3(0, 0, MAP.spawnZ)
+  }));
+  healthPacks = new HealthPackManager(scene, world);
+  // Bot chọn ngẫu nhiên 1 tướng trong BOT_CHAMPION_POOL (hoặc ép bằng ?bot=brawler|mage)
+  const forcedBot = params.get('bot');
+  const BOT_CHAMP = BOT_CHAMPION_POOL.includes(forcedBot)
+    ? forcedBot
+    : BOT_CHAMPION_POOL[Math.floor(Math.random() * BOT_CHAMPION_POOL.length)];
+  enemy = world.add(createChampion(BOT_CHAMP, {
+    team: 'red',
+    name: `${CHAMPIONS[BOT_CHAMP].name} (Bot ${BOT_DIFFICULTY[DIFF_ID].label})`,
+    spawnPoint: new THREE.Vector3(0, 0, -MAP.spawnZ)
+  }));
+  bot = new BotController(enemy, world, DIFF_ID);
+  towers = [
+    world.add(new CrystalTower(scene, 'blue', new THREE.Vector3(0, 0, MAP.towerZ))),
+    world.add(new CrystalTower(scene, 'red', new THREE.Vector3(0, 0, -MAP.towerZ)))
+  ];
+  spawner = new MinionSpawner(scene, world);
+} else {
+  // SẢNH LUYỆN TẬP: đấu trường rộng + hình nhân biết đánh trả
+  new TestingArena(scene);
+  world.bounds = { halfWidth: 60, halfLength: 60 };
+  world.bushes = [];
+  world.fountains = [];
+  character = world.add(createChampion(CHAMP_ID, {
+    team: 'blue', name: 'Bạn', spawnPoint: new THREE.Vector3(0, 0, 0)
+  }));
+  character.facingAngle = character.currentYaw = -Math.PI * 0.75;
+  dummy = world.add(new TrainingDummy(scene, new THREE.Vector3(-7, 0, -11), 'red'));
+  dummy.name = 'Hình Nhân Tập';
+  dummy.onAttackHit = () => soundFX.playHitImpact(false);
+}
+
+const indicators = new SkillIndicatorManager(scene, CHAMP_ID);
+const mobaCam = new MOBAIsometricCamera(camera);
+mobaCam.currentTarget.copy(character.position).add(mobaCam.lookAtOffset);
+camera.position.copy(mobaCam.currentTarget).add(mobaCam.offset);
+camera.lookAt(mobaCam.currentTarget);
+const input = new InputManager(renderer.domElement, camera, character, vfx, world, indicators, mobaCam);
+const bars = new UnitBars(document.getElementById('bars-container'), camera);
+
+// Expose globals for debugging/verification
+window.__mode = MODE;
+window.__dummy = dummy;
+window.__character = character;
+window.__enemy = enemy;
+window.__bot = bot;
+window.__world = world;
+window.__match = match;
+window.__spawner = spawner;
+window.__vfx = vfx;
+window.__input = input;
+
+// Audio Unlock
+window.addEventListener('click', () => soundFX.init(), { once: true });
+window.addEventListener('keydown', () => soundFX.init(), { once: true });
+
+// --- Ground Mouse Indicator (AoV Target Reticle) ---
+const mouseReticle = new THREE.Mesh(
+  new THREE.RingGeometry(0.8, 1.0, 32),
+  new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+);
+mouseReticle.rotation.x = -Math.PI / 2;
+mouseReticle.position.y = 0.05;
+scene.add(mouseReticle);
+
+// --- Resize Handler (kể cả xoay máy / đổi thiết bị) ---
+function handleResize() {
+  viewport.update(DEVICE === 'mobile');
+  camera.aspect = viewport.w / viewport.h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(viewport.w, viewport.h);
+}
+window.addEventListener('resize', handleResize);
+window.addEventListener('orientationchange', () => setTimeout(handleResize, 150));
+
+// --- UI Elements ---
+const $ = (id) => document.getElementById(id);
+const damageContainer = $('damage-container');
+
+const hudHpFill = $('hud-hp-fill');
+const hudHpTrail = $('hud-hp-trail');
+const hudHpText = $('hud-hp-text');
+const hudMpFill = $('hud-mp-fill');
+const hudMpText = $('hud-mp-text');
+
+const deathOverlay = $('death-overlay');
+const respawnCount = $('respawn-count');
+const gameoverOverlay = $('gameover-overlay');
+const guideOverlay = $('guide-overlay');
+
+// Vạch chia thanh máu kiểu Liên Quân: mảnh mỗi 100 máu, đậm mỗi 1000 máu
+const hudTicks = $('hud-hp-ticks');
+if (hudTicks) {
+  hudTicks.style.setProperty('--tick-minor', `${(100 / character.health.max) * 100}%`);
+  hudTicks.style.setProperty('--tick-major', `${(1000 / character.health.max) * 100}%`);
+}
+
+// Hiển thị năng lượng tiêu hao trên ô chiêu
+for (const key of ['Z', 'X', 'C']) {
+  const el = $(`cost-${key.toLowerCase()}`);
+  if (el) el.textContent = character.kit[key].manaCost;
+}
+
+// Ghi thanh máu/năng lượng (chỉ đụng DOM khi giá trị đổi)
+function setWidth(elem, ratio) {
+  if (!elem) return;
+  const w = `${(Math.max(0, Math.min(1, ratio)) * 100).toFixed(2)}%`;
+  if (elem.style.width !== w) elem.style.width = w;
+}
+function setText(elem, text) {
+  if (elem && elem.textContent !== text) elem.textContent = text;
+}
+
+// --- Bảng tỉ số: mỗi phe có 7 "mạng" ---
+function renderLives(team) {
+  const el = $(`lives-${team}`);
+  if (!el) return;
+  const left = match.livesLeft(team);
+  let html = '';
+  for (let i = 0; i < MATCH.deathsToLose; i++) {
+    html += `<span class="sb-life${i < left ? '' : ' lost'}"></span>`;
+  }
+  el.innerHTML = html;
+}
+function renderScore() {
+  setText($('kills-blue'), `${match.deaths.red}`);
+  setText($('kills-red'), `${match.deaths.blue}`);
+  renderLives('blue');
+  renderLives('red');
+}
+renderScore();
+
+// --- Thông báo giữa màn hình ---
+const announce = document.createElement('div');
+announce.id = 'announce';
+document.body.appendChild(announce);
+let announceTimer = 0;
+function showAnnounce(text, color) {
+  announce.textContent = text;
+  announce.style.color = color;
+  announce.classList.add('show');
+  announceTimer = 2.2;
+}
+
+// Click on hotbar slots to cast directly
+// Điện thoại: joystick + nút cảm ứng (tạo trước khi gắn sự kiện click cho ô chiêu)
+const mobile = new MobileControls({ input, character, world, indicators, champ: CHAMP });
+mobile.setEnabled(DEVICE === 'mobile');
+if (DEVICE === 'mobile') guideOverlay?.classList.add('hidden'); // màn nhỏ: ẩn hướng dẫn, chạm ô trạng thái để xem
+
+// Máy tính: bấm vào ô chiêu để tung (điện thoại do MobileControls xử lý bằng chạm & kéo)
+const desktopOnly = (fn) => (e) => { e.stopPropagation(); if (!mobile.enabled) fn(); };
+$('slot-z')?.addEventListener('click', desktopOnly(() => input.directCast('Z')));
+$('slot-x')?.addEventListener('click', desktopOnly(() => input.directCast('X')));
+$('slot-c')?.addEventListener('click', desktopOnly(() => input.directCast('C')));
+$('slot-dash')?.addEventListener('click', desktopOnly(() => input.handleDash()));
+
+// Chọn thiết bị ở sảnh (đổi ngay, không cần tải lại)
+function setDevice(id) {
+  DEVICE = id;
+  saveDevice(id);
+  document.body.classList.toggle('device-mobile', id === 'mobile');
+  mobile.setEnabled(id === 'mobile');
+  handleResize(); // bật/tắt xoay ngang cưỡng bức
+  input.cancelAiming();
+  document.querySelectorAll('.device-btn').forEach(b => b.classList.toggle('selected', b.dataset.device === id));
+  if (id === 'mobile') guideOverlay?.classList.add('hidden');
+  else guideOverlay?.classList.remove('hidden');
+}
+document.querySelectorAll('.device-btn').forEach(btn => {
+  btn.classList.toggle('selected', btn.dataset.device === DEVICE);
+  btn.addEventListener('click', (e) => { e.stopPropagation(); setDevice(btn.dataset.device); });
+});
+// Điện thoại không có phím H: chạm vào ô trạng thái để ẩn/hiện bảng hướng dẫn
+$('status-pill')?.addEventListener('click', () => { if (mobile.enabled) guideOverlay?.classList.toggle('hidden'); });
+$('go-restart')?.addEventListener('click', () => window.location.reload());
+$('go-lobby')?.addEventListener('click', () => gotoMode('lobby'));
+$('leave-btn')?.addEventListener('click', () => gotoMode('lobby'));
+$('enter-match-btn')?.addEventListener('click', (e) => { e.stopPropagation(); openMatchSetup(); });
+
+// Bảng hướng dẫn + tên chiêu trên thanh chiêu theo tướng đang chọn
+setText($('guide-title'), `⚔️ ${CHAMP.name}`);
+for (const key of ['Z', 'X', 'C']) {
+  const s = CHAMP.skills[key];
+  setText($(`guide-${key.toLowerCase()}-name`), `${s.name}:`);
+  setText($(`guide-${key.toLowerCase()}-desc`), ` ${s.desc}`);
+  setText($(`name-${key.toLowerCase()}`), s.name);
+}
+setText($('name-m1'), CHAMP.basic.name);
+setText($('guide-m1'), CHAMP.basic.desc);
+
+// Bảng chọn tướng ở sảnh
+const champPicker = $('champ-picker');
+if (champPicker) {
+  champPicker.innerHTML = Object.values(CHAMPIONS).map(c => `
+    <button class="champ-card${c.id === CHAMP_ID ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">
+      <span class="cc-name">${c.name}</span>
+      <span class="cc-role">${c.role}</span>
+    </button>`).join('');
+  champPicker.querySelectorAll('.champ-card').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.champ;
+      if (id !== CHAMP_ID) gotoMode('lobby', id);
+    });
+  });
+}
+
+// Chọn độ khó bot ở sảnh (không cần tải lại trang)
+const diffPicker = $('diff-picker');
+if (diffPicker) {
+  diffPicker.innerHTML = Object.entries(BOT_DIFFICULTY).map(([id, d]) => `
+    <button class="diff-btn diff-${id}${id === DIFF_ID ? ' selected' : ''}" data-diff="${id}">${d.label}</button>`).join('');
+  diffPicker.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      DIFF_ID = btn.dataset.diff;
+      saveDiff(DIFF_ID);
+      diffPicker.querySelectorAll('.diff-btn').forEach(b => b.classList.toggle('selected', b === btn));
+    });
+  });
+}
+
+// --- CHỌN TƯỚNG TRƯỚC TRẬN: người chơi chọn tướng mang vào trận + độ khó; bot ngẫu nhiên ---
+const matchSetup = $('match-setup');
+let matchChamp = CHAMP_ID;
+function renderMatchChamps() {
+  const box = $('ms-champs');
+  if (!box) return;
+  box.innerHTML = Object.values(CHAMPIONS).map(c => `
+    <button class="ms-card${c.id === matchChamp ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">
+      <span class="ms-card-name">${c.name}</span>
+      <span class="ms-card-role">${c.role}</span>
+      <span class="ms-card-skills">
+        <span><b>Z</b>${c.skills.Z.name}</span>
+        <span><b>X</b>${c.skills.X.name}</span>
+        <span><b>C</b>${c.skills.C.name}</span>
+      </span>
+    </button>`).join('');
+  box.querySelectorAll('.ms-card').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      matchChamp = btn.dataset.champ;
+      renderMatchChamps();
+    });
+    btn.addEventListener('dblclick', () => gotoMode('match', btn.dataset.champ));
+  });
+}
+function openMatchSetup() {
+  if (!matchSetup) return gotoMode('match');
+  matchChamp = CHAMP_ID;
+  renderMatchChamps();
+  setText($('ms-opponent'), `Ngẫu nhiên 1 trong ${BOT_CHAMPION_POOL.length} tướng`);
+  matchSetup.classList.add('show');
+  input.enabled = false;
+  input.cancelAiming();
+}
+function closeMatchSetup() {
+  matchSetup?.classList.remove('show');
+  input.enabled = true;
+}
+// Chặn chuột trong bảng để không đâm / ngắm chiêu ở phía sau
+matchSetup?.addEventListener('mousedown', (e) => e.stopPropagation());
+$('ms-cancel')?.addEventListener('click', closeMatchSetup);
+$('ms-start')?.addEventListener('click', () => gotoMode('match', matchChamp));
+window.addEventListener('keydown', (e) => {
+  if (!matchSetup?.classList.contains('show')) return;
+  if (e.code === 'Escape') closeMatchSetup();
+  if (e.code === 'Enter') gotoMode('match', matchChamp);
+});
+
+// Chớp trắng màn hình khi chiêu cuối Xóa Trắng phát nổ gần người chơi
+const whiteFlash = $('white-flash');
+function hookWhiteout(champ) {
+  champ.onWhiteout = (pos) => {
+    const d = Math.hypot(pos.x - character.position.x, pos.z - character.position.z);
+    if (champ !== character && d > 30) return;
+    whiteFlash.classList.remove('show');
+    void whiteFlash.offsetWidth; // khởi động lại animation
+    whiteFlash.classList.add('show');
+  };
+}
+hookWhiteout(character);
+if (enemy) hookWhiteout(enemy); // bot Pháp Sư nổ Xóa Trắng gần người chơi cũng chớp trắng
+
+// Lời khuyên trong bảng hướng dẫn theo chế độ
+const tip = $('guide-tip');
+if (tip) {
+  tip.innerHTML = IS_MATCH
+    ? '🏆 <i>Ai chết 7 mạng trước sẽ thua. Đứng trong <b>bụi cỏ</b> để núp; ra đòn sẽ bị lộ. Trụ pha lê ưu tiên bắn lính, nhưng sẽ bắn bạn nếu bạn đánh tướng địch trong tầm trụ!</i>'
+    : '💡 <i>Hình nhân sẽ đánh trả khi bạn đứng gần (vòng đỏ). Lướt ra khỏi vòng, hoặc dùng X/C khống chế để ngắt đòn! Sẵn sàng thì bấm <b>VÀO TRẬN</b> để chọn tướng.</i>';
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyH') guideOverlay?.classList.toggle('hidden');
+});
+
+// Floating Damage Combat Text
+// kind: 'basic' | 'crit' | 'skill' | 'ult' | 'taken'
+const tempVec = new THREE.Vector3();
+function spawnDamageNumber(amount, worldPos, kind = 'basic', height = 4.5) {
+  if (!damageContainer) return;
+  const numElem = document.createElement('div');
+  numElem.className = `damage-number ${kind}`;
+  numElem.innerText = kind === 'heal' ? `+${Math.round(amount)}` : `${Math.round(amount)}`;
+
+  tempVec.copy(worldPos);
+  tempVec.y += height;
+  tempVec.x += (Math.random() - 0.5) * 0.8;
+  tempVec.project(camera);
+
+  numElem.style.left = `${(tempVec.x * 0.5 + 0.5) * viewport.w}px`;
+  numElem.style.top = `${(-(tempVec.y * 0.5) + 0.5) * viewport.h}px`;
+
+  damageContainer.appendChild(numElem);
+  setTimeout(() => numElem.remove(), 850);
+}
+
+// Chỉ hiện số sát thương liên quan tới người chơi (đỡ rối mắt khi lính đánh nhau)
+world.onDamage = (target, amount, kind, source) => {
+  const h = target.isStructure ? 7.5 : (target.isMinion ? 3.2 : 4.5);
+  if (target === character) {
+    spawnDamageNumber(amount, target.position, 'taken', h);
+    if (source && (source.isStructure || source.isChampion)) mobaCam.addShake(0.15);
+  } else if (source === character) {
+    spawnDamageNumber(amount, target.position, kind, h);
+  }
+};
+
+if (healthPacks) {
+  healthPacks.onPickup = (champ, amount) => {
+    if (champ === character) {
+      spawnDamageNumber(amount, champ.position, 'heal', 4.5);
+      soundFX.playStunChime();
+    }
+  };
+}
+
+world.onDeath = (unit) => {
+  if (!unit.isChampion) {
+    if (unit.isStructure) {
+      showAnnounce(unit.team === 'blue' ? 'TRỤ PHE BẠN ĐÃ BỊ PHÁ!' : 'ĐÃ PHÁ TRỤ ĐỐI THỦ!', unit.team === 'blue' ? '#ff5a5a' : '#ffd44a');
+      vfx.spawnSlamImpact(unit.position, 6);
+    }
+    return;
+  }
+  match.recordChampionDeath(unit.team);
+  renderScore();
+  if (unit === character) {
+    showAnnounce('BẠN ĐÃ BỊ HẠ GỤC', '#ff5a5a');
+  } else {
+    showAnnounce('HẠ GỤC ĐỐI THỦ!', '#ffd44a');
+    soundFX.playGroundSlamImpact();
+  }
+  if (match.isOver) endMatch();
+};
+
+function endMatch() {
+  input.enabled = false;
+  input.cancelAiming();
+  bot.enabled = false;
+  const win = match.winner === 'blue';
+  setTimeout(() => {
+    const title = $('go-title');
+    title.textContent = win ? 'CHIẾN THẮNG' : 'THẤT BẠI';
+    title.className = `go-title ${win ? 'win' : 'lose'}`;
+    setText($('go-sub'), `Tỉ số ${match.deaths.red} – ${match.deaths.blue} sau ${formatTime(match.time)}`);
+    gameoverOverlay.classList.add('show');
+  }, 1200);
+}
+
+function formatTime(t) {
+  const m = Math.floor(t / 60);
+  const s = Math.floor(t % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+// --- Skill Slots UI ---
+const slots = {
+  Z: { slot: $('slot-z'), overlay: $('cd-z'), text: $('cd-text-z'), max: () => character.cdZMax },
+  X: { slot: $('slot-x'), overlay: $('cd-x'), text: $('cd-text-x'), max: () => character.cdXMax },
+  C: { slot: $('slot-c'), overlay: $('cd-c'), text: $('cd-text-c'), max: () => character.cdCMax }
+};
+const slotDash = $('slot-dash');
+const dashCdOverlay = $('dash-cd');
+const slotM1 = $('slot-m1');
+const fpsCounter = $('fps-counter');
+
+function updateHotbar() {
+  for (const key of ['Z', 'X', 'C']) {
+    const s = slots[key];
+    if (!s.slot) continue;
+    const cd = character.getCooldown(key);
+    if (cd > 0) {
+      s.overlay.style.height = `${(cd / s.max()) * 100}%`;
+      s.slot.classList.remove('ready');
+      s.text.style.display = 'block';
+      setText(s.text, `${Math.ceil(cd)}`);
+    } else {
+      s.overlay.style.height = '0%';
+      s.slot.classList.add('ready');
+      s.text.style.display = 'none';
+    }
+    s.slot.classList.toggle('no-mana', !character.hasManaFor(key));
+  }
+  // Bạo Quân: ô Z sáng vàng khi đang được phi giáo lần 2
+  slots.Z.slot?.classList.toggle('recast', (character.zRecastTimer ?? 0) > 0);
+  // Hộ Vệ: ô X sáng khi được TÁT (dùng lại X)
+  slots.X.slot?.classList.toggle('recast', (character.slapTimer ?? 0) > 0);
+  // Bạo Quân: ô C rực cam khi Hào Quang đủ bậc (chiêu C kế tiếp siêu buff)
+  slots.C.slot?.classList.toggle('empowered', !!character.isEmpowered);
+
+  if (dashCdOverlay && slotDash) {
+    const cd = character.dashCooldown;
+    dashCdOverlay.style.height = cd > 0 ? `${(cd / character.dashCooldownMax) * 100}%` : '0%';
+    slotDash.classList.toggle('ready', cd <= 0);
+  }
+
+  if (slotM1) {
+    slotM1.style.borderColor = character.isPunching ? '#00e5ff' : 'rgba(255, 255, 255, 0.2)';
+    slotM1.style.transform = character.isPunching ? 'scale(0.96)' : 'scale(1.0)';
+  }
+}
+
+// --- Hiển thị theo tầm nhìn của người chơi (bụi cỏ) ---
+function updateVisibility() {
+  for (const u of world.units) {
+    if (u.isStructure || !u.group) continue;
+    if (u.team === character.team) {
+      // Phe mình trong cỏ: mờ đi để biết đang núp
+      u.group.visible = true;
+      u.setOpacity?.(u.bushIndex >= 0 && !u.isDead ? 0.45 : 1);
+    } else {
+      u.group.visible = world.canSee(character.team, u);
+      u.setOpacity?.(1);
+    }
+  }
+}
+
+// --- Main Game Loop ---
+const clock = new THREE.Clock();
+let frameCount = 0;
+let lastFpsTime = performance.now();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), 0.1);
+
+  if (!match.isOver) {
+    if (IS_MATCH) match.time += dt;
+
+    // Người chơi di chuyển
+    const { moveDir, hasInput, isSprinting } = input.getMovementVector();
+    if (!character.canAct && input.aimingSkill) input.cancelAiming();
+    character.applyMovement(moveDir, input.enabled && hasInput, isSprinting, dt);
+    input.updateHold(dt);
+    mobile.update();
+
+    // Cập nhật các đơn vị
+    character.update(dt, vfx, world, mobaCam);
+    if (IS_MATCH) {
+      bot.update(dt, vfx);
+      enemy.update(dt, vfx, world, null);
+      for (const t of towers) t.update(dt, world, projectiles, character);
+      spawner.update(dt, projectiles);
+      healthPacks.update(dt);
+    } else {
+      dummy.update(dt, character);
+    }
+    projectiles.update(dt);
+
+    world.update(dt);
+    world.resolveCollisions();
+
+    // Đồng bộ mô hình sau khi va chạm đã đẩy vị trí
+    for (const u of world.units) {
+      if (u.group && !u.isStructure && !u.isDead) u.group.position.copy(u.position);
+    }
+  }
+
+  // Update Mouse Reticle position
+  if (input.mouseGroundPoint) {
+    mouseReticle.position.x = input.mouseGroundPoint.x;
+    mouseReticle.position.z = input.mouseGroundPoint.z;
+    mouseReticle.rotation.z += dt * 1.5;
+  }
+
+  vfx.update(dt, camera);
+  map?.update(dt, character.position, character.isDead ? -1 : character.bushIndex);
+  // Ngắm chiêu tầm xa (không phải chiêu quanh người): camera lia nhẹ về điểm ngắm
+  const aimSpec = input.aimingSkill ? CHAMP.skills[input.aimingSkill]?.indicator : null;
+  const aimFocus = aimSpec && aimSpec.type !== 'circle' ? input.mouseGroundPoint : null;
+  mobaCam.update(dt, character.position, aimFocus);
+  indicators.update(character.position, input.mouseGroundPoint);
+
+  updateVisibility();
+  bars.sync(world.units, character, world);
+
+  // Bảng HP / MP trên thanh chiêu
+  setWidth(hudHpFill, character.health.ratio);
+  setWidth(hudHpTrail, character.health.trailRatio);
+  setText(hudHpText, `${Math.ceil(character.health.current)} / ${character.health.max}`);
+  setWidth(hudMpFill, character.mana.ratio);
+  setText(hudMpText, `${Math.floor(character.mana.current)} / ${character.mana.max}`);
+
+  // Màn hình bị hạ gục (ẩn khi trận đã kết thúc)
+  const showDeath = character.isDead && !match.isOver;
+  deathOverlay.classList.toggle('show', showDeath);
+  if (showDeath) setText(respawnCount, `${Math.max(1, Math.ceil(character.respawnTimer))}`);
+
+  setText($('match-time'), formatTime(match.time));
+
+  if (announceTimer > 0) {
+    announceTimer -= dt;
+    if (announceTimer <= 0) announce.classList.remove('show');
+  }
+
+  updateHotbar();
+
+  // FPS calculation
+  frameCount++;
+  const now = performance.now();
+  if (now - lastFpsTime >= 1000) {
+    const fps = Math.round((frameCount * 1000) / (now - lastFpsTime));
+    if (fpsCounter) fpsCounter.innerText = IS_MATCH ? `${fps} FPS | Lính đợt ${spawner.waveCount}` : `${fps} FPS | Sảnh luyện tập`;
+    frameCount = 0;
+    lastFpsTime = now;
+  }
+
+  renderer.render(scene, camera);
+}
+
+animate();

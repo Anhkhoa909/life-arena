@@ -1,0 +1,142 @@
+# Achive – Nhật ký dự án Life Arena
+
+## Ngày 23/11/2026
+
+### 1. Sửa lỗi nền tảng
+- **Game không chạy được**: `character.js` bị dán lặp 4 bản hàm `castSkillX` kèm dấu diff `-`/`+` → lỗi cú pháp. Đã dọn lại còn 1 bản sạch.
+- **Chiêu X/C không gây sát thương**: controls truyền nhầm camera Three.js (không có `addShake`) → chiêu ném lỗi trước khi tính damage. Đã truyền đúng camera MOBA, gọi rung màn hình an toàn.
+- Chiêu X trừ máu 2 lần; hình nhân chết vẫn bị kéo/choáng; nhãn sát thương ghi cứng.
+- Vùng chỉ báo chiêu X chỉ ngược ra sau lưng; vùng chỉ báo không khớp hitbox.
+- Đầu nhân vật bị ngửa mãi sau chiêu C; animation & camera bị vặn méo khi FPS thấp.
+- Gom toàn bộ chỉ số vào `src/skillConfig.js` (một nguồn số liệu duy nhất).
+
+### 2. Hệ thống máu kiểu Liên Quân
+- Tướng 3000 máu, thanh máu có vạch chia (mỗi 100 / đậm mỗi 1000), vệt mất máu tụt chậm, ô cấp độ, tên.
+- Năng lượng: chiêu tốn năng lượng, tự hồi; ô chiêu ám xanh khi thiếu.
+- Hồi máu khi thoát giao tranh, bị hạ gục → đếm ngược hồi sinh.
+- Số sát thương bay lên phân màu theo loại đòn (thường / chí mạng / chiêu / chiêu cuối / bị đánh / hồi máu).
+- Hình nhân biết đánh trả (có vòng cảnh báo, bị choáng thì ngắt đòn).
+
+### 3. Chế độ 1v1 một đường
+- Bản đồ 1 đường có tường, sông, nhà chính hai phe (hồi máu phe mình, bắn phe địch).
+- **Bụi cỏ**: núp thì địch không thấy, ra đòn bị lộ.
+- **Trụ pha lê** (6000 máu): ưu tiên bắn lính, chuyển sang bắn tướng gây hấn.
+- **Lính** ra theo đợt (2 cận chiến + 1 đánh xa), tự đi đường và đánh nhau.
+- **Cục máu** hai bên sông.
+- **Bot** điều khiển tướng đối thủ (combo, rút lui, ăn cục máu, không lao vào trụ).
+- Luật: **ai chết 7 mạng trước là thua**; bảng tỉ số, màn hình Chiến thắng / Thất bại.
+
+### 4. Sảnh & chọn tướng
+- Vào game là **sảnh luyện tập với hình nhân**, nút **VÀO TRẬN 1v1**, nút **Về sảnh** trong trận.
+- Bảng chọn tướng đặt dưới bảng hướng dẫn (cột trái); tướng chọn được ghi nhớ.
+
+### 5. Tướng 2: Pháp Sư Xóa Trắng
+- **Z – Thoái Cầu**: giật lùi 6m, tung cầu bay 7m ra trước → trúng thì sát thương + choáng.
+- **X – Cầu Hư Vô**: cầu bay tới điểm chọn rồi nổ diện rộng.
+- **C – Xóa Trắng**: 2 cầu bay chéo hội tụ, nổ trắng xoá (chớp trắng màn hình).
+- Đánh thường **bắn cầu tầm xa** 11m; năng lượng 650 (nhiều hơn Đấu Sĩ).
+
+### 6. Cân bằng
+- Đấu Sĩ: sát thương ×30 theo thang Liên Quân; tầm X 24 → 16m; choáng X 1.2 → 0.75s, C 2.0 → 1.0s; đấm có giãn cách 0.5s (trước đây đấm ~4.5 phát/giây).
+- Khống chế cắt ngang cú nhảy bổ (trước đây nhảy bổ miễn khống chế).
+- Chống tung hứng: đang bị hất thì không bị hất cao thêm.
+- Bỏ đèn khỏi đạn phép để tránh khựng hình khi bắn liên tục.
+
+### Kiểm thử
+- `node test_skills.mjs`: **134/134 đạt**. `npm run build`: thành công.
+- Đã kiểm tra trên trình duyệt (Edge headless): sảnh, chọn tướng, vào trận, chiêu thức, bụi cỏ, trụ, lính.
+
+### Cách chạy
+- `npm run dev` → http://localhost:5173/ (sảnh) · http://localhost:5173/?mode=1v1 (trận)
+
+## Ngày 24/11/2026
+
+### 7. Git
+- Đã `git init` (nhánh `main`), thêm `.gitignore` và `.gitattributes` (giữ LF). **Chưa có commit**: máy chưa cấu hình `user.name` / `user.email`.
+
+### 8. Độ khó bot (Dễ / Thường / Khó)
+- Bot cũ quá mạnh: phản xạ 0.18s, X choáng xong là nối C gần như 100% (khoá cứng người chơi), chiêu cách nhau 0.6–1.1s.
+- Thêm `BOT_DIFFICULTY` trong `src/skillConfig.js`: phản xạ khi vào giao tranh, sai số ngắm, giãn cách chiêu, xác suất dùng chiêu, xác suất nối combo khi đối thủ bị choáng, nghỉ giữa các cú đấm, ngưỡng máu rút lui, có dám lao vào trụ không.
+- **Khó** = bot cũ. **Thường** (mặc định): nối combo 45%, chiêu cách 1.4–2.2s. **Dễ**: nối combo 15%, chiêu cách 2.2–3.2s, đấm chậm.
+- Sảnh có hàng nút chọn độ khó (ghi nhớ lựa chọn, URL `?diff=easy|normal|hard`); tên bot trong trận hiện mức độ khó.
+- Kiểm thử: **140/140 đạt** (chạy lại 6 lần đều ổn định); `npm run build` thành công.
+- Ghi chú cân bằng: đấm thường ~470 sát thương/giây, đứng yên ~6 giây là chết dù bot ở mức nào.
+
+### 9. Giảm tầm kéo Đấu Sĩ
+- Chiêu X (Dậm Đất): tầm kéo 16 → **12m**; bề rộng giữ 6.5m. Vùng chỉ báo và bot tự theo tầm mới.
+- Thêm test "ngoài tầm kéo thì trượt"; test cũ đặt mục tiêu theo `SKILLS.X.length` thay vì số cứng. **141/141 đạt**, build thành công.
+
+### 10. Tướng 3: Thiên Cung Bạo Quân (sát thủ, ý tưởng của người dùng)
+- File `src/tyrant.js` (lớp `SunTyrant`), chỉ số `TYRANT_SKILLS` / `TYRANT_STATS` trong `skillConfig.js`.
+- Chạy nhanh **×1.5**, máu 2600, năng lượng 450, cầm giáo ánh sáng; đánh thường **đâm giáo** tầm 5.5m.
+- **Z – Phi Giáo**: giáo bay 13m, trúng kẻ địch đầu tiên −320 → **tốc biến tới** mục tiêu và được **phi thêm 1 lần** trong 3s (không tốn năng lượng, ô Z sáng vàng). Hồi chiêu 6s.
+- **X – Thánh Vực**: vòng sáng bán kính 7.5m trong 4s; đứng trong vòng thì **miễn mọi khống chế** (choáng/kéo/hất/đẩy) và **+30% sát thương**. Hồi chiêu 12s.
+- **C – Mặt Trời Phán Xét**: mặt trời vàng hiện sau lưng, nạp 1s (đứng yên, có vệt báo trên mặt đất) rồi bắn **tia tử nhiệt** dài 26m rộng 4m, −1400. Bị khống chế lúc nạp thì mất tia, trừ khi đang trong Thánh Vực. Hồi chiêu 14s.
+- Lớp gốc: tốc độ chạy lấy theo chỉ số từng tướng; thêm `damageMultiplier` cho đánh thường.
+- Kiểm thử: **181/181 đạt** (40 test mới); build thành công; kiểm tra trên Edge headless (sảnh + vào trận với Bạo Quân, cả 3 chiêu, không lỗi JS, xem ảnh chụp).
+- Bot vẫn chỉ điều khiển Đấu Sĩ.
+- Chỉnh theo chơi thử: giáo **cầm ngang** (xoay bù để luôn nằm ngang, phóng ra khi đâm, luôn đâm bằng tay phải); thêm **hiệu ứng chém** lưỡi liềm vàng viền trắng + vệt đâm; Z tầm 13 → **15m**; Thánh Vực bán kính 7.5 → **10m**; tia C rộng 4 → **7m**.
+
+### 11. Bạo Quân: Thánh Vực giam địch + nội tại Hào Quang (ý tưởng người dùng)
+- **Thánh Vực** to bằng khu đấu luyện (bán kính **18m**), hồi chiêu 12 → **16s**. Tướng địch trong vòng (kể cả bước vào sau) bị **giam**: vẫn đi lại & dùng chiêu nhưng không ra khỏi vòng; lướt Q bị khoá, nhảy bổ thành nhảy tại chỗ, Pháp Sư không giật lùi được, tốc biến của Bạo Quân bị chặn. Vòng sáng dưới chân kẻ bị giam.
+- Lớp gốc: thêm `lockMobility()` / `isMobilityLocked` dùng chung cho mọi tướng.
+- **Nội tại Hào Quang**: mỗi nhát đâm giáo trúng +1, 3 nhát lên 1 bậc sáng (người phát sáng vàng + quầng sáng). Đủ bậc 4 (12 nhát) → chiêu C kế tiếp **×2.5** sát thương (1400 → 3500, hạ gục tướng đầy máu), ô C rực cam; bắn xong mất hết. Ngừng đánh 4s thì tắt dần; chết thì mất.
+- Máu Bạo Quân 2600 → **2000** để bù.
+- Kiểm thử: **200/200 đạt** (19 test mới); build thành công; xem ảnh chụp trên Edge headless.
+- **Sửa theo góp ý:** nội tại đổi thành **giữ chuột trái để tụ sáng** (không cần đánh trúng): bấm nhanh = đâm giáo; giữ quá 0.3s = giơ giáo tụ Hào Quang, đi chậm ×0.5, 0.8s/bậc → bậc 4 sau 3.2s. Thôi tụ 4s thì tắt dần 1 bậc/s. Bỏ "giữ chuột đánh liên tục".
+- **Số sát thương bay lên giờ hiện toàn bộ sát thương gây ra** (trước bị cắt theo máu còn lại của mục tiêu → tưởng buff không tăng). Áp dụng tướng, hình nhân, lính, trụ.
+- Kiểm thử: **205/205 đạt**; thử bằng chuột thật trên Edge headless (bấm nhanh đâm, giữ 4s đủ bậc 4, C siêu buff hiện 3500).
+- **Giảm sức mạnh (người dùng thấy quá mạnh):** tụ Hào Quang phải **đứng yên** (trước: đi chậm ×0.5); đang tụ mà **trúng đòn thì mất 1 bậc** (đã thả chuột thì không mất). **208/208 đạt**, build thành công.
+
+### 12. Bot ngẫu nhiên tướng + màn chọn tướng trước trận + nút mới
+- **Bot chọn ngẫu nhiên** Đấu Sĩ hoặc Pháp Sư mỗi trận (`BOT_CHAMPION_POOL` trong `skillConfig.js`; ép bằng URL `?bot=brawler|mage`). Tên bot hiện tướng + độ khó.
+- **AI Pháp Sư** (`fightMage` trong `bot.js`): thả diều giữ cách ~8.5m, bắn cầu khi trong tầm; bị áp sát (≤5.5m) thì Z giật lùi + choáng; X ném vào đối thủ; C khi đối thủ bị choáng (theo xác suất combo của độ khó) hoặc dưới 50% máu. Rút lui thì Z để thoát; dọn lính bằng X. Độ khó áp dụng như Đấu Sĩ.
+- **Màn chọn tướng trước trận**: bấm VÀO TRẬN mở bảng chọn tướng (thẻ có tên, vai trò, tên 3 chiêu), độ khó bot (chuyển từ sảnh vào đây), đối thủ "Ngẫu nhiên". Bắt đầu / Enter / nhấp đúp thẻ để vào trận; Huỷ / Esc để đóng. Sảnh vẫn giữ bảng chọn tướng để luyện tập.
+- **Nút VÀO TRẬN làm lại**: bỏ màu cam nhấp nháy + emoji; nền tối, viền xanh mảnh, chữ in hoa giãn cách, nhãn "1 VS 1 ›", vệt sáng quét khi rê chuột.
+- Kiểm thử: **215/215 đạt** (chạy 3 lần ổn định); build thành công; thử trên Edge headless bằng chuột thật (mở bảng, chọn Pháp Sư, bắt đầu → vào đúng tướng; 6 trận bot ra 4 Pháp Sư / 2 Đấu Sĩ; bot Pháp Sư Khó giữ cách ≥9.3m, gây 1638 sát thương trong 4s).
+
+### 13. Tướng 4: Thạch Giáp Hộ Vệ (ý tưởng của người dùng)
+- File `src/golem.js` (lớp `StoneGolem`), chỉ số `GOLEM_SKILLS` / `GOLEM_STATS`. **4200 máu**, chạy ×0.85, to con (hitbox 1.35). Đánh thường **Đấm Đá**: chậm (0.8s) nhưng đau (230 / 360).
+- **Z – Cõng Chạy**: +60% tốc độ trong 3s. Có tướng đồng đội trong 4.5m thì cõng trên lưng chạy cùng, hết giờ thả xuống bên cạnh (1v1 không có đồng đội → chỉ tự tăng tốc; làm sẵn cho chế độ đông người). Lớp gốc thêm `moveSpeedMultiplier` và `carriedBy`.
+- **X – Pháo Thạch**: lăn 3 viên đá hình quạt 11m rồi cuộn về. Mỗi mục tiêu trúng tối đa 1 lần khi ra + 1 lần khi về (−160 mỗi lần). Trúng thì trong 3s bấm X lần nữa = **TÁT**: quạt 6.5m phía trước, −260, gạt mọi kẻ địch về cùng một bên (ô X sáng vàng).
+- **C – Hoá Đá**: mọi đơn vị trong 9m (cả 2 phe, lính, kể cả bản thân) hoá đá 3s (choáng, bọc vỏ đá), kẻ địch −150. **Vẫn nhận sát thương** (theo lựa chọn của người dùng → dụ địch vào tầm trụ rồi hoá đá).
+- Thêm kiểu chỉ báo `fan` (3 tia hình quạt). Bảng chọn tướng ở sảnh đổi thành lưới 2×2; bảng trước trận 4 thẻ 1 hàng.
+- Hộ Vệ chưa có AI bot (bot vẫn chỉ Đấu Sĩ / Pháp Sư).
+- Kiểm thử: **247/247 đạt** (32 test mới); build thành công; thử trên Edge headless (Pháo Thạch, Tát gạt hình nhân ~5m, Hoá Đá bọc cả hai, không lỗi JS).
+- **Combo "bắt cóc về trụ" (ý tưởng người dùng, giữ nguyên sức mạnh):** Z không có đồng đội thì **bắt cóc luôn tướng địch** trong 4.5m lên lưng (+60%, 3s như cõng đồng đội). Con tin không di chuyển / ra chiêu được (`canAct` false khi bị địch cõng; đồng đội được cõng vẫn ra đòn). Ưu tiên cõng đồng đội. Bạo Quân trong Thánh Vực miễn. Hộ Vệ chết thì thả con tin. Bấm C khi đang cõng: quăng con tin xuống trước mặt rồi hoá đá cả hai.
+- Con tin / tượng đá bị đánh dấu "gây hấn" (`aggroUntil`) → **trụ & lính phe Hộ Vệ ưu tiên bắn** (trước đây trụ bắn lính trước nên combo vô dụng).
+- Kiểm thử: **262/262 đạt**; diễn lại trong trận thật bằng bàn phím trên Edge headless: bắt cóc bot → chạy về trụ → hoá đá → trụ khoá bot, bot mất 1033 máu trong 3s.
+- **Sửa: ở sảnh không cõng được** vì hình nhân tập không phải tướng. Giờ Hộ Vệ cõng được cả hình nhân (`isDummy`); hình nhân khi bị cõng nằm im trên lưng (bỏ trọng lực, không đánh trả, không va chạm), hết Z thì bị quăng xuống. **267/267 đạt**; thử ở sảnh bằng phím thật.
+
+### 14. Hộ Vệ mạnh hơn + điều khiển điện thoại
+- Hộ Vệ: tầm cõng 4.5 → **7m**, máu 4200 → **4500**.
+- **Chọn thiết bị** ở sảnh (Máy tính / Điện thoại), lưu lựa chọn; lần đầu tự nhận diện màn cảm ứng; ép bằng `?device=pc|mobile`. Đổi ngay không cần tải lại.
+- **Điều khiển điện thoại** (`src/mobileControls.js`):
+  - Joystick nổi ở nửa trái (chạm đâu hiện đó), đẩy sát mép = chạy nhanh.
+  - Nút chiêu **xếp chéo** góc phải: Đánh thường to ở góc, Z / X / C theo vòng cung chéo lên, Lướt bên trái (dùng lại ô chiêu cũ, CSS xếp lại nên hồi chiêu / năng lượng / sáng khi dùng lại vẫn chạy).
+  - Chạm nhanh nút chiêu: tự nhắm kẻ địch gần nhất. Giữ & kéo: ngắm theo hướng / khoảng cách kéo, có vùng chỉ báo. Kéo vào nút **Huỷ** để bỏ.
+  - Nút đánh: tự quay về kẻ địch gần nhất, giữ = đánh liên tục (Bạo Quân: giữ = tụ Hào Quang). Đa chạm: vừa chạy vừa đánh.
+  - Ẩn bảng hướng dẫn trên điện thoại (chạm ô trạng thái góc phải trên để xem). Cầm dọc thì hiện nhắc xoay ngang.
+- `controls.js`: thêm `touchMove`, `castAt()`, `getCameraAxes()`; bỏ qua chuột giả lập khi ở chế độ điện thoại; lướt không có joystick thì theo hướng đang nhìn.
+- Kiểm thử: **267/267 đạt**; build thành công; giả lập điện thoại 844×390 trên Edge headless bằng chạm thật: joystick đi 14.7m/0.8s, kéo ngắm X tung đúng, kéo vào Huỷ không tung, chạm nhanh Z tự nhảy về hình nhân (10m → 4.3m), giữ đánh 1.6s ra 4 cú, đa chạm OK, cầm dọc hiện nhắc xoay. Bản máy tính vẫn chạy bình thường.
+
+### 15. Sửa nút Huỷ, chơi ngang trên điện thoại, camera kiểu Liên Quân
+- **Nút Huỷ không huỷ được trên máy thật**: nguyên nhân khả dĩ là trình duyệt gửi `pointercancel` (toạ độ sai) mà code coi như thả tay → tung chiêu. Giờ `pointercancel` luôn huỷ; xác định "trên nút Huỷ" theo vị trí kéo cuối cùng (không phải toạ độ lúc thả); vùng bấm nút Huỷ rộng thêm 26px; đang ở trên Huỷ thì giữ nguyên điểm ngắm.
+- **Sửa đế joystick lệch xuống** (trước tính theo toạ độ màn hình thay vì toạ độ trong vùng joystick).
+- **Chơi ngang**: lần chạm đầu thử toàn màn hình + khoá xoay ngang (Android). Không khoá được (iPhone) mà đang cầm dọc → **xoay cả game 90° bằng CSS** (`body.force-landscape`). Thêm `src/viewport.js` (kích thước & đổi toạ độ màn hình ảo) cho renderer, thanh máu, số sát thương, joystick, nút chiêu. Bỏ màn nhắc "Xoay ngang".
+- **Camera kiểu Arena of Valor** (`camera.js`): nhìn chéo 45° (nhà mình góc trái dưới, nhà địch góc phải trên), nhìn dốc 50°, góc mở 38°, tướng hơi thấp hơn giữa màn hình (thấy nhiều phía trước); ngắm chiêu tầm xa thì camera lia 35% về điểm ngắm (tối đa 7m).
+- Người dùng đã xác nhận trên điện thoại thật: **nút Huỷ hoạt động**.
+- Kiểm thử: **267/267 đạt**; build thành công; Edge headless: kéo vào Huỷ / pointercancel đều không tung chiêu; đế joystick đúng chỗ chạm; cầm dọc → game xoay, khung vẽ 844×390, joystick "lên" đi đúng hướng lên màn hình, kéo ngắm & Huỷ đúng sau khi xoay; bản máy tính chạy bình thường.
+
+### 16. Bot chơi Bạo Quân và Hộ Vệ (đủ 4 tướng)
+- `BOT_CHAMPION_POOL` = cả 4 tướng. `bot.js` chọn lối đánh theo `championId`; chiêu thoát thân & chiêu dọn lính theo từng tướng.
+- **Bot Bạo Quân** (`fightTyrant`): đối thủ ở 10–22m, đủ máu, không trong tầm trụ địch → đứng **tụ Hào Quang** (mức Dễ không biết tụ). Giao tranh: tia C khi siêu buff / đối thủ bị giam hoặc khống chế / đủ sát thương kết liễu; phi giáo lần 2 để bám; Thánh Vực khi ≤7m để giam; phi giáo áp sát khi 5–13.5m.
+- **Bot Hộ Vệ** (`fightGolem` + `kidnapRun`): đối thủ trong ~6m và có sẵn Z + C → **bắt cóc**, khiêng hết tốc về trụ nhà, vào tầm trụ (hoặc sắp hết giờ cõng) thì **Hoá Đá**. Ngoài ra: gần trụ nhà / đối thủ yếu thì Hoá Đá; Pháo Thạch ≤10m, trúng thì Tát. Rút lui dùng Cõng Chạy.
+- Màn chọn tướng: "Đối thủ: Ngẫu nhiên 1 trong 4 tướng".
+- Kiểm thử: **278/278 đạt** (11 test mới, chạy 3 lần ổn định); build thành công. Trận thật trên Edge headless (mức Khó, người chơi đứng im): bot Hộ Vệ bắt cóc → khiêng về sát trụ đỏ → hoá đá → hạ gục; bot Bạo Quân tụ tới bậc 3 trong 2.5s, áp sát thì Thánh Vực + tia C → hạ gục trong ~5s.
+
+### Việc có thể làm tiếp
+- Cấu hình danh tính git và tạo commit mốc đầu.
+- Chơi thử 3 mức độ khó, chỉnh lại số nếu cần; cho bot chơi Pháp Sư.
+- Xem lại sát thương đấm thường của Đấu Sĩ.
+- Tăng hồi chiêu cuối; hệ thống lên cấp.

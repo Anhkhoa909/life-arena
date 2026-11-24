@@ -1,0 +1,462 @@
+import * as THREE from 'three';
+import { RobloxCharacter } from './character.js';
+import { GOLEM_SKILLS, GOLEM_STATS, CHAMPION } from './skillConfig.js';
+import { horizontalDistance } from './world.js';
+import { soundFX } from './audio.js';
+
+// ========================================================
+// TƯỚNG 4: THẠCH GIÁP HỘ VỆ (đỡ đòn, 4200 máu, chạy chậm)
+//  Z - Cõng Chạy : tăng tốc chạy trốn; có đồng đội đứng gần thì cõng họ chạy cùng
+//  X - Pháo Thạch: lăn 3 viên đá hình quạt rồi cuộn về; trúng thì bấm X lần nữa = TÁT
+//                  gạt hết kẻ địch phía trước sang một bên
+//  C - Hoá Đá    : hoá đá MỌI đơn vị trong vùng (kể cả bản thân) 3 giây, vẫn nhận sát thương
+// ========================================================
+
+const GOLEM_PALETTES = {
+  blue: { torso: 0x8a8f99, legs: 0x5a5e66, accent: 0x5fe3ff, accentEmissive: 0x0a5566, skin: 0x9aa0a8 },
+  red: { torso: 0x958a82, legs: 0x5e544e, accent: 0xff6a3d, accentEmissive: 0x661c08, skin: 0xa39890 }
+};
+
+const STONE = 0x8d8a86;
+const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+const ringGeo = new THREE.RingGeometry(0.94, 1, 64);
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+function glowMat(color, opacity) {
+  return new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+  });
+}
+
+export class StoneGolem extends RobloxCharacter {
+  constructor(scene, opts = {}) {
+    const team = opts.team || 'blue';
+    super(scene, {
+      name: 'Thạch Giáp Hộ Vệ',
+      ...opts,
+      kit: GOLEM_SKILLS,
+      stats: GOLEM_STATS,
+      championId: 'golem',
+      palette: GOLEM_PALETTES[team] || GOLEM_PALETTES.blue
+    });
+    this.hitRadius = 1.35;      // to con hơn tướng thường
+
+    this.runTimer = 0;          // > 0: đang Cõng Chạy (tăng tốc)
+    this.carried = null;        // đồng đội đang được cõng
+    this.boulders = [];         // đá Pháo Thạch đang lăn
+    this.slapTimer = 0;         // > 0: được TÁT (dùng lại X)
+    this.shells = [];           // vỏ đá bọc các đơn vị bị hoá đá
+    this.effects = [];
+  }
+
+  // ---------- MÔ HÌNH: người đá to con, tảng đá trên vai & lưng, vết nứt phát sáng ----------
+  buildModel() {
+    super.buildModel();
+    const P = this.palette;
+    this.root.scale.setScalar(1.2);
+
+    const rockMat = new THREE.MeshStandardMaterial({ color: STONE, roughness: 0.95, flatShading: true });
+    const crackMat = new THREE.MeshStandardMaterial({ color: P.accent, emissive: P.accent, emissiveIntensity: 0.8 });
+    this.materials.push(rockMat, crackMat);
+
+    // Tảng đá trên hai vai
+    for (const [shoulder, sx] of [[this.leftShoulder, -1], [this.rightShoulder, 1]]) {
+      const r = new THREE.Mesh(rockGeo, rockMat);
+      r.scale.set(0.85, 0.65, 0.85);
+      r.position.set(sx * 0.15, 0.35, 0);
+      r.castShadow = true;
+      shoulder.add(r);
+    }
+    // Lưng đá (chỗ cõng đồng đội)
+    const back = new THREE.Mesh(rockGeo, rockMat);
+    back.scale.set(1.05, 0.95, 0.55);
+    back.position.set(0, 0.15, -0.75);
+    back.castShadow = true;
+    this.torso.add(back);
+    // Vết nứt phát sáng trên ngực & mắt
+    for (const [x, y, w, h] of [[-0.35, 0.2, 0.12, 0.9], [0.3, -0.25, 0.7, 0.1], [0.15, 0.45, 0.1, 0.5]]) {
+      const c = new THREE.Mesh(boxGeo, crackMat);
+      c.scale.set(w, h, 0.05);
+      c.position.set(x, y, 0.53);
+      this.torso.add(c);
+    }
+    for (const x of [-0.28, 0.28]) {
+      const eye = new THREE.Mesh(boxGeo, crackMat);
+      eye.scale.set(0.22, 0.12, 0.05);
+      eye.position.set(x, 0.1, 0.64);
+      this.head.add(eye);
+    }
+  }
+
+  // ---------- TRẠNG THÁI ----------
+  get moveSpeedMultiplier() {
+    return this.runTimer > 0 ? 1 + GOLEM_SKILLS.Z.speedBonus : 1;
+  }
+
+  // TÁT: lần dùng lại X không tính hồi chiêu & năng lượng
+  getCooldown(key) {
+    if (key === 'X' && this.slapTimer > 0) return 0;
+    return super.getCooldown(key);
+  }
+
+  hasManaFor(key) {
+    if (key === 'X' && this.slapTimer > 0) return true;
+    return super.hasManaFor(key);
+  }
+
+  die(killer = null) {
+    super.die(killer);
+    this.dropCarried();
+    this.runTimer = 0;
+    this.slapTimer = 0;
+  }
+
+  respawn() {
+    super.respawn();
+    this.runTimer = 0;
+    this.slapTimer = 0;
+  }
+
+  forwardTo(aim) {
+    const dir = aim ? new THREE.Vector3(aim.x - this.position.x, 0, aim.z - this.position.z) : new THREE.Vector3();
+    if (dir.lengthSq() < 0.01) dir.set(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));
+    return dir.normalize();
+  }
+
+  castSkill(key, aimPoint, vfx, targets, camera) {
+    if (key === 'Z') return this.castRun(vfx, camera);
+    if (key === 'X') return this.slapTimer > 0 ? this.castSlap(aimPoint, vfx, targets, camera) : this.castBoulders(aimPoint, vfx, camera);
+    if (key === 'C') return this.castPetrify(vfx, targets, camera);
+    return false;
+  }
+
+  castSkillZ(aim, vfx, targets, camera) { return this.castSkill('Z', aim, vfx, targets, camera); }
+  castSkillX(aim, vfx, targets, camera) { return this.castSkill('X', aim, vfx, targets, camera); }
+  castSkillC(vfx, targets, camera) { return this.castSkill('C', null, vfx, targets, camera); }
+
+  // ---------- Z: CÕNG CHẠY ----------
+  castRun(vfx, camera) {
+    if (!this.beginCast('Z')) return false;
+    const cfg = GOLEM_SKILLS.Z;
+    this.runTimer = cfg.duration;
+
+    // Cõng tướng gần nhất: ưu tiên đồng đội, không có thì BẮT CÓC luôn tướng địch 😂
+    if (this.world && !this.carried) {
+      const pick = (list) => {
+        let best = null;
+        let bestD = cfg.carryRange;
+        for (const u of list) {
+          // Cõng được tướng, và hình nhân tập ở sảnh (để tập combo)
+          if (u === this || !(u.isChampion || u.isDummy) || u.isDead || u.carriedBy) continue;
+          if (u.team !== this.team && u.isUnstoppable) continue; // Bạo Quân trong Thánh Vực: miễn
+          const d = horizontalDistance(u.position, this.position);
+          if (d <= bestD) { bestD = d; best = u; }
+        }
+        return best;
+      };
+      const target = pick(this.world.alliesOf(this.team)) || pick(this.world.enemiesOf(this.team));
+      if (target) {
+        this.carried = target;
+        target.carriedBy = this;
+        target.interruptLeap?.();
+        target.cancelActions?.();
+        if (target.team !== this.team) {
+          soundFX.playFierceRoar();
+          this.markForTower(target, cfg.duration);
+        }
+      }
+    }
+
+    this.spawnRing(this.position.clone(), 3.5, 0.35, 0xd8c9b0);
+    soundFX.playDash();
+    soundFX.playEarthStomp();
+    camera?.addShake?.(0.15);
+    return true;
+  }
+
+  updateCarry() {
+    const a = this.carried;
+    if (!a) return;
+    if (a.isDead || this.isDead || this.runTimer <= 0) { this.dropCarried(); return; }
+    // Ngồi trên lưng: phía sau, trên cao
+    const fwd = new THREE.Vector3(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));
+    a.position.set(this.position.x - fwd.x * 0.9, 3.0, this.position.z - fwd.z * 0.9);
+    a.facingAngle = a.currentYaw = this.facingAngle;
+    a.group.position.copy(a.position);
+    if (a.team !== this.team) this.markForTower(a, 0.5); // con tin trên lưng: trụ & lính phe mình nã liên tục
+  }
+
+  // Kẻ địch bị bắt cóc / hoá đá -> trụ & lính phe Hộ Vệ ưu tiên đánh nó
+  // (dùng chung cơ chế "gây hấn" aggroUntil mà trụ và lính đã đọc sẵn)
+  markForTower(u, seconds) {
+    if (!this.world || !u.isChampion) return;
+    u.aggroUntil = Math.max(u.aggroUntil ?? 0, this.world.time + seconds);
+  }
+
+  dropCarried() {
+    const a = this.carried;
+    if (!a) return;
+    this.carried = null;
+    a.carriedBy = null;
+    // Đồng đội: thả xuống cạnh bên. Kẻ địch: quăng xuống đất ngay trước mặt
+    const enemy = a.team !== this.team;
+    const off = enemy
+      ? new THREE.Vector3(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle)).multiplyScalar(2.6)
+      : new THREE.Vector3(Math.cos(this.facingAngle), 0, -Math.sin(this.facingAngle)).multiplyScalar(2.4);
+    a.position.set(this.position.x + off.x, 0, this.position.z + off.z);
+    this.world?.clampToBounds(a.position, a.hitRadius ?? 1);
+    a.velocity?.set(0, 0, 0); // hình nhân có vận tốc riêng: xoá để không văng đi
+    a.group?.position.copy(a.position);
+    if (enemy) this.spawnRing(a.position.clone(), 2.5, 0.3, 0xd8c9b0);
+  }
+
+  // ---------- X: PHÁO THẠCH ----------
+  castBoulders(aim, vfx, camera) {
+    if (!this.beginCast('X')) return false;
+    const cfg = GOLEM_SKILLS.X;
+    const dir = this.forwardTo(aim);
+    this.faceTowards(this.position.clone().add(dir));
+    this.castPoseTimer = 0.25;
+
+    const base = Math.atan2(dir.x, dir.z);
+    // Dùng chung cho cả 3 viên: mỗi mục tiêu chỉ trúng tối đa 1 lần khi lăn ra + 1 lần khi cuộn về
+    // (3 viên để phủ rộng, không phải để dồn sát thương khi đứng sát)
+    const hitOut = new Set();
+    const hitBack = new Set();
+    for (const off of [-cfg.spread, 0, cfg.spread]) {
+      const a = base + off;
+      const d = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+      const holder = new THREE.Group();
+      holder.position.copy(this.position).addScaledVector(d, 1.6).setY(cfg.hitRadius);
+      holder.rotation.y = a;
+      const rock = new THREE.Mesh(rockGeo, new THREE.MeshStandardMaterial({ color: STONE, roughness: 0.9, flatShading: true }));
+      rock.scale.setScalar(cfg.hitRadius);
+      rock.castShadow = true;
+      holder.add(rock);
+      this.scene.add(holder);
+      this.boulders.push({ holder, rock, dir: d, traveled: 0, phase: 'out', hitOut, hitBack });
+    }
+
+    soundFX.playEarthStomp();
+    camera?.addShake?.(0.2);
+    return true;
+  }
+
+  updateBoulder(b, i, dt, vfx, targets) {
+    const cfg = GOLEM_SKILLS.X;
+    let step;
+    if (b.phase === 'out') {
+      step = cfg.speed * dt;
+      b.holder.position.addScaledVector(b.dir, step);
+      b.traveled += step;
+      if (b.traveled >= cfg.range) b.phase = 'back';
+    } else {
+      // Cuộn về phía Hộ Vệ (bám theo vị trí hiện tại)
+      const to = new THREE.Vector3(this.position.x - b.holder.position.x, 0, this.position.z - b.holder.position.z);
+      const d = to.length();
+      step = cfg.speed * 1.15 * dt;
+      if (d <= Math.max(step, 1.4) || this.isDead) { this.removeBoulder(i); return; }
+      b.dir.copy(to.multiplyScalar(1 / d));
+      b.holder.rotation.y = Math.atan2(b.dir.x, b.dir.z);
+      b.holder.position.addScaledVector(b.dir, step);
+    }
+    b.rock.rotation.x += step / cfg.hitRadius; // lăn
+
+    const hitSet = b.phase === 'out' ? b.hitOut : b.hitBack;
+    for (const t of this.getSkillTargets(targets)) {
+      if (hitSet.has(t)) continue;
+      if (this.world && !this.world.canSee(this.team, t)) continue;
+      const r = t.hitRadius ?? CHAMPION.hitRadius;
+      if (horizontalDistance(b.holder.position, t.position) > cfg.hitRadius + r) continue;
+      hitSet.add(t);
+      t.takeDamage(cfg.damage, 'skill', this);
+      soundFX.playHitImpact(false);
+      if (vfx) vfx.spawnHitSparks(b.holder.position.clone());
+      if (!this.isDead) this.slapTimer = cfg.slapWindow; // trúng -> được TÁT
+    }
+  }
+
+  removeBoulder(i) {
+    const b = this.boulders[i];
+    this.scene.remove(b.holder);
+    b.rock.material.dispose();
+    this.boulders.splice(i, 1);
+  }
+
+  // ---------- X lần 2: TÁT ----------
+  castSlap(aim, vfx, targets, camera) {
+    if (!this.canCast('X')) return false;
+    const cfg = GOLEM_SKILLS.X;
+    this.slapTimer = 0;
+    const dir = this.forwardTo(aim);
+    this.faceTowards(this.position.clone().add(dir));
+    this.castPoseTimer = 0.3;
+    // Gạt từ phải sang trái (nhìn theo hướng mặt): mọi kẻ địch bị hất về cùng một phía
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+
+    for (const t of this.getSkillTargets(targets)) {
+      const to = new THREE.Vector3(t.position.x - this.position.x, 0, t.position.z - this.position.z);
+      const r = t.hitRadius ?? CHAMPION.hitRadius;
+      const d = to.length();
+      if (d - r > cfg.slapRange) continue;
+      if (d > 0.01 && Math.acos(THREE.MathUtils.clamp(dir.dot(to.normalize()), -1, 1)) > cfg.slapAngle) continue;
+      t.takeDamage(cfg.slapDamage, 'skill', this);
+      if (!t.isDead) t.knockback?.(side.clone().addScaledVector(dir, 0.3).normalize(), cfg.slapForce, 5);
+      if (vfx) vfx.spawnHitSparks(t.position.clone().setY(2.5));
+    }
+
+    this.spawnSwipe(dir, side);
+    soundFX.playPunchWhoosh(3);
+    soundFX.playHitImpact(true);
+    camera?.addShake?.(0.35);
+    return true;
+  }
+
+  // Vệt gạt hình quạt lớn màu đất
+  spawnSwipe(dir, side) {
+    const cfg = GOLEM_SKILLS.X;
+    const group = new THREE.Group();
+    group.position.set(this.position.x, 2.2, this.position.z);
+    group.rotation.y = Math.atan2(dir.x, dir.z);
+    const geo = new THREE.RingGeometry(1.5, cfg.slapRange, 40, 1, -Math.PI / 2 - cfg.slapAngle, cfg.slapAngle * 2);
+    const arc = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xd8b98a, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
+    arc.rotation.x = -Math.PI / 2;
+    group.add(arc);
+    this.scene.add(group);
+    this.addEffect(0.3, (k) => {
+      arc.material.opacity = 0.7 * (1 - k);
+      group.rotation.y += 0.04; // quét ngang
+    }, () => {
+      this.scene.remove(group);
+      geo.dispose();
+      arc.material.dispose();
+    });
+  }
+
+  // ---------- C: HOÁ ĐÁ ----------
+  castPetrify(vfx, targets, camera) {
+    if (!this.beginCast('C')) return false;
+    const cfg = GOLEM_SKILLS.C;
+    const center = this.position.clone().setY(0);
+    // Đang cõng ai thì quăng xuống trước rồi hoá đá cả hai (combo bắt cóc vào trụ)
+    this.dropCarried();
+    this.runTimer = 0;
+
+    // Mọi đơn vị trong vùng (cả 2 phe, trừ công trình), kể cả bản thân
+    const units = this.world
+      ? this.world.units.filter(u => !u.isDead && !u.isStructure)
+      : [this, ...this.getSkillTargets(targets)];
+    for (const u of units) {
+      const r = u.hitRadius ?? CHAMPION.hitRadius;
+      if (u !== this && horizontalDistance(u.position, center) > cfg.radius + r) continue;
+      if (u.team !== this.team) u.takeDamage(cfg.damage, 'ult', this);
+      if (u.isDead) continue;
+      u.applyStun?.(cfg.duration, vfx);
+      if (u.isControlled || u.isStunned || u.status?.isStunned) {
+        this.encase(u, cfg.duration);
+        if (u.team !== this.team) this.markForTower(u, cfg.duration); // tượng đá giữa trụ: bắn thoải mái
+      }
+    }
+
+    // Sóng hoá đá loang ra mặt đất
+    this.spawnRing(center, cfg.radius, 0.5, 0xc9c3b8);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(cfg.radius, 64), new THREE.MeshBasicMaterial({ color: 0x9c968c, transparent: true, opacity: 0.45, depthWrite: false }));
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(center.x, 0.05, center.z);
+    this.scene.add(disc);
+    this.addEffect(cfg.duration, (k) => {
+      disc.material.opacity = 0.45 * (1 - k * k);
+    }, () => {
+      this.scene.remove(disc);
+      disc.geometry.dispose();
+      disc.material.dispose();
+    });
+
+    soundFX.playGroundSlamImpact();
+    soundFX.playEarthStomp();
+    camera?.addShake?.(0.6);
+    return true;
+  }
+
+  // Bọc đơn vị trong vỏ đá xám, bám theo đơn vị tới khi hết hoá đá
+  encase(u, duration) {
+    const r = u.hitRadius ?? CHAMPION.hitRadius;
+    const big = u === this ? 1.2 : 1;
+    const shell = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({
+      color: 0xa29d94, roughness: 1, flatShading: true, transparent: true, opacity: 0.88
+    }));
+    shell.scale.set(r * 2.3 * big, (u.isMinion ? 3.8 : 5.6) * big, r * 1.7 * big);
+    shell.castShadow = true;
+    this.scene.add(shell);
+    this.shells.push({ unit: u, shell, timer: duration });
+  }
+
+  updateShells(dt) {
+    for (let i = this.shells.length - 1; i >= 0; i--) {
+      const s = this.shells[i];
+      s.timer -= dt;
+      const u = s.unit;
+      const done = s.timer <= 0 || u.isDead || !(u.isControlled || u.isStunned || u.status?.isStunned);
+      if (done) {
+        this.scene.remove(s.shell);
+        s.shell.material.dispose();
+        this.shells.splice(i, 1);
+        continue;
+      }
+      s.shell.position.set(u.position.x, u.position.y + s.shell.scale.y / 2, u.position.z);
+      s.shell.rotation.y = u.currentYaw ?? 0;
+      if (s.timer < 0.4) s.shell.material.opacity = 0.88 * (s.timer / 0.4); // nứt vỡ dần
+    }
+  }
+
+  // ---------- HIỆU ỨNG ----------
+  addEffect(duration, tick, dispose) {
+    this.effects.push({ timer: 0, duration, tick, dispose });
+  }
+
+  spawnRing(pos, radius, duration, color) {
+    const ring = new THREE.Mesh(ringGeo, glowMat(color, 0.9));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(pos.x, 0.08, pos.z);
+    this.scene.add(ring);
+    this.addEffect(duration, (k) => {
+      ring.scale.setScalar(0.5 + radius * Math.sqrt(k));
+      ring.material.opacity = 0.9 * (1 - k);
+    }, () => {
+      this.scene.remove(ring);
+      ring.material.dispose();
+    });
+  }
+
+  // ---------- ANIMATION: chạy cõng thì cúi người lao tới ----------
+  updateAnimations(dt) {
+    super.updateAnimations(dt);
+    if (this.runTimer > 0 && this.isMoving && !this.isPunching) {
+      this.torso.rotation.x = THREE.MathUtils.lerp(this.torso.rotation.x, 0.45, Math.min(1, 12 * dt));
+    }
+  }
+
+  // ---------- CẬP NHẬT MỖI KHUNG HÌNH ----------
+  updateSkills(dt, vfx, targets, camera) {
+    if (this.runTimer > 0) {
+      this.runTimer = Math.max(0, this.runTimer - dt);
+      if (vfx && this.isMoving && Math.random() < 0.25) vfx.spawnDashGhost(this.root);
+    }
+    if (this.slapTimer > 0) this.slapTimer = Math.max(0, this.slapTimer - dt);
+    this.updateCarry();
+
+    for (let i = this.boulders.length - 1; i >= 0; i--) this.updateBoulder(this.boulders[i], i, dt, vfx, targets);
+    this.updateShells(dt);
+
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const e = this.effects[i];
+      e.timer += dt;
+      const k = Math.min(1, e.timer / e.duration);
+      e.tick(k);
+      if (k >= 1) {
+        e.dispose();
+        this.effects.splice(i, 1);
+      }
+    }
+  }
+}
