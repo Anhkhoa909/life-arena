@@ -76,17 +76,26 @@ export class SkillIndicatorManager {
 
     if (spec.type === 'line') {
       // Plane dịch theo +Y rồi xoay +90° quanh X => trải về phía +Z (hướng ngắm)
+      // offset: dải bắt đầu cách người bao xa (âm = lùi về sau, VD mưa tên của Tiễn Nữ sau khi lùi)
+      const offset = spec.offset ?? 0;
       part.lineGroup = new THREE.Group();
       const rectGeo = new THREE.PlaneGeometry(spec.width, spec.length);
-      rectGeo.translate(0, spec.length / 2, 0);
+      rectGeo.translate(0, spec.length / 2 + offset, 0);
       const rect = new THREE.Mesh(rectGeo, mat(col.fill, 0.42));
       rect.rotation.x = Math.PI / 2;
       part.lineGroup.add(rect);
       const borderGeo = new THREE.PlaneGeometry(spec.width + 0.2, spec.length + 0.2);
-      borderGeo.translate(0, spec.length / 2, 0);
+      borderGeo.translate(0, spec.length / 2 + offset, 0);
       const border = new THREE.Mesh(borderGeo, mat(col.edge, 0.8, { wireframe: true }));
       border.rotation.x = Math.PI / 2;
       part.lineGroup.add(border);
+      if (offset < 0) {
+        // Chấm đánh dấu chỗ sẽ tốc biến lùi tới
+        const spot = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 32), mat(0xffffff, 0.85));
+        spot.rotation.x = -Math.PI / 2;
+        spot.position.z = offset - (spec.blinkGap ?? 1);
+        part.lineGroup.add(spot);
+      }
       root.add(part.lineGroup);
     }
 

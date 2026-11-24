@@ -216,7 +216,7 @@ export class TrainingDummy {
     this.velocity.set(0, 0, 0);
     this.cancelWindup();
 
-    this.applyStun(stunDuration, vfx);
+    if (stunDuration > 0) this.applyStun(stunDuration, vfx); // kéo không choáng (Câu Hồn Tiễn)
   }
 
   // --- CHIÊU CUỐI: HẤT TUNG & LÀM CHOÁNG ---

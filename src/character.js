@@ -30,6 +30,8 @@ export class RobloxCharacter {
     this.walkSpeed = S.walkSpeed;     // tốc độ chạy riêng của tướng (ghi đè được qua stats)
     this.sprintSpeed = S.sprintSpeed;
     this.mobilityLockTimer = 0;       // > 0: bị giam (Thánh Vực) - chiêu di chuyển mất tác dụng
+    this.slowTimer = 0;               // > 0: bị làm chậm
+    this.slowRatio = 0;               // giảm bao nhiêu % tốc chạy (0.4 = chậm 40%)
     this.carriedBy = null;            // đang được tướng đồng đội cõng trên lưng (Cõng Chạy)
     this.world = null;
     this.bushIndex = -1;
@@ -251,7 +253,7 @@ export class RobloxCharacter {
     if (!this.isMoving || this.isDashing || this.isLeaping || this.isRoaring || this.isStomping ||
         this.isCharging || this.castPoseTimer > 0) return;
 
-    const speed = (sprint ? this.sprintSpeed : this.walkSpeed) * this.moveSpeedMultiplier;
+    const speed = (sprint ? this.sprintSpeed : this.walkSpeed) * this.moveSpeedMultiplier * this.slowFactor;
     this.position.x += moveDir.x * speed * dt;
     this.position.z += moveDir.z * speed * dt;
     this.facingAngle = Math.atan2(moveDir.x, moveDir.z);
@@ -273,6 +275,22 @@ export class RobloxCharacter {
 
   lockMobility(duration) {
     this.mobilityLockTimer = Math.max(this.mobilityLockTimer, duration);
+  }
+
+  // --- LÀM CHẬM: giảm tốc chạy (không phải khống chế cứng, vẫn ra đòn được) ---
+  // Bạo Quân trong Thánh Vực miễn (isUnstoppable). Hiệu ứng mạnh hơn / lâu hơn thì ghi đè.
+  applySlow(ratio, duration) {
+    if (this.isDead || this.isUnstoppable) return;
+    if (this.slowTimer <= 0 || ratio >= this.slowRatio) this.slowRatio = ratio;
+    this.slowTimer = Math.max(this.slowTimer, duration);
+  }
+
+  get isSlowed() {
+    return this.slowTimer > 0;
+  }
+
+  get slowFactor() {
+    return this.slowTimer > 0 ? 1 - this.slowRatio : 1;
   }
 
   // Hệ số sát thương gây ra (lớp con ghi đè khi có hiệu ứng tăng sát thương)
@@ -322,6 +340,7 @@ export class RobloxCharacter {
     this.isDead = true;
     this.respawnTimer = CHAMPION.respawnTime;
     this.status.clear();
+    this.slowTimer = 0;
 
     // Hủy mọi trạng thái đang dở
     this.isLeaping = false;
@@ -707,6 +726,7 @@ export class RobloxCharacter {
 
     if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     if (this.mobilityLockTimer > 0) this.mobilityLockTimer = Math.max(0, this.mobilityLockTimer - dt);
+    if (this.slowTimer > 0) this.slowTimer = Math.max(0, this.slowTimer - dt);
     if (this.cdZ > 0) this.cdZ = Math.max(0, this.cdZ - dt);
     if (this.cdX > 0) this.cdX = Math.max(0, this.cdX - dt);
     if (this.cdC > 0) this.cdC = Math.max(0, this.cdC - dt);

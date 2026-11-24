@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
+import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 
 // ========================================================
-// BOT ĐIỀU KHIỂN TƯỚNG ĐỐI THỦ (cả 4 tướng)
+// BOT ĐIỀU KHIỂN TƯỚNG ĐỐI THỦ (cả 5 tướng)
 // - Máu thấp: rút về nhà hồi máu
 // - Đấu Sĩ: lao vào combo (X kéo -> Z dập -> C hất tung) + đấm
 // - Pháp Sư: giữ khoảng cách bắn cầu (thả diều), bị áp sát thì Z giật lùi + choáng,
@@ -11,6 +11,8 @@ import { horizontalDistance } from './world.js';
 // - Bạo Quân: thấy đối thủ từ xa thì đứng tụ Hào Quang; phi giáo tốc biến áp sát (phi tiếp lần 2),
 //   Thánh Vực giam đối thủ rồi bắn Mặt Trời Phán Xét
 // - Hộ Vệ: áp sát thì BẮT CÓC đối thủ chạy về trụ nhà rồi Hoá Đá; Pháo Thạch -> Tát
+// - Tiễn Nữ: thả diều bắn cắm tên, Phong Tiễn Trận khi giao tranh, đủ tên thì Câu Hồn Tiễn giật về,
+//   bị áp sát thì Lùi Bước Tiễn Vũ
 // - Không lao vào trụ địch trừ khi đối thủ gần chết (chỉ ở độ khó cho phép)
 // - Không có ai để đánh: dọn lính, hoặc đứng sau lính phe mình
 // Mọi chỉ số phản xạ / ngắm / combo lấy từ BOT_DIFFICULTY trong skillConfig.js.
@@ -37,18 +39,20 @@ export class BotController {
     this.enabled = true;
     this.kind = champion.championId || 'brawler';
     this.isMage = this.kind === 'mage';
+    // Tướng đánh xa (đánh thường có tầm bắn): Pháp Sư, Tiễn Nữ
+    this.isRanged = champion.kit?.M1?.range !== undefined;
   }
 
   // Tầm đánh thường tới mục tiêu (tính cả thân mục tiêu)
   attackRange(target) {
-    if (this.isMage) return MAGE_SKILLS.M1.range - 0.8;
+    if (this.isRanged) return this.champ.kit.M1.range - 0.8;
     const reach = this.champ.kit?.M1?.reach ?? SKILLS.M1.reach;
     return reach + (target.hitRadius ?? 1) - 0.6;
   }
 
   // Chiêu thoát thân khi bị đuổi lúc rút lui (null: không có)
   get escapeKey() {
-    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null }[this.kind] ?? null;
+    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C' }[this.kind] ?? null;
   }
 
   // Chiêu dọn lính tụ đông: { key, radius, range } (null: chỉ đánh thường)
@@ -157,6 +161,7 @@ export class BotController {
         if (this.kind === 'mage') this.fightMage(opp, oppDist, vfx);
         else if (this.kind === 'tyrant') this.fightTyrant(opp, oppDist, vfx);
         else if (this.kind === 'golem') this.fightGolem(opp, oppDist, vfx);
+        else if (this.kind === 'archer') this.fightArcher(opp, oppDist, vfx);
         else this.fight(opp, oppDist, vfx);
         return;
       }
@@ -182,7 +187,7 @@ export class BotController {
     if (best) {
       this.moveGoal = best.position;
       // Pháp Sư đứng xa bắn, Đấu Sĩ áp sát đấm
-      this.stopDistance = this.isMage ? MAGE_SKILLS.M1.range - 3 : 2.4 + best.hitRadius;
+      this.stopDistance = this.isRanged ? this.champ.kit.M1.range - 3 : 2.4 + best.hitRadius;
       if (bestD <= this.attackRange(best)) this.wantPunch = best;
       // Lính tụ đông + dư năng lượng: dùng chiêu diện rộng của tướng để dọn nhanh
       const clear = this.clearSkill;
@@ -345,6 +350,45 @@ export class BotController {
         if (this.willCast()) cast = this.cast('X', opp.position.clone(), vfx);
       } else if (c.slapTimer <= 0 && c.canCast('X') && dist <= K.X.range * 0.9) {
         if (this.willCast()) cast = this.cast('X', this.aimAt(opp.position), vfx);
+      }
+      if (cast) this.skillGap = randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // ---------- TIỄN NỮ ----------
+  // Thả diều giữ cách ~10m, bắn cắm tên. Đối thủ áp sát: C lùi + mưa tên lên đầu.
+  // Đủ tên (hoặc đối thủ bỏ chạy / yếu máu) thì X giật về. Đánh nhau thì cắm Phong Tiễn Trận.
+  fightArcher(opp, dist, vfx) {
+    const c = this.champ;
+    const cfg = this.cfg;
+    const K = ARCHER_SKILLS;
+    const keepDist = 10;
+
+    const away = new THREE.Vector3(c.position.x - opp.position.x, 0, c.position.z - opp.position.z);
+    if (away.lengthSq() < 0.01) away.set(0, 0, c.team === 'red' ? -1 : 1);
+    away.normalize();
+    // Đang đứng trong vùng gió thì ở lại trong vùng để hưởng buff
+    this.moveGoal = c.inZone && dist <= K.M1.range ? c.position.clone() : opp.position.clone().addScaledVector(away, keepDist);
+    this.world.clampToBounds?.(this.moveGoal, c.hitRadius);
+    this.stopDistance = 1.0;
+    this.sprint = dist > K.M1.range + 4;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      const marks = c.marksOn(opp);
+      const fleeing = dist > K.M1.range - 1;
+      if (c.canCast('C') && dist <= 5.5) {
+        // Bị áp sát: lùi ra sau, mưa tên lên đầu kẻ đuổi theo
+        if (this.willCast()) cast = this.cast('C', opp.position.clone(), vfx);
+      } else if (c.canCast('X') && marks > 0 && (marks >= 4 || (marks >= 2 && (fleeing || opp.health.ratio < 0.3)))) {
+        // Đủ tên, hoặc đối thủ bỏ chạy / yếu máu: giật về + làm chậm
+        if (this.willCast(marks >= 4 ? cfg.comboChance + 0.3 : cfg.skillChance)) cast = this.cast('X', null, vfx);
+      } else if (c.canCast('C') && dist <= K.C.rainLength - 2 && (opp.isControlled || opp.isSlowed || opp.health.ratio < 0.35)) {
+        if (this.willCast(cfg.comboChance)) cast = this.cast('C', this.aimAt(opp.position), vfx);
+      } else if (c.canCast('Z') && !c.zone && dist <= K.M1.range + 1) {
+        if (this.willCast()) cast = this.cast('Z', null, vfx);
       }
       if (cast) this.skillGap = randRange(cfg.skillGap);
     }

@@ -151,6 +151,13 @@ export class InputManager {
   // Giữ chuột trái quá ngưỡng: tướng có nội tại tụ sáng (Bạo Quân) bắt đầu tụ.
   // Tướng khác: giữ chuột không làm gì thêm (mỗi lần bấm = 1 đòn).
   updateHold(dt) {
+    // Xạ thủ (Tiễn Nữ): giữ chuột trái = bắn liên tục theo nhịp tốc đánh
+    if (this.character.autoFire) {
+      if (this.enabled && this.mouseHeld && !this.isMobile && !this.aimingSkill && this.character.attackCooldown <= 0) {
+        this.attackTowardMouse();
+      }
+      return;
+    }
     if (!this.character.setGathering) return;
     if (this.mouseHeld) this.mouseHeldTime += dt;
     const threshold = this.character.kit.PASSIVE?.holdThreshold ?? 0.3;

@@ -35,6 +35,8 @@ const { MAGE_SKILLS, MAGE_STATS, HEALTH_PACK, BOT_DIFFICULTY, TYRANT_SKILLS, TYR
 const { SunTyrant } = await import('./src/tyrant.js');
 const { StoneGolem } = await import('./src/golem.js');
 const { GOLEM_SKILLS, GOLEM_STATS } = await import('./src/skillConfig.js');
+const { WindArcher } = await import('./src/archer.js');
+const { ARCHER_SKILLS, ARCHER_STATS } = await import('./src/skillConfig.js');
 const { horizontalDistance } = await import('./src/world.js');
 
 let passed = 0;
@@ -1446,11 +1448,246 @@ console.log('\n[Hộ Vệ] C - Hoá Đá');
   check('hết 3 giây thì tan đá', !foe.status.isStunned && g.canAct && g.shells.length === 0);
 }
 
-console.log('\n[Chỉ báo] Dựng được vùng ngắm cho cả 4 tướng');
+// ================= TƯỚNG 5: PHONG LINH TIỄN NỮ =================
+function archerArena() {
+  const scene = new THREE.Scene();
+  const world = new World();
+  const ar = world.add(new WindArcher(scene, { team: 'blue', spawnPoint: new THREE.Vector3(0, 0, 0) }));
+  return { scene, world, ar };
+}
+// Bắn 1 phát về phía -Z và chờ tên bay tới
+function shoot(ar, world, units = [], wait = 0.4) {
+  ar.facingAngle = Math.PI; // nhìn về -Z
+  ar.attackCooldown = 0;
+  const ok = ar.punch(null, world);
+  runAll(world, [ar, ...units], wait);
+  return ok;
+}
+const AZ = ARCHER_SKILLS.Z, AX = ARCHER_SKILLS.X, AC = ARCHER_SKILLS.C, AM = ARCHER_SKILLS.M1, AP = ARCHER_SKILLS.PASSIVE;
+
+console.log('\n[Tiễn Nữ] Chỉ số');
+{
+  const { ar } = archerArena();
+  check(`máu ${ARCHER_STATS.maxHp}, năng lượng ${ARCHER_STATS.maxMana}`, ar.health.max === ARCHER_STATS.maxHp && ar.mana.max === ARCHER_STATS.maxMana);
+  check('hồi chiêu mọi chiêu ≤ 8s', ['Z', 'X', 'C'].every(k => ARCHER_SKILLS[k].cooldown <= 8));
+  check('tầm bắn xa nhất game', AM.range > MAGE_SKILLS.M1.range);
+}
+
+console.log('\n[Tiễn Nữ] Bắn tên + nội tại Tên Cắm');
+{
+  const { scene, world, ar } = archerArena();
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  foe.position.set(0, 0, -10);
+  check('bắn được', shoot(ar, world));
+  check(`trúng tướng ở 10m -${AM.damage}`, foe.health.current === CHAMPION.maxHp - AM.damage, `(hp: ${foe.health.current})`);
+  check('cắm 1 mũi tên', ar.marksOn(foe) === 1 && ar.totalMarks === 1);
+  const arrowsOnBody = foe.group.children.length;
+  for (let i = 0; i < 8; i++) shoot(ar, world);
+  check(`tối đa ${AP.maxArrows} mũi`, ar.marksOn(foe) === AP.maxArrows);
+  check('mũi tên hiện trên người đối thủ', foe.group.children.length === arrowsOnBody + AP.maxArrows - 1);
+  runAll(world, [ar], AP.duration + 0.1);
+  check(`ngừng bắn ${AP.duration}s thì tên rơi hết`, ar.marksOn(foe) === 0 && foe.group.children.length === arrowsOnBody - 1);
+}
+{
+  const { scene, world, ar } = archerArena();
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  foe.position.set(0, 0, -(AM.range + 3));
+  shoot(ar, world, [], 0.6);
+  check('ngoài tầm thì trượt', foe.health.current === CHAMPION.maxHp);
+}
+{
+  const { scene, world, ar } = archerArena();
+  const m = world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(0, 0, -6)));
+  shoot(ar, world);
+  check('bắn lính: trúng nhưng không cắm tên', m.health.current < m.health.max && ar.totalMarks === 0);
+}
+{
+  const { scene, world, ar } = archerArena();
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  foe.position.set(0, 0, -8);
+  shoot(ar, world);
+  foe.takeDamage(99999, 'basic', null);
+  runAll(world, [ar], 0.1);
+  check('đối thủ chết thì mất tên cắm', ar.totalMarks === 0);
+}
+
+console.log('\n[Tiễn Nữ] Z - Phong Tiễn Trận');
+{
+  const { world, ar } = archerArena();
+  const base = ar.attackInterval;
+  check('dùng được Z', ar.castSkill('Z', null, null, world, null));
+  check(`trong vùng +${AZ.attackSpeedBonus * 100}% tốc đánh`, Math.abs(ar.attackInterval - base / (1 + AZ.attackSpeedBonus)) < 1e-9);
+  check(`trong vùng +${AZ.damageBonus * 100}% sát thương`, Math.abs(ar.damageMultiplier - (1 + AZ.damageBonus)) < 1e-9);
+  ar.position.set(AZ.radius + 2, 0, 0);
+  check('ra khỏi vùng thì mất buff', ar.attackInterval === base && ar.damageMultiplier === 1);
+  ar.position.set(0, 0, 0);
+  runAll(world, [ar], AZ.duration + 0.1);
+  check(`hết ${AZ.duration}s thì vùng tan`, ar.zone === null && ar.damageMultiplier === 1);
+}
+{
+  const { scene, world, ar } = archerArena();
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  foe.position.set(0, 0, -8);
+  ar.castSkill('Z', null, null, world, null);
+  ar.castPoseTimer = 0;
+  shoot(ar, world);
+  check('bắn trong vùng gây thêm sát thương', foe.health.current === CHAMPION.maxHp - Math.round(AM.damage * (1 + AZ.damageBonus)), `(hp: ${foe.health.current})`);
+  check('nhịp bắn trong vùng nhanh hơn', Math.abs(ar.attackInterval - AM.interval / (1 + AZ.attackSpeedBonus)) < 1e-9);
+}
+
+console.log('\n[Tiễn Nữ] X - Câu Hồn Tiễn');
+{
+  const { world, ar } = archerArena();
+  const mana = ar.mana.current;
+  check('chưa có tên cắm thì không dùng được', !ar.canCast('X') && !ar.castSkill('X', null, null, world, null) && ar.mana.current === mana);
+  check('ô X báo bị khoá', ar.isSkillBlocked('X'));
+}
+{
+  const { scene, world, ar } = archerArena();
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  foe.position.set(0, 0, -11);
+  for (let i = 0; i < 4; i++) shoot(ar, world);
+  const hp = foe.health.current;
+  check('có tên thì dùng được X', ar.canCast('X'));
+  ar.castSkill('X', null, null, world, null);
+  check(`4 mũi: -${AX.damagePerArrow * 4}`, foe.health.current === hp - AX.damagePerArrow * 4, `(mất: ${hp - foe.health.current})`);
+  check('kéo không gây choáng', foe.status.isPulled && !foe.status.isStunned);
+  check('giật xong hết tên', ar.totalMarks === 0);
+  runAll(world, [ar, foe], 0.4);
+  check(`bị kéo ${AX.pullPerArrow * 4}m về phía Tiễn Nữ`, Math.abs(foe.position.z - (-11 + AX.pullPerArrow * 4)) < 0.05, `(z: ${foe.position.z.toFixed(2)})`);
+  check(`bị làm chậm ${AX.slow * 100}%`, foe.isSlowed && Math.abs(foe.slowFactor - (1 - AX.slow)) < 1e-9);
+  const z0 = foe.position.z;
+  foe.applyMovement(new THREE.Vector3(0, 0, -1), true, false, 0.5);
+  check('chạy chậm hơn bình thường', Math.abs((z0 - foe.position.z) - CHAMPION.walkSpeed * 0.5 * (1 - AX.slow)) < 1e-6);
+  runAll(world, [ar, foe], AX.slowDuration);
+  check('hết làm chậm', !foe.isSlowed && foe.slowFactor === 1);
+}
+{
+  const { scene, world, ar } = archerArena();
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  foe.position.set(0, 0, -4);
+  for (let i = 0; i < 6; i++) shoot(ar, world);
+  ar.castSkill('X', null, null, world, null);
+  runAll(world, [ar, foe], 0.4);
+  check(`không kéo gần hơn ${AX.minDistance}m`, Math.abs(horizontalDistance(foe.position, ar.position) - AX.minDistance) < 0.1, `(cách: ${horizontalDistance(foe.position, ar.position).toFixed(2)})`);
+}
+{
+  const { scene, world, ar } = archerArena();
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  foe.position.set(0, 0, -10);
+  shoot(ar, world);
+  foe.position.set(0, 0, -(AX.range + 5));
+  check('đối thủ chạy ra ngoài tầm giật thì không dùng được X', !ar.canCast('X'));
+}
+{
+  // Bạo Quân trong Thánh Vực: miễn kéo & làm chậm, vẫn mất máu
+  const { scene, world, ar } = archerArena();
+  const ty = world.add(new SunTyrant(scene, { team: 'red' }));
+  ty.position.set(0, 0, -10);
+  for (let i = 0; i < 3; i++) shoot(ar, world);
+  ty.castSkill('X', null, null, world, null);
+  const hp = ty.health.current;
+  ar.castSkill('X', null, null, world, null);
+  check('Bạo Quân trong Thánh Vực không bị kéo / làm chậm', !ty.status.isPulled && !ty.isSlowed);
+  check('nhưng vẫn mất máu', ty.health.current < hp);
+}
+{
+  // Sảnh: hình nhân bị cắm tên và kéo được, không bị choáng
+  const { scene, world, ar } = archerArena();
+  const dummy = world.add(new TrainingDummy(scene, new THREE.Vector3(0, 0, -10), 'red'));
+  for (let i = 0; i < 3; i++) { shoot(ar, world); dummy.update(0.01); }
+  check('hình nhân bị cắm tên', ar.marksOn(dummy) === 3);
+  ar.castSkill('X', null, null, world, null);
+  check('hình nhân bị kéo, không choáng', dummy.isBeingPulled && !dummy.isStunned);
+  for (let i = 0; i < 30; i++) dummy.update(1 / 60);
+  check(`hình nhân bị kéo ${AX.pullPerArrow * 3}m`, Math.abs(dummy.position.z - (-10 + AX.pullPerArrow * 3)) < 0.05, `(z: ${dummy.position.z.toFixed(2)})`);
+}
+
+console.log('\n[Tiễn Nữ] C - Lùi Bước Tiễn Vũ');
+{
+  const { scene, world, ar } = archerArena();
+  const front = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  const behind = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  const side = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  front.position.set(0, 0, -3);   // đang áp sát Tiễn Nữ
+  behind.position.set(0, 0, 12);  // sau lưng chỗ sẽ lùi tới
+  side.position.set(AC.rainWidth, 0, -3);
+  check('tung được C', ar.castSkill('C', new THREE.Vector3(0, 0, -10), null, world, null));
+  check(`tốc biến lùi ${AC.blinkDistance}m`, Math.abs(ar.position.z - AC.blinkDistance) < 1e-6, `(z: ${ar.position.z})`);
+  runAll(world, [ar], AC.firstWaveDelay + AC.waveInterval * (AC.waves - 1) + 0.1);
+  check(`kẻ áp sát dính đủ ${AC.waves} đợt (-${AC.damagePerWave * AC.waves})`, front.health.current === CHAMPION.maxHp - AC.damagePerWave * AC.waves, `(hp: ${front.health.current})`);
+  check(`mỗi đợt cắm thêm tên (${AC.waves} mũi)`, ar.marksOn(front) === AC.waves * AC.arrowsPerWave);
+  check('sau lưng / ngoài bề rộng không trúng', behind.health.current === CHAMPION.maxHp && side.health.current === CHAMPION.maxHp);
+  check('nối được X ngay sau C', ar.canCast('X'));
+}
+{
+  const { scene, world, ar } = archerArena();
+  ar.lockMobility(1);
+  ar.castSkill('C', new THREE.Vector3(0, 0, -10), null, world, null);
+  check('bị giam: không lùi được (mưa tên vẫn rơi)', ar.position.z === 0 && ar.rains.length === 1);
+}
+
+console.log('\n[Tiễn Nữ] Làm chậm dùng chung');
+{
+  const { scene, world } = archerArena();
+  const u = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  u.applySlow(0.2, 2);
+  u.applySlow(0.5, 0.5);
+  check('làm chậm mạnh hơn thì ghi đè', u.slowRatio === 0.5 && u.slowTimer === 2);
+  u.takeDamage(99999, 'basic', null);
+  check('chết thì hết làm chậm', !u.isSlowed);
+}
+
+console.log('\n[Trận] Bot Tiễn Nữ');
+{
+  // Bị áp sát: lùi ra sau bằng C
+  const { scene, world, blue } = arena();
+  const red = world.add(new WindArcher(scene, { team: 'red' }));
+  const bot = new BotController(red, world, 'hard');
+  bot.engaged = true; bot.reactTimer = 0; bot.thinkTimer = 0; bot.skillGap = 0; // đã đang giao tranh
+  blue.position.set(0, 0, 0);
+  red.position.set(0, 0, -4);
+  const p = new ProjectileManager(new THREE.Scene());
+  let usedC = false, maxDist = 0;
+  tick(world, [blue, red], p, 1.5, (dt) => {
+    bot.update(dt, null);
+    if (red.cdC > 0) usedC = true;
+    maxDist = Math.max(maxDist, horizontalDistance(red.position, blue.position));
+  });
+  check('bot Tiễn Nữ bị áp sát thì lùi bằng C', usedC && maxDist > 9, `(xa nhất: ${maxDist.toFixed(1)}m)`);
+}
+{
+  // Giữ khoảng cách, bắn, cắm vùng gió, giật tên
+  const { scene, world, blue } = arena();
+  const red = world.add(new WindArcher(scene, { team: 'red' }));
+  const bot = new BotController(red, world, 'hard');
+  blue.position.set(0, 0, 0);
+  red.position.set(0, 0, -11);
+  const p = new ProjectileManager(new THREE.Scene());
+  let usedZ = false, usedX = false, minDist = Infinity;
+  tick(world, [blue, red], p, 6, (dt) => {
+    bot.update(dt, null);
+    if (red.cdZ > 0) usedZ = true;
+    if (red.cdX > 0) usedX = true;
+    // Chỉ đo trước khi giật tên (X kéo người chơi lại gần là đúng ý đồ)
+    if (!usedX) minDist = Math.min(minDist, horizontalDistance(red.position, blue.position));
+  });
+  check('bot Tiễn Nữ gây sát thương', blue.health.current < CHAMPION.maxHp - 1000, `(hp: ${blue.health.current.toFixed(0)})`);
+  check('bot dùng Phong Tiễn Trận', usedZ);
+  check('bot giật tên bằng X', usedX);
+  check('bot giữ khoảng cách (không áp sát)', minDist > 6, `(gần nhất: ${minDist.toFixed(1)}m)`);
+  check('bot Tiễn Nữ nhận là tướng đánh xa', bot.isRanged && !new BotController(blue, world).isRanged);
+}
+{
+  const { BOT_CHAMPION_POOL } = await import('./src/skillConfig.js');
+  check('bot chọn ngẫu nhiên cả 5 tướng', ['brawler', 'mage', 'tyrant', 'golem', 'archer'].every(id => BOT_CHAMPION_POOL.includes(id)));
+}
+
+console.log('\n[Chỉ báo] Dựng được vùng ngắm cho cả 5 tướng');
 {
   let ok = true;
   try {
-    for (const id of ['brawler', 'mage', 'tyrant', 'golem']) {
+    for (const id of ['brawler', 'mage', 'tyrant', 'golem', 'archer']) {
       const ind = new SkillIndicatorManager(new THREE.Scene(), id);
       for (const k of ['Z', 'X', 'C']) {
         ind.show(k);

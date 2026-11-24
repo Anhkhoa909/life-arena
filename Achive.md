@@ -136,7 +136,25 @@
 - Màn chọn tướng: "Đối thủ: Ngẫu nhiên 1 trong 4 tướng".
 - Kiểm thử: **278/278 đạt** (11 test mới, chạy 3 lần ổn định); build thành công. Trận thật trên Edge headless (mức Khó, người chơi đứng im): bot Hộ Vệ bắt cóc → khiêng về sát trụ đỏ → hoá đá → hạ gục; bot Bạo Quân tụ tới bậc 3 trong 2.5s, áp sát thì Thánh Vực + tia C → hạ gục trong ~5s.
 
+### 17. Tướng 5: Phong Linh Tiễn Nữ (xạ thủ / AD, tướng nữ đầu tiên, ý tưởng người dùng)
+- Bạn của người dùng chơi xong muốn có AD. File `src/archer.js` (lớp `WindArcher`), chỉ số `ARCHER_SKILLS` / `ARCHER_STATS`. Máu **2400**, năng lượng 500.
+- Mô hình nữ: tóc mái + đuôi ngựa (lắc khi chạy), mắt, má hồng, váy có viền, ống tên sau lưng, **cung** tay trái (luôn dựng đứng, bắn thì giương cung).
+- **Đánh thường – Bắn Tên**: tầm **12m** (xa nhất game), 0.55s/phát, 160 (phát 4 chí mạng 240), có hỗ trợ ngắm. Máy tính: **giữ chuột trái = bắn liên tục**.
+- **Nội tại – Tên Cắm**: trúng tướng (hoặc hình nhân) thì cắm 1 mũi tên lên người (thấy được), tối đa 6; ngừng cắm 4s thì rơi hết. Ô X hiện số tên đang cắm.
+- **Z – Phong Tiễn Trận**: vùng gió bán kính 9m, 3.5s; đứng trong vùng **+40% tốc đánh, +20% sát thương** (chỉ buff bản thân). Hồi 6s.
+- **X – Câu Hồn Tiễn**: giật hết tên trên kẻ địch trong 16m: mỗi mũi **kéo đối thủ 1.5m về phía mình** (không gần hơn 2.5m) + 80 sát thương, rồi **làm chậm 40% trong 1.5s** → không chạy về trụ kịp. Chưa có tên thì ô X tối, không dùng được. Hồi 4s.
+- **C – Lùi Bước Tiễn Vũ**: **tốc biến lùi 7m**, mưa tên vùng chữ nhật 16×10m phía trước, 3 đợt × 260; mỗi đợt trúng tướng cắm thêm 1 mũi (nối X được ngay). Bị giam trong Thánh Vực thì không lùi, mưa vẫn rơi. Hồi 8s.
+- **Quy tắc mới (người dùng): hồi chiêu tối đa 8s** (đề xuất ban đầu 12–14s bị chê lâu).
+- Lớp gốc thêm **làm chậm** dùng chung (`applySlow` / `isSlowed` / `slowFactor`); Bạo Quân trong Thánh Vực miễn. Hình nhân bị kéo không choáng khi chiêu kéo không có choáng.
+- Chỉ báo `line` nhận `offset` (vùng mưa tên vẽ đúng chỗ sau khi lùi, có vòng đánh dấu điểm lùi tới).
+- **Bot Tiễn Nữ** (`fightArcher`): thả diều ~10m, cắm vùng gió khi giao tranh, đủ 4 tên (hoặc đối thủ bỏ chạy / yếu máu) thì giật X, bị áp sát ≤5.5m thì C lùi ra. Bot giờ ngẫu nhiên **1 trong 5 tướng**.
+- Sảnh: thẻ tướng thứ 5 trải cả hàng; bảng chọn trước trận rộng ra cho 5 thẻ một hàng.
+- Sửa: tên bay nhanh ở FPS thấp có thể xuyên qua mục tiêu → xét va chạm theo cả đoạn bay mỗi khung hình.
+- Kiểm thử: **330/330 đạt** (52 test mới, chạy 3 lần ổn định); build thành công. Edge headless: sảnh (bắn cắm tên, giữ chuột 1.7s ra 4 phát, vùng gió, giật hình nhân 4.5m, mưa tên, chỉ báo C), trận với bot Tiễn Nữ Khó, giao diện điện thoại — không lỗi JS.
+
 ### Việc có thể làm tiếp
+- Chơi thử Tiễn Nữ, chỉnh số (máu, sát thương, tầm giật) theo cảm nhận.
+- Hồi chiêu cũ vượt 8s: Bạo Quân X 16s / C 14s, Hộ Vệ C 16s — hỏi người dùng có muốn rút xuống không.
 - Chơi thử 3 mức độ khó, chỉnh lại số nếu cần; cho bot chơi Pháp Sư.
 - Xem lại sát thương đấm thường của Đấu Sĩ.
 - Tăng hồi chiêu cuối; hệ thống lên cấp.

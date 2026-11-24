@@ -18,6 +18,7 @@ import { TrainingDummy } from './dummy.js';
 import { EraserMage } from './mage.js';
 import { SunTyrant } from './tyrant.js';
 import { StoneGolem } from './golem.js';
+import { WindArcher } from './archer.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
@@ -84,6 +85,7 @@ function createChampion(id, opts) {
   if (id === 'mage') return new EraserMage(scene, opts);
   if (id === 'tyrant') return new SunTyrant(scene, opts);
   if (id === 'golem') return new StoneGolem(scene, opts);
+  if (id === 'archer') return new WindArcher(scene, opts);
   return new RobloxCharacter(scene, { ...opts, name: opts.name || CHAMPIONS.brawler.name });
 }
 
@@ -511,6 +513,15 @@ const dashCdOverlay = $('dash-cd');
 const slotM1 = $('slot-m1');
 const fpsCounter = $('fps-counter');
 
+// Huy hiệu đếm tên cắm trên ô X (chỉ tướng có nội tại Tên Cắm)
+let stackBadge = null;
+if (character.totalMarks !== undefined && slots.X.slot) {
+  stackBadge = document.createElement('span');
+  stackBadge.className = 'stack-badge';
+  stackBadge.style.display = 'none';
+  slots.X.slot.appendChild(stackBadge);
+}
+
 function updateHotbar() {
   for (const key of ['Z', 'X', 'C']) {
     const s = slots[key];
@@ -527,6 +538,14 @@ function updateHotbar() {
       s.text.style.display = 'none';
     }
     s.slot.classList.toggle('no-mana', !character.hasManaFor(key));
+    // Chiêu chưa đủ điều kiện (Tiễn Nữ: chưa có tên cắm để giật) - ám xanh như thiếu năng lượng
+    s.slot.classList.toggle('blocked', !!character.isSkillBlocked?.(key));
+  }
+  // Tiễn Nữ: số tên đang cắm trên kẻ địch hiện ở góc ô X
+  if (stackBadge) {
+    const n = character.totalMarks;
+    setText(stackBadge, n > 0 ? `${n}` : '');
+    stackBadge.style.display = n > 0 ? 'flex' : 'none';
   }
   // Bạo Quân: ô Z sáng vàng khi đang được phi giáo lần 2
   slots.Z.slot?.classList.toggle('recast', (character.zRecastTimer ?? 0) > 0);

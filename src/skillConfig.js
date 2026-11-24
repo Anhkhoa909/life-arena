@@ -77,8 +77,8 @@ export const BOT_DIFFICULTY = {
 };
 export const DEFAULT_BOT_DIFFICULTY = 'normal';
 
-// Tướng bot được chọn ngẫu nhiên mỗi trận (cả 4 tướng đều có AI)
-export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem'];
+// Tướng bot được chọn ngẫu nhiên mỗi trận (cả 5 tướng đều có AI)
+export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer'];
 
 // --- BẢN ĐỒ 1 ĐƯỜNG (đường chạy dọc trục Z) ---
 // Phe Xanh (người chơi) ở +Z, phe Đỏ (bot) ở -Z
@@ -396,6 +396,75 @@ export const GOLEM_STATS = {
 };
 
 // ========================================================
+// TƯỚNG 5: PHONG LINH TIỄN NỮ - xạ thủ (ý tưởng của người dùng)
+// Hồi chiêu tối đa 8s (game nhịp nhanh).
+// ========================================================
+export const ARCHER_SKILLS = {
+  // CHIÊU 1: PHONG TIỄN TRẬN - vùng gió tại chỗ; Tiễn Nữ đứng trong vùng thì bắn nhanh & đau hơn
+  Z: {
+    cooldown: 6.0,
+    manaCost: 50,
+    radius: 9.0,
+    duration: 3.5,
+    attackSpeedBonus: 0.4,  // +40% tốc đánh (giãn cách bắn chia 1.4)
+    damageBonus: 0.2        // +20% sát thương
+  },
+
+  // CHIÊU 2: CÂU HỒN TIỄN - giật hết tên đang cắm trên kẻ địch trong tầm:
+  // mỗi mũi kéo đối thủ về phía Tiễn Nữ + sát thương, xong thì làm chậm.
+  // Không có tên cắm thì không dùng được.
+  X: {
+    cooldown: 4.0,
+    manaCost: 40,
+    range: 16.0,            // kẻ địch có tên cắm trong tầm này thì bị giật
+    pullPerArrow: 1.5,      // mỗi mũi kéo bao nhiêu mét
+    minDistance: 2.5,       // kéo không gần hơn khoảng này
+    damagePerArrow: 80,
+    slow: 0.4,              // làm chậm 40%
+    slowDuration: 1.5
+  },
+
+  // CHIÊU CUỐI: LÙI BƯỚC TIỄN VŨ - tốc biến lùi về sau, mưa tên phủ vùng chữ nhật phía trước
+  C: {
+    cooldown: 8.0,
+    manaCost: 90,
+    blinkDistance: 7.0,
+    rainOffset: 1.0,        // vùng mưa bắt đầu cách chỗ đứng (sau khi lùi) bao xa
+    rainLength: 16.0,
+    rainWidth: 10.0,
+    waves: 3,
+    firstWaveDelay: 0.3,
+    waveInterval: 0.4,      // 3 đợt: 0.3s, 0.7s, 1.1s
+    damagePerWave: 260,
+    arrowsPerWave: 1        // mỗi đợt trúng tướng thì cắm thêm tên
+  },
+
+  // ĐÁNH THƯỜNG (M1): bắn tên tầm xa, phát thứ 4 chí mạng
+  M1: {
+    range: 12.0,
+    speed: 46.0,
+    hitRadius: 0.8,
+    interval: 0.55,
+    aimAssist: 0.45,
+    damage: 160,
+    finisherDamage: 240
+  },
+
+  // NỘI TẠI: TÊN CẮM - mỗi phát bắn trúng tướng cắm lại 1 mũi tên trên người
+  PASSIVE: {
+    maxArrows: 6,
+    duration: 4.0           // không cắm thêm trong bấy lâu thì tên rơi hết
+  }
+};
+
+// Chỉ số riêng của Tiễn Nữ: máu mỏng
+export const ARCHER_STATS = {
+  maxHp: 2400,
+  maxMana: 500,
+  manaRegen: 18
+};
+
+// ========================================================
 // DANH SÁCH TƯỚNG: tên, mô tả chiêu & kiểu vùng chỉ báo
 // indicator.type:
 //   'leap'     : vòng tầm + vùng tiếp đất tại chuột (bị giới hạn tầm)
@@ -455,6 +524,19 @@ export const CHAMPIONS = {
       Z: { name: 'Cõng Chạy', desc: `Tăng tốc ${Math.round(GOLEM_SKILLS.Z.speedBonus * 100)}% trong ${GOLEM_SKILLS.Z.duration}s; cõng đồng đội đứng gần, không có thì bắt cóc luôn đối thủ về trụ`, indicator: { type: 'circle', radius: GOLEM_SKILLS.Z.carryRange } },
       X: { name: 'Pháo Thạch', desc: 'Lăn 3 viên đá rồi cuộn về; trúng thì bấm X lần nữa để TÁT gạt địch sang một bên', indicator: { type: 'fan', length: GOLEM_SKILLS.X.range, width: GOLEM_SKILLS.X.hitRadius * 2, spread: GOLEM_SKILLS.X.spread } },
       C: { name: 'Hoá Đá', desc: `Hoá đá mọi thứ trong vùng (kể cả bản thân) ${GOLEM_SKILLS.C.duration}s, vẫn nhận sát thương`, indicator: { type: 'circle', radius: GOLEM_SKILLS.C.radius } }
+    }
+  },
+  archer: {
+    id: 'archer',
+    name: 'Phong Linh Tiễn Nữ',
+    role: 'Xạ thủ · bắn xa, thả diều',
+    color: '#7dffa8',
+    kit: ARCHER_SKILLS,
+    basic: { name: 'Bắn Tên', desc: `Bắn tên tầm ${ARCHER_SKILLS.M1.range}m (giữ chuột để bắn liên tục). Trúng tướng thì cắm tên lên người (tối đa ${ARCHER_SKILLS.PASSIVE.maxArrows} mũi)` },
+    skills: {
+      Z: { name: 'Phong Tiễn Trận', desc: `Vùng gió ${ARCHER_SKILLS.Z.duration}s: đứng trong vùng +${Math.round(ARCHER_SKILLS.Z.attackSpeedBonus * 100)}% tốc đánh, +${Math.round(ARCHER_SKILLS.Z.damageBonus * 100)}% sát thương`, indicator: { type: 'circle', radius: ARCHER_SKILLS.Z.radius } },
+      X: { name: 'Câu Hồn Tiễn', desc: `Giật tên đang cắm: mỗi mũi kéo đối thủ ${ARCHER_SKILLS.X.pullPerArrow}m về phía mình, rồi làm chậm ${Math.round(ARCHER_SKILLS.X.slow * 100)}%`, indicator: { type: 'circle', radius: ARCHER_SKILLS.X.range } },
+      C: { name: 'Lùi Bước Tiễn Vũ', desc: `Tốc biến lùi ${ARCHER_SKILLS.C.blinkDistance}m, mưa tên ${ARCHER_SKILLS.C.waves} đợt phủ phía trước (trúng thì cắm thêm tên)`, indicator: { type: 'line', length: ARCHER_SKILLS.C.rainLength, width: ARCHER_SKILLS.C.rainWidth, offset: ARCHER_SKILLS.C.rainOffset - ARCHER_SKILLS.C.blinkDistance, range: ARCHER_SKILLS.C.rainLength } }
     }
   }
 };
