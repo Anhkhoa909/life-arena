@@ -4,11 +4,13 @@ import { SKILLS, CHAMPION } from './skillConfig.js';
 import { Vital } from './vitals.js';
 import { UnitStatus } from './status.js';
 import { horizontalDistance } from './world.js';
+import { box, stdMat, addFace, addBoots } from './modelParts.js';
 
 // Bảng màu theo phe
+// (sáng hơn bản đầu để không lẫn vào nền sàn tối)
 const PALETTES = {
-  blue: { torso: 0x181e2e, legs: 0x0f131d, accent: 0x00e5ff, accentEmissive: 0x003344, skin: 0xf5cd30 },
-  red: { torso: 0x3a1420, legs: 0x1d0a10, accent: 0xff3355, accentEmissive: 0x440011, skin: 0xf5cd30 }
+  blue: { torso: 0x2c4470, legs: 0x1b2438, accent: 0x00e5ff, accentEmissive: 0x005566, skin: 0xf5cd30 },
+  red: { torso: 0x6e2232, legs: 0x2a1016, accent: 0xff3355, accentEmissive: 0x550015, skin: 0xf5cd30 }
 };
 
 export class RobloxCharacter {
@@ -504,6 +506,53 @@ export class RobloxCharacter {
     this.rightShin.position.y = -0.5;
     this.rightShin.castShadow = true;
     this.rightKnee.add(this.rightShin);
+
+    if (this.championId === 'brawler') this.buildBrawlerGear();
+  }
+
+  // ---------- TRANG BỊ ĐẤU SĨ: tóc dựng, băng đô, găng rung chấn, giáp vai, đai lưng ----------
+  buildBrawlerGear() {
+    const P = this.palette;
+    const hairMat = stdMat(this, 0x1c1410, { roughness: 0.8 });
+    const metalMat = stdMat(this, 0x8a93a6, { metalness: 0.6, roughness: 0.35 });
+    const darkMetal = stdMat(this, 0x3a4150, { metalness: 0.5, roughness: 0.45 });
+    const glowMat = stdMat(this, P.accent, { emissive: P.accent, emissiveIntensity: 0.9 });
+    const bootMat = stdMat(this, 0x2a1d14, { roughness: 0.8 });
+
+    addFace(this, this.head, { mood: 'fierce' });
+
+    // Tóc đen dựng ngược
+    box(this.head, hairMat, 1.36, 0.3, 1.36, 0, 0.7, 0);
+    box(this.head, hairMat, 1.36, 0.9, 0.3, 0, 0.3, -0.56);
+    for (const [x, z, h, rx, rz] of [
+      [-0.4, 0.3, 0.55, 0.5, 0.3], [0, 0.35, 0.65, 0.55, 0], [0.4, 0.3, 0.55, 0.5, -0.3],
+      [-0.3, -0.25, 0.6, -0.3, 0.25], [0.3, -0.25, 0.6, -0.3, -0.25], [0, -0.1, 0.75, -0.1, 0]
+    ]) {
+      const s = box(this.head, hairMat, 0.32, h, 0.32, x, 0.85 + h / 2 - 0.1, z);
+      s.rotation.set(rx, 0, rz);
+    }
+    // Băng đô + 2 đuôi bay sau gáy
+    box(this.head, glowMat, 1.32, 0.18, 1.32, 0, 0.44, 0);
+    for (const s of [-1, 1]) {
+      const tail = box(this.head, glowMat, 0.16, 0.75, 0.08, s * 0.18, 0.15, -0.78);
+      tail.rotation.set(0.6, 0, s * 0.35);
+    }
+
+    // Giáp vai
+    for (const sh of [this.leftShoulder, this.rightShoulder]) {
+      box(sh, metalMat, 1.25, 0.42, 1.25, 0, 0.12, 0, true);
+      box(sh, glowMat, 1.27, 0.08, 1.27, 0, -0.1, 0);
+    }
+    // Găng rung chấn: khối kim loại to + vòng phát sáng
+    for (const arm of [this.leftArm, this.rightArm]) {
+      box(arm, darkMetal, 1.3, 0.8, 1.3, 0, -0.65, 0, true);
+      box(arm, glowMat, 1.32, 0.12, 1.32, 0, -0.32, 0);
+      box(arm, metalMat, 0.9, 0.2, 0.2, 0, -0.75, 0.66); // đốt ngón tay
+    }
+    // Đai lưng + khoá
+    box(this.torso, darkMetal, 2.06, 0.3, 1.06, 0, -0.82, 0);
+    box(this.torso, metalMat, 0.45, 0.36, 0.08, 0, -0.82, 0.54);
+    addBoots(this, bootMat);
   }
 
   // --- CHIÊU 1: NHẢY BỔ (Z) ---

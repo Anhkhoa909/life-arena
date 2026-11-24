@@ -3,6 +3,7 @@ import { RobloxCharacter } from './character.js';
 import { GOLEM_SKILLS, GOLEM_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
+import { box, stdMat, addBoots } from './modelParts.js';
 
 // ========================================================
 // TƯỚNG 4: THẠCH GIÁP HỘ VỆ (đỡ đòn, 4200 máu, chạy chậm)
@@ -86,6 +87,47 @@ export class StoneGolem extends RobloxCharacter {
       eye.position.set(x, 0.1, 0.64);
       this.head.add(eye);
     }
+
+    // Gờ mày đá nhô ra che mắt, hàm vuông, mảnh đá trên đỉnh đầu
+    box(this.head, rockMat, 1.4, 0.24, 0.32, 0, 0.3, 0.55, true);
+    box(this.head, rockMat, 1.05, 0.32, 0.22, 0, -0.42, 0.64);
+    box(this.head, crackMat, 0.6, 0.06, 0.03, 0, -0.42, 0.76); // miệng nứt sáng
+    for (const [x, z, s] of [[-0.3, 0.1, 0.35], [0.25, -0.2, 0.45], [0.05, 0.3, 0.28]]) {
+      const r = new THREE.Mesh(rockGeo, rockMat);
+      r.scale.setScalar(s);
+      r.position.set(x, 0.7, z);
+      this.head.add(r);
+    }
+    // Nắm đấm đá khổng lồ
+    for (const arm of [this.leftArm, this.rightArm]) {
+      const fist = new THREE.Mesh(rockGeo, rockMat);
+      fist.scale.set(0.8, 0.7, 0.8);
+      fist.position.y = -0.95;
+      fist.castShadow = true;
+      arm.add(fist);
+      box(arm, crackMat, 1.04, 0.08, 1.04, 0, -0.35, 0); // vòng nứt cổ tay
+    }
+    // Đá ở đầu gối, chân đá to
+    for (const knee of [this.leftKnee, this.rightKnee]) {
+      const r = new THREE.Mesh(rockGeo, rockMat);
+      r.scale.set(0.55, 0.45, 0.45);
+      r.position.set(0, 0, 0.35);
+      knee.add(r);
+    }
+    addBoots(this, rockMat);
+    // Rêu xanh trên tảng đá vai và lưng
+    const mossMat = stdMat(this, 0x5d8a3a, { roughness: 1 });
+    for (const [sh, s] of [[this.leftShoulder, -1], [this.rightShoulder, 1]]) {
+      const moss = new THREE.Mesh(rockGeo, mossMat);
+      moss.scale.set(0.45, 0.14, 0.38);
+      moss.position.set(s * 0.25, 0.78, -0.15);
+      moss.rotation.y = s * 0.6;
+      sh.add(moss);
+    }
+    const backMoss = new THREE.Mesh(rockGeo, mossMat);
+    backMoss.scale.set(0.6, 0.16, 0.3);
+    backMoss.position.set(-0.2, 0.95, -0.8);
+    this.torso.add(backMoss);
   }
 
   // ---------- TRẠNG THÁI ----------

@@ -3,6 +3,7 @@ import { RobloxCharacter } from './character.js';
 import { TYRANT_SKILLS, TYRANT_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
+import { box, stdMat, addFace, addBoots, addCuffs } from './modelParts.js';
 
 // ========================================================
 // TƯỚNG 3: THIÊN CUNG BẠO QUÂN (sát thủ, chạy nhanh gấp 1.5 lần)
@@ -15,10 +16,12 @@ import { soundFX } from './audio.js';
 // Đạn / hiệu ứng KHÔNG gắn đèn (thêm/bớt đèn làm Three.js biên dịch lại shader -> khựng hình).
 // ========================================================
 
+// Đồ trắng + vàng (phe đỏ ngả cam để phân biệt)
 const TYRANT_PALETTES = {
-  blue: { torso: 0xf4ecd8, legs: 0x5a4520, accent: 0xffd54a, accentEmissive: 0x664400, skin: 0xf5cd30 },
-  red: { torso: 0xf2dede, legs: 0x4a1a1a, accent: 0xffa020, accentEmissive: 0x662200, skin: 0xf5cd30 }
+  blue: { torso: 0xfbf8ef, legs: 0xf0c03c, accent: 0xffd54a, accentEmissive: 0x664400, skin: 0xf5cd30 },
+  red: { torso: 0xfff0e8, legs: 0xf0a030, accent: 0xffa020, accentEmissive: 0x662200, skin: 0xf5cd30 }
 };
+const HAIR = 0xf3dc98; // tóc hơi ngả vàng
 
 const GOLD = 0xffd54a;
 const LIGHT = 0xfff6d0;
@@ -155,7 +158,8 @@ export class SunTyrant extends RobloxCharacter {
     this.aura.scale.setScalar(2.4 + 1.2 * k * pulse);
   }
 
-  // ---------- MÔ HÌNH: áo ngà, vương miện vàng, áo choàng, giáo ánh sáng ----------
+  // ---------- MÔ HÌNH (sát thủ, đồ vải gọn nhẹ - KHÔNG giáp): tóc ngả vàng, quả cầu cam trên đầu,
+  // áo trắng viền vàng, quần vàng, khăn quàng & đai vải vàng, áo choàng, giáo ánh sáng ----------
   buildModel() {
     super.buildModel();
     const P = this.palette;
@@ -165,24 +169,52 @@ export class SunTyrant extends RobloxCharacter {
     const shaftMat = new THREE.MeshBasicMaterial({ color: LIGHT });
     const tipMat = new THREE.MeshBasicMaterial({ color: GOLD });
     this.materials.push(goldMat, capeMat, shaftMat, tipMat);
+    const clothMat = stdMat(this, P.accent, { roughness: 0.7 });       // vải vàng
+    const whiteMat = stdMat(this, 0xfffdf6, { roughness: 0.7 });       // vải trắng
 
-    // Vương miện: vành vàng + 5 mũi nhọn
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.22, 16), goldMat);
-    band.position.y = 0.72;
-    this.head.add(band);
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.5, 6), goldMat);
-      spike.position.set(Math.sin(a) * 0.6, 1.05, Math.cos(a) * 0.6);
-      this.head.add(spike);
-    }
-
-    // Áo choàng sau lưng
-    const cape = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.8), capeMat);
-    cape.position.set(0, -0.5, -0.56);
+    // Áo choàng ngắn sau lưng
+    const cape = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.4), capeMat);
+    cape.position.set(0, -0.3, -0.56);
     cape.rotation.x = 0.12;
     cape.castShadow = true;
     this.torso.add(cape);
+
+    // Mặt kiêu hãnh + tóc hơi ngả vàng phủ kín đỉnh đầu
+    const hairMat = stdMat(this, HAIR, { roughness: 0.6 });
+    addFace(this, this.head, { eye: 0x5a3a08, brow: 0xb8913c, mood: 'proud' });
+    box(this.head, hairMat, 1.38, 0.32, 1.38, 0, 0.72, 0);
+    box(this.head, hairMat, 1.38, 1.0, 0.3, 0, 0.2, -0.56);
+    box(this.head, hairMat, 1.38, 0.2, 0.16, 0, 0.5, 0.62);
+    for (const s of [-1, 1]) box(this.head, hairMat, 0.17, 0.85, 0.7, s * 0.62, 0.18, 0.1);
+    for (const [x, z, rz] of [[-0.35, 0.45, 0.5], [0.1, 0.5, -0.2], [0.45, 0.4, -0.6]]) {
+      const lock = box(this.head, hairMat, 0.34, 0.2, 0.3, x, 0.42, z + 0.25); // lọn mái lệch
+      lock.rotation.z = rz;
+    }
+
+    // Quả cầu cam phát sáng lơ lửng trên đỉnh đầu
+    this.headOrb = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({
+      color: 0xff8c1a, emissive: 0xff6a00, emissiveIntensity: 0.9, roughness: 0.3
+    }));
+    this.materials.push(this.headOrb.material);
+    this.headOrb.scale.setScalar(0.34);
+    this.headOrb.position.y = 1.3;
+    const orbGlow = new THREE.Mesh(sphereGeo, glowMat(0xffa040, 0.35));
+    orbGlow.scale.setScalar(1.7);
+    this.headOrb.add(orbGlow);
+    this.head.add(this.headOrb);
+
+    // Áo trắng: viền vàng dọc ngực, khăn quàng cổ vàng có đuôi bay, đai vải vàng
+    box(this.torso, clothMat, 0.22, 1.9, 0.06, 0, 0, 0.52);
+    box(this.torso, clothMat, 1.55, 0.3, 1.15, 0, 0.9, 0);
+    const scarfTail = box(this.torso, clothMat, 0.32, 1.1, 0.08, 0.4, 0.4, -0.68);
+    scarfTail.rotation.set(0.35, 0, -0.2);
+    box(this.torso, clothMat, 2.06, 0.24, 1.06, 0, -0.82, 0);
+    box(this.torso, goldMat, 0.3, 0.3, 0.08, 0, -0.82, 0.54);
+    const sashTail = box(this.torso, clothMat, 0.26, 0.7, 0.06, -0.55, -1.15, 0.56);
+    sashTail.rotation.z = 0.15;
+    // Ống tay vải trắng viền vàng, quấn ống chân trắng
+    addCuffs(this, clothMat, 0.18, -0.45);
+    addBoots(this, whiteMat);
 
     // Giáo ánh sáng trên tay phải: cầm ngang, mũi chĩa về phía trước (+Z).
     // updateAnimations xoay bù để giáo luôn nằm ngang dù tay giơ lên hay hạ xuống.
@@ -214,6 +246,11 @@ export class SunTyrant extends RobloxCharacter {
   // Luôn đâm bằng tay phải (tay cầm giáo) + giáo luôn nằm ngang
   updateAnimations(dt) {
     super.updateAnimations(dt);
+    if (this.headOrb) {
+      // Quả cầu cam nhấp nhô nhẹ, sáng rực hơn khi Hào Quang lên bậc
+      this.headOrb.position.y = 1.3 + Math.sin(this.animTime * 3) * 0.07;
+      this.headOrb.material.emissiveIntensity = 0.9 + 0.5 * (this.radiance / this.radianceMax);
+    }
     if (!this.handSpear) return;
     let thrust = 0;
     if (this.isPunching && this.punchTimer > 0) {

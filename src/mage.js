@@ -3,6 +3,7 @@ import { RobloxCharacter } from './character.js';
 import { MAGE_SKILLS, MAGE_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
+import { box, stdMat, addFace } from './modelParts.js';
 
 // ========================================================
 // TƯỚNG 2: PHÁP SƯ XÓA TRẮNG
@@ -78,6 +79,32 @@ export class EraserMage extends RobloxCharacter {
     band.rotation.y = Math.PI / 4;
     band.position.y = 0.82;
     this.head.add(band);
+
+    // Mặt + tóc bạc dài dưới mũ
+    const hairMat = stdMat(this, 0xdfe6f2, { roughness: 0.7 });
+    addFace(this, this.head, { eye: 0x23306a, brow: 0x9aa4b8 });
+    box(this.head, hairMat, 1.36, 1.05, 0.3, 0, 0.1, -0.56);
+    box(this.head, hairMat, 1.2, 0.9, 0.26, 0, -0.75, -0.58); // tóc dài xoã sau gáy
+    for (const s of [-1, 1]) box(this.head, hairMat, 0.18, 1.0, 0.55, s * 0.62, 0.02, 0.18);
+    box(this.head, hairMat, 1.36, 0.2, 0.16, 0, 0.5, 0.62); // mái
+
+    // Áo choàng dài tới chân + viền, cổ áo cao, khăn thắt lưng, tay áo rộng
+    const robeMat = stdMat(this, P.torso, { roughness: 0.75 });
+    const robe = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.55, 2.1, 8), robeMat);
+    robe.position.y = -1.95;
+    robe.castShadow = true;
+    this.torso.add(robe);
+    const hem = new THREE.Mesh(new THREE.CylinderGeometry(1.56, 1.58, 0.16, 8), bandMat);
+    hem.position.y = -2.93;
+    this.torso.add(hem);
+    box(this.torso, bandMat, 1.5, 0.32, 1.12, 0, 0.92, 0);          // cổ áo
+    box(this.torso, bandMat, 2.06, 0.26, 1.06, 0, -0.75, 0);        // khăn thắt lưng
+    box(this.torso, bandMat, 0.3, 0.9, 0.08, 0.45, -1.2, 0.56);      // đuôi khăn rủ trước
+    box(this.torso, bandMat, 0.14, 1.7, 0.06, 0, 0.0, 0.52);         // viền vạt áo giữa ngực
+    for (const arm of [this.leftArm, this.rightArm]) {
+      box(arm, robeMat, 1.3, 0.7, 1.3, 0, -0.35, 0);                 // tay áo rộng
+      box(arm, bandMat, 1.32, 0.12, 1.32, 0, -0.68, 0);
+    }
 
     // Quả cầu trên tay phải
     this.handOrb = makeOrb(0xffffff, P.accent, 0.42, true);

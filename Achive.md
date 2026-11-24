@@ -154,6 +154,14 @@
 
 - **Tăng sát thương (người dùng thấy damage bé):** bắn tên 160 → **230** (chí mạng 240 → 345, ~420 sát thương/giây, ~700/giây trong vùng gió); Câu Hồn Tiễn mỗi mũi 80 → **150** (6 mũi = 900); mưa tên mỗi đợt 260 → **380** (3 đợt = 1140). Máu 2400 → **2200** để bù. **330/330 đạt**.
 
+### 18. Làm đẹp mô hình 4 tướng cũ (người dùng: "các con kia xấu quá")
+- File mới `src/modelParts.js`: dựng mặt (mắt có đốm sáng, lông mày theo tâm trạng, miệng), giày, cổ tay áo dùng chung.
+- **Đấu Sĩ**: mặt nhíu mày, tóc đen dựng, băng đô phát sáng có 2 đuôi, giáp vai, găng rung chấn to có vòng sáng, đai lưng có khoá, giày; áo sáng màu hơn (trước gần như đen, lẫn vào nền).
+- **Pháp Sư**: mặt, tóc bạc dài dưới mũ, áo choàng dài tới chân có viền, cổ áo, khăn thắt lưng rủ, tay áo rộng.
+- **Bạo Quân** (sửa theo người dùng: sát thủ thì không mặc giáp): bỏ giáp vai / giáp ngực / váy giáp / vương miện. Tóc **hơi ngả vàng** phủ đỉnh đầu, **quả cầu cam** phát sáng lơ lửng trên đầu (nhấp nhô, sáng hơn khi tụ Hào Quang), đồ **trắng + vàng** bằng vải: áo trắng viền vàng, quần vàng, khăn quàng & đai vải vàng, áo choàng ngắn, quấn chân trắng.
+- **Hộ Vệ**: gờ mày đá, hàm vuông + miệng nứt sáng, đá trên đầu, nắm đấm đá khổng lồ, đá đầu gối, chân đá, rêu xanh.
+- **330/330 đạt**, build thành công; chụp cận từng tướng trên Edge headless, không lỗi JS.
+
 ### Việc có thể làm tiếp
 - Chơi thử Tiễn Nữ, chỉnh số (máu, sát thương, tầm giật) theo cảm nhận.
 - Hồi chiêu cũ vượt 8s: Bạo Quân X 16s / C 14s, Hộ Vệ C 16s — hỏi người dùng có muốn rút xuống không.
