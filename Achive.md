@@ -168,9 +168,18 @@
 - Bù lại (người dùng chọn giảm thời lượng thay vì tăng hồi chiêu lên 9s): Thánh Vực giam 4 → **3s** (bị nhốt ~37% thời gian thay vì 50%), Hoá Đá 3 → **2.5s**.
 - **330/330 đạt** (chạy 3 lần ổn định).
 
+### 20. Bot đấu bot kiểm tra cân bằng
+- Công cụ mới `sim_bots.mjs`: chạy trận 1v1 thật (trụ, lính, cục máu, nhà chính, 7 mạng) không vẽ hình, cả 2 bên là bot, đấu vòng tròn 5 tướng, đổi phe xen kẽ. `node sim_bots.mjs [trận/cặp=20] [hard|normal|easy] [phút tối đa=8]`. 400 trận ~50 giây.
+- **Kết quả ban đầu (40 trận/cặp)**: Pháp Sư thắng **94%** (Khó) / 79% (Thường) — mạnh nhất áp đảo. Bạo Quân 24% / 13% — yếu nhất. Tiễn Nữ 26% (Khó) nhưng 50% (Thường).
+- Chẩn đoán: bot Đấu Sĩ Khó dùng **Gầm Thét 7.4 lần/trận** (Thường 3.5) — bán kính **22m** gấp đôi tầm bắn xạ thủ, nối X choáng → C gần như 100% → Tiễn Nữ thua 98%. Pháp Sư 3000 máu (bằng Đấu Sĩ) dù đánh xa + 2 chiêu choáng.
+- Bot Tiễn Nữ: gặp tướng cận chiến chỉ giật X khi đối thủ bỏ chạy / sắp chết (không tự kéo nó vào mặt). Không thay đổi kết quả đáng kể nhưng hợp lý hơn.
+- **Đã chốt (người dùng duyệt)**: Gầm Thét 22 → **12m**; Pháp Sư máu 3000 → **2500**; Bạo Quân máu 2000 → **2500**. Sau chỉnh (Khó): Pháp Sư 74%, Đấu Sĩ 57%, Hộ Vệ 54%, Bạo Quân 30%, Tiễn Nữ 26%. (Thường): Tiễn Nữ 66%, Pháp Sư 53%, Bạo Quân 48%, Hộ Vệ 39%, Đấu Sĩ 22%.
+- Nhận xét: kết quả đảo chiều mạnh theo độ khó (Đấu Sĩ 57% → 22%, Tiễn Nữ 26% → 66%) → **kỹ năng bot quyết định nhiều hơn chỉ số**. Bot không biết né chiêu → tướng có chiêu định hướng (Pháp Sư) được lợi. Chỉ dùng làm tham khảo, chơi thật mới chốt.
+- Test Gầm Thét đặt hình nhân theo `SKILLS.C.radius` thay vì số cứng. **330/330 đạt**.
+
 ### Việc có thể làm tiếp
-- Chơi thử Tiễn Nữ, chỉnh số (máu, sát thương, tầm giật) theo cảm nhận.
-- Chơi thử Bạo Quân / Hộ Vệ với hồi chiêu 8s mới.
+- Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.
+- Bot biết né chiêu định hướng (sẽ giảm lợi thế Pháp Sư trong giả lập).
 - Chơi thử 3 mức độ khó, chỉnh lại số nếu cần; cho bot chơi Pháp Sư.
 - Xem lại sát thương đấm thường của Đấu Sĩ.
 - Tăng hồi chiêu cuối; hệ thống lên cấp.

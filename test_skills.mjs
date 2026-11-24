@@ -120,7 +120,7 @@ console.log('\n[X] Dậm Đất - đòn kết liễu');
 
 console.log('\n[C] Gầm Thét');
 {
-  const { char, dummy, hits } = setup(new THREE.Vector3(0, 0, 18));
+  const { char, dummy, hits } = setup(new THREE.Vector3(0, 0, SKILLS.C.radius - 2));
   char.castSkillC(null, dummy, null);
   check(`trừ ${SKILLS.C.damage} máu một lần`, hits.length === 1 && dummy.hp === hp0 - SKILLS.C.damage, `(hp: ${dummy.hp})`);
   check('hất tung + choáng', dummy.velocity.y === SKILLS.C.knockupVelocity && dummy.isStunned);
@@ -131,7 +131,7 @@ console.log('\n[C] Gầm Thét');
 
 console.log('\n[C] Gầm Thét - ngoài tầm');
 {
-  const { char, dummy, hits } = setup(new THREE.Vector3(0, 0, 30));
+  const { char, dummy, hits } = setup(new THREE.Vector3(0, 0, SKILLS.C.radius + 4));
   char.castSkillC(null, dummy, null);
   check('không trúng', hits.length === 0);
 }

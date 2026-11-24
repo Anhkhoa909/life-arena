@@ -186,7 +186,7 @@ export const SKILLS = {
   C: {
     cooldown: 5.0,
     manaCost: 80,
-    radius: 22.0,
+    radius: 12.0,         // 22 -> 12: bot đấu bot cho thấy 22m vượt cả tầm bắn xạ thủ, không né được
     damage: 900,
     stun: 1.0,        // giảm từ 2.0 cho cân bằng
     knockupVelocity: 20.0
@@ -259,6 +259,7 @@ export const MAGE_SKILLS = {
 
 // Chỉ số riêng của Pháp Sư (ghi đè CHAMPION): nhiều năng lượng hơn
 export const MAGE_STATS = {
+  maxHp: 2500,            // 3000 -> 2500: đánh xa + 2 chiêu choáng mà trâu bằng Đấu Sĩ (thắng 94% bot đấu bot)
   maxMana: 650,
   manaRegen: 24
 };
@@ -330,7 +331,7 @@ export const TYRANT_SKILLS = {
 
 // Chỉ số riêng của Bạo Quân: chạy nhanh gấp 1.5 lần, máu rất mỏng (đổi lấy bộ chiêu mạnh)
 export const TYRANT_STATS = {
-  maxHp: 2000,            // 2600 -> 2000: bù cho Thánh Vực giam + nội tại
+  maxHp: 2500,            // 2000 -> 2500: bot đấu bot chỉ thắng 24%
   maxMana: 450,
   manaRegen: 18,
   walkSpeed: CHAMPION.walkSpeed * 1.5,

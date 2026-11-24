@@ -379,10 +379,15 @@ export class BotController {
       let cast = false;
       const marks = c.marksOn(opp);
       const fleeing = dist > K.M1.range - 1;
+      // Đối thủ cận chiến: giật về là tự kéo nó vào mặt mình -> chỉ giật khi nó bỏ chạy / sắp chết
+      const oppMelee = opp.kit?.M1?.range === undefined;
+      const wantPull = oppMelee
+        ? marks >= 2 && (fleeing || opp.health.current <= marks * K.X.damagePerArrow * 1.2)
+        : marks >= 4 || (marks >= 2 && (fleeing || opp.health.ratio < 0.3));
       if (c.canCast('C') && dist <= 5.5) {
         // Bị áp sát: lùi ra sau, mưa tên lên đầu kẻ đuổi theo
         if (this.willCast()) cast = this.cast('C', opp.position.clone(), vfx);
-      } else if (c.canCast('X') && marks > 0 && (marks >= 4 || (marks >= 2 && (fleeing || opp.health.ratio < 0.3)))) {
+      } else if (c.canCast('X') && marks > 0 && wantPull) {
         // Đủ tên, hoặc đối thủ bỏ chạy / yếu máu: giật về + làm chậm
         if (this.willCast(marks >= 4 ? cfg.comboChance + 0.3 : cfg.skillChance)) cast = this.cast('X', null, vfx);
       } else if (c.canCast('C') && dist <= K.C.rainLength - 2 && (opp.isControlled || opp.isSlowed || opp.health.ratio < 0.35)) {
