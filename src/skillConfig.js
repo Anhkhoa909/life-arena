@@ -419,7 +419,7 @@ export const ARCHER_SKILLS = {
     range: 16.0,            // kẻ địch có tên cắm trong tầm này thì bị giật
     pullPerArrow: 1.5,      // mỗi mũi kéo bao nhiêu mét
     minDistance: 2.5,       // kéo không gần hơn khoảng này
-    damagePerArrow: 80,
+    damagePerArrow: 150,    // 80 -> 150 (đủ 6 mũi = 900)
     slow: 0.4,              // làm chậm 40%
     slowDuration: 1.5
   },
@@ -435,7 +435,7 @@ export const ARCHER_SKILLS = {
     waves: 3,
     firstWaveDelay: 0.3,
     waveInterval: 0.4,      // 3 đợt: 0.3s, 0.7s, 1.1s
-    damagePerWave: 260,
+    damagePerWave: 380,     // 260 -> 380 (đủ 3 đợt = 1140)
     arrowsPerWave: 1        // mỗi đợt trúng tướng thì cắm thêm tên
   },
 
@@ -446,8 +446,8 @@ export const ARCHER_SKILLS = {
     hitRadius: 0.8,
     interval: 0.55,
     aimAssist: 0.45,
-    damage: 160,
-    finisherDamage: 240
+    damage: 230,            // 160 -> 230: xạ thủ phải có sát thương đánh thường cao nhất game
+    finisherDamage: 345
   },
 
   // NỘI TẠI: TÊN CẮM - mỗi phát bắn trúng tướng cắm lại 1 mũi tên trên người
@@ -459,7 +459,7 @@ export const ARCHER_SKILLS = {
 
 // Chỉ số riêng của Tiễn Nữ: máu mỏng
 export const ARCHER_STATS = {
-  maxHp: 2400,
+  maxHp: 2200,            // 2400 -> 2200: bù cho tăng sát thương
   maxMana: 500,
   manaRegen: 18
 };

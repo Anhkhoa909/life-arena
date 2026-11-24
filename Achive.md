@@ -152,6 +152,8 @@
 - Sửa: tên bay nhanh ở FPS thấp có thể xuyên qua mục tiêu → xét va chạm theo cả đoạn bay mỗi khung hình.
 - Kiểm thử: **330/330 đạt** (52 test mới, chạy 3 lần ổn định); build thành công. Edge headless: sảnh (bắn cắm tên, giữ chuột 1.7s ra 4 phát, vùng gió, giật hình nhân 4.5m, mưa tên, chỉ báo C), trận với bot Tiễn Nữ Khó, giao diện điện thoại — không lỗi JS.
 
+- **Tăng sát thương (người dùng thấy damage bé):** bắn tên 160 → **230** (chí mạng 240 → 345, ~420 sát thương/giây, ~700/giây trong vùng gió); Câu Hồn Tiễn mỗi mũi 80 → **150** (6 mũi = 900); mưa tên mỗi đợt 260 → **380** (3 đợt = 1140). Máu 2400 → **2200** để bù. **330/330 đạt**.
+
 ### Việc có thể làm tiếp
 - Chơi thử Tiễn Nữ, chỉnh số (máu, sát thương, tầm giật) theo cảm nhận.
 - Hồi chiêu cũ vượt 8s: Bạo Quân X 16s / C 14s, Hộ Vệ C 16s — hỏi người dùng có muốn rút xuống không.
