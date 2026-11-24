@@ -238,8 +238,20 @@ export class WindArcher extends RobloxCharacter {
   }
 
   canCast(key) {
+    if (this.replaying) return true;
     if (this.isSkillBlocked(key)) return false;
     return super.canCast(key);
+  }
+
+  // Máy khách (chơi qua mạng): đặt số tên đang cắm trên mục tiêu theo chủ phòng
+  setMarks(target, n) {
+    if (!target) return;
+    const cur = this.marksOn(target);
+    if (n <= 0) { if (cur) this.clearMarks(target); return; }
+    if (n > cur) this.addMarks(target, n - cur);
+    else if (n < cur) { this.clearMarks(target); this.addMarks(target, n); }
+    const m = this.marks.get(target);
+    if (m) m.timer = ARCHER_SKILLS.PASSIVE.duration; // chủ phòng quyết định lúc rơi
   }
 
   die(killer = null) {

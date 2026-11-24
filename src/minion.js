@@ -116,7 +116,7 @@ export class Minion {
 
   // ---------- NHẬN SÁT THƯƠNG / KHỐNG CHẾ ----------
   takeDamage(amount, kind = 'basic', source = null) {
-    if (this.isDead) return 0;
+    if (this.isDead || this.world?.puppet) return 0; // máy khách chơi qua mạng: chủ phòng tính
     const actual = this.health.damage(amount);
     this.hitFlash = 0.12;
     this.body.material = this.flashMat;
@@ -125,10 +125,57 @@ export class Minion {
     return actual;
   }
 
-  knockback(dir, force, up = 0) { if (!this.isDead) this.status.knockback(dir, force, up); }
-  pullTowards(pos, dur, stun, vfx) { if (!this.isDead) this.status.pullTowards(pos, dur, stun, vfx); }
-  knockup(vel, stun, vfx) { if (!this.isDead) this.status.knockup(vel, stun, vfx); }
-  applyStun(d, vfx) { if (!this.isDead) this.status.applyStun(d, vfx); }
+  get canBeControlled() { return !this.isDead && !this.world?.puppet; }
+  knockback(dir, force, up = 0) { if (this.canBeControlled) this.status.knockback(dir, force, up); }
+  pullTowards(pos, dur, stun, vfx) { if (this.canBeControlled) this.status.pullTowards(pos, dur, stun, vfx); }
+  knockup(vel, stun, vfx) { if (this.canBeControlled) this.status.knockup(vel, stun, vfx); }
+  applyStun(d, vfx) { if (this.canBeControlled) this.status.applyStun(d, vfx); }
+
+  // ---------- MÁY KHÁCH (chơi qua mạng): vẽ theo trạng thái chủ phòng gửi ----------
+  // s: { x, z, f, hp, moving, lunge, dead }
+  applyNetState(s) {
+    this.netTarget = s;
+    if (s.hp < this.health.current) {
+      this.health.damage(this.health.current - s.hp);
+      this.hitFlash = 0.12;
+      this.body.material = this.flashMat;
+    } else this.health.current = s.hp;
+    if (s.lunge) this.lungeTimer = 0.25;
+    if (s.dead && !this.isDead) { this.isDead = true; this.deathTimer = 1.0; }
+  }
+
+  puppetUpdate(dt) {
+    const s = this.netTarget;
+    if (this.isDead) {
+      this.root.rotation.x = THREE.MathUtils.lerp(this.root.rotation.x, -Math.PI / 2, 10 * dt);
+      this.group.position.y -= dt * 1.2;
+      return;
+    }
+    if (this.hitFlash > 0) {
+      this.hitFlash -= dt;
+      if (this.hitFlash <= 0) this.body.material = this.bodyMat;
+    }
+    if (this.lungeTimer > 0) this.lungeTimer -= dt;
+    this.health.update(dt);
+    if (s) {
+      const k = Math.min(1, dt * 12);
+      this.position.x += (s.x - this.position.x) * k;
+      this.position.z += (s.z - this.position.z) * k;
+      this.facingAngle = s.f;
+    }
+    const moving = !!s?.moving;
+    if (moving) this.walkCycle += dt * 10;
+    const swing = moving ? Math.sin(this.walkCycle) * 0.5 : 0;
+    this.legL.rotation.x = swing;
+    this.legR.rotation.x = -swing;
+    const lunge = this.lungeTimer > 0 ? Math.sin((this.lungeTimer / 0.25) * Math.PI) : 0;
+    this.arm.rotation.x = -lunge * 1.4;
+    let diff = this.facingAngle - this.root.rotation.y;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    this.root.rotation.y += diff * Math.min(1, 12 * dt);
+    this.group.position.copy(this.position);
+  }
 
   die(killer) {
     this.isDead = true;
@@ -237,6 +284,7 @@ export class Minion {
     }
 
     // Hoạt ảnh: bước chân + vung vũ khí
+    this.isMoving = moving; // gửi cho máy khách khi chơi qua mạng
     if (moving) this.walkCycle += dt * 10;
     const swing = moving ? Math.sin(this.walkCycle) * 0.5 : 0;
     this.legL.rotation.x = swing;

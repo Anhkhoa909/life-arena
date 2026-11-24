@@ -187,8 +187,19 @@
 - Kiểm thử: 2 trình duyệt Edge thật qua máy chủ PeerJS: tạo phòng → nhập mã → cả hai "đã kết nối", ping 2–5 ms; sai mã báo "Không tìm thấy phòng"; khách rời thì chủ phòng thấy "đã rời phòng". **330/330 đạt**, build thành công.
 - **Chưa làm (bước 2–4)**: vào trận cùng nhau (chủ phòng chạy trận, khách gửi thao tác & nhận trạng thái ~20 lần/giây), đồng bộ chiêu & hiệu ứng 5 tướng, xử lý rớt mạng.
 
+### 22. Chơi với bạn qua mạng – Bước 2: hai người cùng vào trận
+- **Sảnh**: bảng Phòng đấu có chọn tướng (2 bên thấy tướng của nhau), chủ phòng bấm **Bắt đầu** → cả 2 tải trang trận `?mode=online&room=..&role=host|guest&champ=..&opp=..`, nối lại bằng đúng mã phòng (`NetRoom.reopen` thử lại mỗi giây; khách `join(mã, 12)` thử lại).
+- **Kiến trúc** (`src/online.js`): chủ phòng (phe Xanh) chạy trận thật; tướng phe Đỏ nhận thao tác của khách (`HostSync`). Khách (`GuestSync`) là thế giới "con rối" (`world.puppet`): không tự tính sát thương / khống chế / hồi máu / nhà chính / cục máu, chỉ vẽ theo **ảnh chụp 20 lần/giây** (tướng, lính, trụ, cục máu, tỉ số; trượt mượt, xa > 7m thì nhảy thẳng).
+- **Chiêu & đòn đánh**: chủ phòng báo sự kiện (tung chiêu / đánh / lướt, kèm vị trí & hướng) → khách **diễn lại** đúng chiêu đó trên con rối (`replaying` bỏ qua hồi chiêu / năng lượng) → hiệu ứng của cả 5 tướng hiện ra mà không gây sát thương. Đạn trụ / lính, số sát thương, hồi máu, hạ gục, kết thúc trận gửi dạng sự kiện.
+- **Khách điều khiển**: bọc `castSkill / punch / dash / jump / setGathering` của tướng mình → gửi lệnh; chặn bấm lặp chờ chủ phòng xác nhận; hướng di chuyển gửi 30 lần/giây. Bàn phím, chuột, điện thoại đều dùng chung.
+- Khách chơi phe Đỏ: **camera xoay 180°** (nhà mình vẫn ở góc trái dưới); bảng tỉ số & thông báo theo góc nhìn người chơi.
+- Khách thoát giữa trận → **bot thay thế**, chủ phòng chơi tiếp. Chủ phòng thoát → khách thấy "Mất kết nối" + Về sảnh. Kiểm tra 2 máy dựng cùng cặp tướng (lệch → báo lỗi).
+- **Lỗi tìm được khi chạy thử**: khách ngắt kết nối để vào trận trước khi chủ phòng kịp đọc tướng của khách → chủ phòng vào trận với `opp=null` (lệch tướng). Sửa: chốt tướng 2 bên ngay lúc bấm Bắt đầu.
+- Kiểm thử: `node test_online.mjs` **18/18** (chủ + khách chạy chung trong Node qua kênh JSON giả, trễ 2 khung hình: đủ 25 cặp tướng không lỗi, vị trí lệch TB 0.7m, máu / lính / tỉ số khớp). `test_skills` **330/330**, build OK. **2 trình duyệt Edge thật**: sảnh → phòng → chọn tướng → vào trận; khách giữ W đi đúng hướng, Z hiện vùng gió cả 2 máy, giữ chuột bắn trúng (chủ mất 1023 máu, 2 bên khớp máu & 4 tên cắm); khách thoát → bot thay.
+
 ### Việc có thể làm tiếp
-- Chơi với bạn – bước 2: hai người cùng vào trận, di chuyển + đánh thường.
+- Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
+- Kiểm tra kỹ hiệu ứng từng chiêu phía khách (bước 3) và rớt mạng / vào lại (bước 4).
 - Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.
 - Bot biết né chiêu định hướng (sẽ giảm lợi thế Pháp Sư trong giả lập).
 - Chơi thử 3 mức độ khó, chỉnh lại số nếu cần; cho bot chơi Pháp Sư.

@@ -45,7 +45,7 @@ export class ProjectileManager {
       const dist = toTarget.length();
       const step = p.speed * dt;
       if (dist <= step + 0.3) {
-        t.takeDamage(p.damage, p.kind, p.source);
+        if (p.damage > 0) t.takeDamage(p.damage, p.kind, p.source); // damage 0: đạn chỉ để vẽ (máy khách)
         if (p.onHit) p.onHit(t);
         this.destroy(i);
         continue;

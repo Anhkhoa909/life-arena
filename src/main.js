@@ -24,13 +24,21 @@ import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
 import { HealthPackManager } from './healthPack.js';
 import { NetRoom } from './net.js';
+import { HostSync, GuestSync } from './online.js';
 import { CHAMPIONS, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY, BOT_CHAMPION_POOL } from './skillConfig.js';
 
-// --- CHẾ ĐỘ: sảnh luyện tập (mặc định) hoặc trận 1v1 (?mode=1v1) ---
+// --- CHẾ ĐỘ: sảnh luyện tập (mặc định), trận 1v1 với bot (?mode=1v1),
+//     hoặc trận với bạn qua mạng (?mode=online&room=48213&role=host|guest&champ=..&opp=..) ---
 const params = new URLSearchParams(window.location.search);
-const MODE = params.get('mode') === '1v1' ? 'match' : 'lobby';
-const IS_MATCH = MODE === 'match';
-document.body.classList.add(`mode-${MODE}`);
+const MODE_PARAM = params.get('mode');
+const MODE = MODE_PARAM === '1v1' ? 'match' : MODE_PARAM === 'online' ? 'online' : 'lobby';
+const IS_ONLINE = MODE === 'online';
+const IS_MATCH = MODE === 'match' || IS_ONLINE;   // cả 2 đều là trận trên bản đồ 1 đường
+const ROOM = params.get('room');
+const IS_GUEST = IS_ONLINE && params.get('role') === 'guest';
+const IS_HOST = IS_ONLINE && !IS_GUEST;
+document.body.classList.add(`mode-${IS_MATCH ? 'match' : 'lobby'}`);
+if (IS_ONLINE) document.body.classList.add('mode-online');
 
 // --- TƯỚNG ĐANG CHỌN: ?champ=..., nếu không có thì lấy lựa chọn lần trước ---
 function loadSavedChamp() {
@@ -120,8 +128,30 @@ let spawner = null;
 let dummy = null;
 let healthPacks = null;
 let character;
+let hostSync = null;   // chơi qua mạng: mình là chủ phòng
+let guestSync = null;  // chơi qua mạng: mình là khách
 
-if (IS_MATCH) {
+if (IS_ONLINE) {
+  // TRẬN VỚI BẠN: chủ phòng phe Xanh, khách phe Đỏ (camera khách xoay ngược nên vẫn thấy nhà mình ở dưới)
+  map = new LaneMap(scene);
+  let OPP_ID = params.get('opp');
+  if (!CHAMPIONS[OPP_ID]) OPP_ID = 'brawler';
+  const myTeam = IS_GUEST ? 'red' : 'blue';
+  const oppTeam = IS_GUEST ? 'blue' : 'red';
+  const spawnOf = (team) => new THREE.Vector3(0, 0, team === 'blue' ? MAP.spawnZ : -MAP.spawnZ);
+  const mine = createChampion(CHAMP_ID, { team: myTeam, name: 'Bạn', spawnPoint: spawnOf(myTeam) });
+  const theirs = createChampion(OPP_ID, { team: oppTeam, name: `Bạn của bạn · ${CHAMPIONS[OPP_ID].name}`, spawnPoint: spawnOf(oppTeam) });
+  // Thứ tự thêm vào thế giới giống nhau ở 2 máy: Xanh trước, Đỏ sau
+  for (const c of myTeam === 'blue' ? [mine, theirs] : [theirs, mine]) world.add(c);
+  character = mine;
+  enemy = theirs;
+  healthPacks = new HealthPackManager(scene, world);
+  towers = [
+    world.add(new CrystalTower(scene, 'blue', new THREE.Vector3(0, 0, MAP.towerZ))),
+    world.add(new CrystalTower(scene, 'red', new THREE.Vector3(0, 0, -MAP.towerZ)))
+  ];
+  spawner = new MinionSpawner(scene, world);
+} else if (IS_MATCH) {
   // TRẬN 1v1: người chơi phe Xanh (dưới), Bot phe Đỏ (trên)
   map = new LaneMap(scene);
   character = world.add(createChampion(CHAMP_ID, {
@@ -160,7 +190,9 @@ if (IS_MATCH) {
 }
 
 const indicators = new SkillIndicatorManager(scene, CHAMP_ID);
-const mobaCam = new MOBAIsometricCamera(camera);
+const mobaCam = new MOBAIsometricCamera(camera, { flip: character.team === 'red' });
+const ME = character.team;
+const OPP = ME === 'blue' ? 'red' : 'blue';
 mobaCam.currentTarget.copy(character.position).add(mobaCam.lookAtOffset);
 camera.position.copy(mobaCam.currentTarget).add(mobaCam.offset);
 camera.lookAt(mobaCam.currentTarget);
@@ -178,6 +210,7 @@ window.__match = match;
 window.__spawner = spawner;
 window.__vfx = vfx;
 window.__input = input;
+window.__camera = camera;
 
 // Audio Unlock
 window.addEventListener('click', () => soundFX.init(), { once: true });
@@ -241,8 +274,10 @@ function setText(elem, text) {
 }
 
 // --- Bảng tỉ số: mỗi phe có 7 "mạng" ---
-function renderLives(team) {
-  const el = $(`lives-${team}`);
+// Cột "BẠN" (id *-blue) luôn là phe của người chơi, cột "ĐỐI THỦ" (id *-red) là phe kia
+// (khách chơi qua mạng ở phe Đỏ nhưng vẫn thấy mình ở cột BẠN)
+function renderLives(team, slot) {
+  const el = $(`lives-${slot}`);
   if (!el) return;
   const left = match.livesLeft(team);
   let html = '';
@@ -251,11 +286,15 @@ function renderLives(team) {
   }
   el.innerHTML = html;
 }
+let scoreKey = '';
 function renderScore() {
-  setText($('kills-blue'), `${match.deaths.red}`);
-  setText($('kills-red'), `${match.deaths.blue}`);
-  renderLives('blue');
-  renderLives('red');
+  const key = `${match.deaths.blue}-${match.deaths.red}`;
+  if (key === scoreKey) return;
+  scoreKey = key;
+  setText($('kills-blue'), `${match.deaths[OPP] || 0}`);
+  setText($('kills-red'), `${match.deaths[ME] || 0}`);
+  renderLives(ME, 'blue');
+  renderLives(OPP, 'red');
 }
 renderScore();
 
@@ -398,43 +437,99 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Enter') gotoMode('match', matchChamp);
 });
 
-// --- CHƠI VỚI BẠN: tạo phòng / nhập mã 5 số (bước 1: nối 2 máy + đo ping) ---
+// --- CHƠI VỚI BẠN (ở sảnh): tạo phòng / nhập mã 5 số, chọn tướng, chủ phòng bấm Bắt đầu ---
 const onlineSetup = $('online-setup');
 let netRoom = null;
+let onlineChamp = CHAMP_ID;   // tướng mình mang vào trận
+let friendChamp = null;       // tướng bạn của bạn đã chọn
 function setOnlineStatus(text, kind = 'wait') {
   const el = $('on-status');
   if (!el) return;
   el.textContent = text;
   el.className = `on-status ${kind}`;
 }
+function renderOnlineLineup() {
+  const box = $('on-champs');
+  if (box) {
+    box.innerHTML = Object.values(CHAMPIONS).map(c =>
+      `<button class="on-chip${c.id === onlineChamp ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">${c.name}</button>`).join('');
+    box.querySelectorAll('.on-chip').forEach(btn => btn.addEventListener('click', () => {
+      onlineChamp = btn.dataset.champ;
+      netRoom?.send({ t: 'champ', id: onlineChamp });
+      renderOnlineLineup();
+    }));
+  }
+  const connected = !!netRoom?.connected;
+  setText($('on-friend'), !connected ? 'Chưa có ai trong phòng' : friendChamp ? CHAMPIONS[friendChamp].name : 'Đang chọn tướng...');
+  const startBtn = $('on-start');
+  const isHost = netRoom?.role === 'host';
+  if (startBtn) startBtn.disabled = !(connected && isHost && friendChamp);
+  setText($('on-start-tag'), !connected ? 'CHỜ BẠN' : isHost ? (friendChamp ? 'VÀO TRẬN ›' : 'CHỜ BẠN') : 'CHỦ PHÒNG BẤM');
+}
+function gotoOnline(role, code, mine, theirs) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('mode', 'online');
+  url.searchParams.set('room', code);
+  url.searchParams.set('role', role);
+  url.searchParams.set('champ', mine);
+  url.searchParams.set('opp', theirs);
+  saveChamp(mine);
+  window.location.href = url.toString();
+}
 function newNetRoom() {
   netRoom?.close();
+  friendChamp = null;
   netRoom = new NetRoom();
   window.__net = netRoom;
   netRoom.onStatus = (text, kind) => {
     setOnlineStatus(text, kind);
     if (netRoom.code && netRoom.role === 'host') setText($('on-code'), netRoom.code);
+    renderOnlineLineup();
   };
   netRoom.onPing = (ms) => setText($('on-ping'), `Độ trễ mạng: ${ms} ms${ms > 150 ? ' (hơi cao)' : ''}`);
-  netRoom.onDisconnected = () => setText($('on-ping'), '');
+  netRoom.onConnected = () => { netRoom.send({ t: 'champ', id: onlineChamp }); renderOnlineLineup(); };
+  netRoom.onDisconnected = () => { friendChamp = null; setText($('on-ping'), ''); renderOnlineLineup(); };
+  netRoom.onMessage = (msg) => {
+    if (msg.t === 'champ' && CHAMPIONS[msg.id]) { friendChamp = msg.id; renderOnlineLineup(); }
+    // Khách: chủ phòng bấm Bắt đầu -> vào trận
+    if (msg.t === 'start' && netRoom.role === 'guest') {
+      const code = netRoom.code;
+      netRoom.close();
+      setOnlineStatus('Đang vào trận...', 'ok');
+      setTimeout(() => gotoOnline('guest', code, msg.guest, msg.host), 600); // chờ chủ phòng mở lại phòng
+    }
+  };
   return netRoom;
+}
+function startOnlineMatch() {
+  if (!netRoom?.connected || netRoom.role !== 'host' || !friendChamp) return;
+  // Chốt ngay lúc bấm: khách sẽ ngắt kết nối để vào trận -> friendChamp bị xoá trước khi hết 250ms
+  const code = netRoom.code, mine = onlineChamp, theirs = friendChamp;
+  netRoom.send({ t: 'start', host: mine, guest: theirs });
+  setOnlineStatus('Đang vào trận...', 'ok');
+  const room = netRoom;
+  setTimeout(() => { room.close(); gotoOnline('host', code, mine, theirs); }, 250);
 }
 function openOnlineSetup() {
   onlineSetup?.classList.add('show');
   input.enabled = false;
   input.cancelAiming();
+  renderOnlineLineup();
 }
 function closeOnlineSetup() {
   onlineSetup?.classList.remove('show');
   input.enabled = true;
   netRoom?.close();
   netRoom = null;
+  friendChamp = null;
   setText($('on-code'), '– – – – –');
   setText($('on-ping'), '');
   setOnlineStatus('Một người tạo phòng, người kia nhập mã để vào.');
+  renderOnlineLineup();
 }
 $('online-btn')?.addEventListener('click', (e) => { e.stopPropagation(); openOnlineSetup(); });
 $('on-close')?.addEventListener('click', closeOnlineSetup);
+$('on-start')?.addEventListener('click', startOnlineMatch);
 $('on-create')?.addEventListener('click', () => newNetRoom().create());
 const onInput = $('on-input');
 const joinRoom = () => newNetRoom().join(onInput.value);
@@ -493,7 +588,7 @@ function spawnDamageNumber(amount, worldPos, kind = 'basic', height = 4.5) {
 }
 
 // Chỉ hiện số sát thương liên quan tới người chơi (đỡ rối mắt khi lính đánh nhau)
-world.onDamage = (target, amount, kind, source) => {
+function showDamage(target, amount, kind, source) {
   const h = target.isStructure ? 7.5 : (target.isMinion ? 3.2 : 4.5);
   if (target === character) {
     spawnDamageNumber(amount, target.position, 'taken', h);
@@ -501,48 +596,169 @@ world.onDamage = (target, amount, kind, source) => {
   } else if (source === character) {
     spawnDamageNumber(amount, target.position, kind, h);
   }
+}
+function showHeal(champ, amount) {
+  if (champ !== character) return;
+  spawnDamageNumber(amount, champ.position, 'heal', 4.5);
+  soundFX.playStunChime();
+}
+// Thông báo hạ gục / phá trụ theo góc nhìn người chơi (team: phe của đơn vị vừa chết)
+function announceDeath(team, isChampion, pos) {
+  const mine = team === ME;
+  if (!isChampion) {
+    showAnnounce(mine ? 'TRỤ PHE BẠN ĐÃ BỊ PHÁ!' : 'ĐÃ PHÁ TRỤ ĐỐI THỦ!', mine ? '#ff5a5a' : '#ffd44a');
+    if (pos) vfx.spawnSlamImpact(pos, 6);
+    return;
+  }
+  if (mine) showAnnounce('BẠN ĐÃ BỊ HẠ GỤC', '#ff5a5a');
+  else {
+    showAnnounce('HẠ GỤC ĐỐI THỦ!', '#ffd44a');
+    soundFX.playGroundSlamImpact();
+  }
+}
+
+world.onDamage = (target, amount, kind, source) => {
+  showDamage(target, amount, kind, source);
+  hostSync?.onDamage(target, amount, kind, source);
 };
 
 if (healthPacks) {
   healthPacks.onPickup = (champ, amount) => {
-    if (champ === character) {
-      spawnDamageNumber(amount, champ.position, 'heal', 4.5);
-      soundFX.playStunChime();
-    }
+    showHeal(champ, amount);
+    hostSync?.onHeal(champ, amount);
   };
 }
 
 world.onDeath = (unit) => {
+  hostSync?.onDeath(unit);
   if (!unit.isChampion) {
-    if (unit.isStructure) {
-      showAnnounce(unit.team === 'blue' ? 'TRỤ PHE BẠN ĐÃ BỊ PHÁ!' : 'ĐÃ PHÁ TRỤ ĐỐI THỦ!', unit.team === 'blue' ? '#ff5a5a' : '#ffd44a');
-      vfx.spawnSlamImpact(unit.position, 6);
-    }
+    if (unit.isStructure) announceDeath(unit.team, false, unit.position);
     return;
   }
   match.recordChampionDeath(unit.team);
   renderScore();
-  if (unit === character) {
-    showAnnounce('BẠN ĐÃ BỊ HẠ GỤC', '#ff5a5a');
-  } else {
-    showAnnounce('HẠ GỤC ĐỐI THỦ!', '#ffd44a');
-    soundFX.playGroundSlamImpact();
-  }
+  announceDeath(unit.team, true);
   if (match.isOver) endMatch();
 };
 
 function endMatch() {
   input.enabled = false;
   input.cancelAiming();
-  bot.enabled = false;
-  const win = match.winner === 'blue';
+  if (bot) bot.enabled = false;
+  if (hostSync) hostSync.onMatchOver(match.winner);
+  const win = match.winner === ME;
   setTimeout(() => {
     const title = $('go-title');
     title.textContent = win ? 'CHIẾN THẮNG' : 'THẤT BẠI';
     title.className = `go-title ${win ? 'win' : 'lose'}`;
-    setText($('go-sub'), `Tỉ số ${match.deaths.red} – ${match.deaths.blue} sau ${formatTime(match.time)}`);
+    setText($('go-sub'), `Tỉ số ${match.deaths[OPP] || 0} – ${match.deaths[ME] || 0} sau ${formatTime(match.time)}`);
     gameoverOverlay.classList.add('show');
   }, 1200);
+}
+
+// ========================================================
+// TRẬN VỚI BẠN QUA MẠNG
+// Chủ phòng: mở lại phòng cũ, chờ khách vào rồi mới bắt đầu tính trận.
+// Khách: vào phòng (thử lại vài lần vì chủ phòng mở lại phòng chậm hơn), vẽ theo chủ phòng.
+// ========================================================
+const netOverlay = $('net-overlay');
+function showNetOverlay(title, sub, lobbyBtn = true) {
+  setText($('no-title'), title);
+  setText($('no-sub'), sub);
+  $('no-lobby').style.display = lobbyBtn ? '' : 'none';
+  netOverlay?.classList.add('show');
+}
+function hideNetOverlay() { netOverlay?.classList.remove('show'); }
+$('no-lobby')?.addEventListener('click', () => { matchNet?.close(); gotoMode('lobby'); });
+
+let matchNet = null;
+let onlineStarted = false;   // chủ phòng: khách đã vào -> bắt đầu tính trận
+if (IS_ONLINE) {
+  if (!/^[1-9]\d{4}$/.test(ROOM || '')) {
+    showNetOverlay('Sai mã phòng', 'Đường dẫn trận không hợp lệ. Về sảnh để tạo phòng mới.');
+  } else {
+    matchNet = new NetRoom();
+    window.__net = matchNet;
+    $('go-restart')?.style.setProperty('display', 'none'); // chơi lại = tạo phòng mới ở sảnh
+    input.enabled = false;
+    matchNet.onPing = (ms) => setText($('net-ping'), `Ping ${ms} ms`);
+    if (IS_HOST) {
+      hostSync = new HostSync({
+        world, match, spawner, towers, healthPacks, projectiles, vfx,
+        champs: { blue: character, red: enemy },
+        send: (m) => matchNet.send(m)
+      });
+      showNetOverlay(`Phòng ${ROOM}`, 'Đang chờ bạn của bạn vào trận...', true);
+      matchNet.onConnected = () => {
+        hideNetOverlay();
+        if (!onlineStarted) {
+          onlineStarted = true;
+          input.enabled = true;
+          showAnnounce('BẠN CỦA BẠN ĐÃ VÀO TRẬN!', '#6dff9e');
+        }
+      };
+      matchNet.onMessage = (msg) => {
+        if (msg.t === 'hello') {
+          // Kiểm tra 2 máy dựng cùng cặp tướng
+          if (msg.me !== enemy.championId || msg.opp !== character.championId) {
+            console.error('Lệch tướng giữa 2 máy', msg, enemy.championId, character.championId);
+            showNetOverlay('Lỗi vào trận', 'Tướng ở 2 máy không khớp. Về sảnh và tạo phòng lại.', true);
+            matchNet.send({ t: 'mismatch' });
+          }
+          return;
+        }
+        hostSync.handle(msg);
+      };
+      matchNet.onDisconnected = () => {
+        if (match.isOver) return;
+        // Khách thoát giữa trận: bot tiếp quản tướng đối thủ để chơi tiếp
+        hostSync.enabled = false;
+        bot = new BotController(enemy, world, DIFF_ID);
+        enemy.name = `${CHAMPIONS[enemy.championId].name} (Bot ${BOT_DIFFICULTY[DIFF_ID].label})`;
+        onlineStarted = true;
+        input.enabled = true;
+        hideNetOverlay();
+        showAnnounce('BẠN CỦA BẠN ĐÃ THOÁT – BOT THAY THẾ', '#ffb14a');
+        setText($('net-ping'), '');
+      };
+      matchNet.onStatus = (text, kind) => { if (!onlineStarted && kind === 'error') setText($('no-sub'), text); };
+      matchNet.reopen(ROOM);
+    } else {
+      guestSync = new GuestSync({
+        world, scene, champs: { blue: enemy, red: character }, me: character,
+        towers, healthPacks, projectiles, vfx, camera: mobaCam,
+        send: (m) => matchNet.send(m)
+      });
+      showNetOverlay(`Phòng ${ROOM}`, 'Đang vào trận...', false);
+      guestSync.onFirstState = () => { hideNetOverlay(); input.enabled = true; };
+      guestSync.onEvent = (ev, gs) => {
+        if (ev.e === 'dmg') {
+          const t = gs.unitById(ev.tg);
+          if (t) showDamage(t, ev.amt, ev.k, gs.unitById(ev.sr));
+        } else if (ev.e === 'heal') {
+          showHeal(gs.unitById(ev.tg), ev.amt);
+        } else if (ev.e === 'death') {
+          const u = gs.unitById(ev.id);
+          announceDeath(ev.team, ev.ch, u?.position);
+        } else if (ev.e === 'over') {
+          match.winner = ev.w;
+          endMatch();
+        }
+      };
+      matchNet.onConnected = () => matchNet.send({ t: 'hello', me: character.championId, opp: enemy.championId });
+      matchNet.onMessage = (msg) => {
+        if (msg.t === 'mismatch') { input.enabled = false; showNetOverlay('Lỗi vào trận', 'Tướng ở 2 máy không khớp. Về sảnh và tạo phòng lại.', true); return; }
+        guestSync.handle(msg);
+      };
+      matchNet.onStatus = (text, kind) => { if (!guestSync.state) setText($('no-sub'), text); if (kind === 'error' && !guestSync.state) $('no-lobby').style.display = ''; };
+      matchNet.onDisconnected = () => {
+        if (match.isOver) return;
+        input.enabled = false;
+        showNetOverlay('Mất kết nối', 'Không còn liên lạc được với chủ phòng.', true);
+      };
+      matchNet.join(ROOM, 12);
+    }
+  }
 }
 
 function formatTime(t) {
@@ -640,7 +856,23 @@ function animate() {
 
   const dt = Math.min(clock.getDelta(), 0.1);
 
-  if (!match.isOver) {
+  if (IS_GUEST && !match.isOver) {
+    // KHÁCH CHƠI QUA MẠNG: gửi thao tác cho chủ phòng, vẽ theo trạng thái chủ phòng gửi về
+    const { moveDir, hasInput, isSprinting } = input.getMovementVector();
+    if (!character.canAct && input.aimingSkill) input.cancelAiming();
+    if (guestSync?.state) {
+      guestSync.sendInput(moveDir, input.enabled && hasInput && character.canAct, isSprinting, dt);
+      input.updateHold(dt);
+      mobile.update();
+      guestSync.update(dt);
+      match.time = guestSync.state.tm;
+      match.deaths = { ...guestSync.state.de };
+      renderScore();
+    }
+    world.update(dt);
+  } else if (IS_HOST && !onlineStarted) {
+    // CHỦ PHÒNG: chưa có khách -> chưa tính trận
+  } else if (!match.isOver) {
     if (IS_MATCH) match.time += dt;
 
     // Người chơi di chuyển
@@ -653,7 +885,8 @@ function animate() {
     // Cập nhật các đơn vị
     character.update(dt, vfx, world, mobaCam);
     if (IS_MATCH) {
-      bot.update(dt, vfx);
+      if (bot) bot.update(dt, vfx);
+      else hostSync?.applyRemoteInput(dt); // chủ phòng: tướng đối thủ đi theo thao tác của khách
       enemy.update(dt, vfx, world, null);
       for (const t of towers) t.update(dt, world, projectiles, character);
       spawner.update(dt, projectiles);
@@ -670,6 +903,7 @@ function animate() {
     for (const u of world.units) {
       if (u.group && !u.isStructure && !u.isDead) u.group.position.copy(u.position);
     }
+    hostSync?.update(dt); // chủ phòng: gửi sự kiện + ảnh chụp trạng thái cho khách
   }
 
   // Update Mouse Reticle position
@@ -716,7 +950,9 @@ function animate() {
   const now = performance.now();
   if (now - lastFpsTime >= 1000) {
     const fps = Math.round((frameCount * 1000) / (now - lastFpsTime));
-    if (fpsCounter) fpsCounter.innerText = IS_MATCH ? `${fps} FPS | Lính đợt ${spawner.waveCount}` : `${fps} FPS | Sảnh luyện tập`;
+    const wave = IS_GUEST ? (guestSync?.state?.wv ?? 0) : spawner?.waveCount;
+    const where = IS_ONLINE ? ` | Phòng ${ROOM}` : '';
+    if (fpsCounter) fpsCounter.innerText = IS_MATCH ? `${fps} FPS | Lính đợt ${wave}${where}` : `${fps} FPS | Sảnh luyện tập`;
     frameCount = 0;
     lastFpsTime = now;
   }

@@ -103,7 +103,7 @@ export class CrystalTower {
   }
 
   takeDamage(amount, kind = 'basic', source = null) {
-    if (this.isDead) return 0;
+    if (this.isDead || this.world?.puppet) return 0;
     const actual = this.health.damage(amount);
     this.flash = 0.1;
     if (actual > 0) this.world?.notifyDamage(this, amount, kind, source); // hiển thị toàn bộ sát thương
@@ -120,6 +120,21 @@ export class CrystalTower {
     this.rubble.visible = true;
     soundFX.playGroundSlamImpact();
     this.world?.notifyDeath(this, killer);
+  }
+
+  // Máy khách (chơi qua mạng): máu & mục tiêu theo chủ phòng
+  applyNetState(hp, target) {
+    if (hp < this.health.current) { this.health.damage(this.health.current - hp); this.flash = 0.1; }
+    else this.health.current = hp;
+    this.target = target;
+    if (hp <= 0 && !this.isDead) {
+      this.isDead = true;
+      this.crystal.visible = false;
+      this.light.visible = false;
+      this.rangeRing.visible = false;
+      this.rubble.visible = true;
+      soundFX.playGroundSlamImpact();
+    }
   }
 
   inRange(u) {
@@ -162,6 +177,12 @@ export class CrystalTower {
       this.crystalMat.emissiveIntensity = 0.9;
     }
 
+    // Máy khách chơi qua mạng: mục tiêu & bắn do chủ phòng quyết định, ở đây chỉ vẽ
+    if (world.puppet) {
+      this.updateRangeRing(dt, viewer);
+      return;
+    }
+
     // Đổi mục tiêu: luôn chuyển sang tướng gây hấn; nếu không thì giữ mục tiêu cũ còn hợp lệ
     const fresh = this.pickTarget(world);
     if (fresh && fresh.isChampion && fresh.aggroUntil > world.time) {
@@ -180,8 +201,11 @@ export class CrystalTower {
       });
       this.cooldown = TOWER.interval;
     }
+    this.updateRangeRing(dt, viewer);
+  }
 
-    // Vòng tầm bắn: hiện khi tướng địch (của người xem) lại gần, đỏ rực khi đang bị nhắm
+  // Vòng tầm bắn: hiện khi tướng địch (của người xem) lại gần, đỏ rực khi đang bị nhắm
+  updateRangeRing(dt, viewer) {
     if (viewer && viewer.team !== this.team && !viewer.isDead) {
       const d = horizontalDistance(this.position, viewer.position);
       const near = d < TOWER.range + 6;

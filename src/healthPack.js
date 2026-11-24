@@ -74,6 +74,7 @@ export class HealthPackManager {
 
       p.cross.rotation.y += dt * 1.8;
       p.cross.position.y = 1.8 + Math.sin(p.time * 2.5) * 0.25;
+      if (this.world.puppet) continue; // máy khách chơi qua mạng: chủ phòng quyết định ai ăn
 
       for (const u of this.world.units) {
         if (!u.isChampion || u.isDead) continue;

@@ -157,6 +157,7 @@ export class World {
 
   // ---------- NHÀ CHÍNH ----------
   updateFountains(dt) {
+    if (this.puppet) return; // máy khách chơi qua mạng: chủ phòng tính hồi máu / bắn
     for (const u of this.units) {
       if (!u.isChampion || u.isDead) continue;
       for (const f of this.fountains) {

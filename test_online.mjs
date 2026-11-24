@@ -1,0 +1,206 @@
+// Kiểm thử đồng bộ chơi qua mạng: chủ phòng + máy khách chạy chung trong Node,
+// nối bằng kênh giả (JSON.stringify/parse như mạng thật). Chạy: node test_online.mjs
+const noop = () => {};
+const param = { setValueAtTime: noop, linearRampToValueAtTime: noop, exponentialRampToValueAtTime: noop };
+const mockCtx = {
+  createOscillator: () => ({ connect: noop, start: noop, stop: noop, type: '', frequency: param }),
+  createGain: () => ({ connect: noop, gain: param }),
+  createBiquadFilter: () => ({ connect: noop, type: '', frequency: param, Q: param }),
+  createBuffer: () => ({ getChannelData: () => new Float32Array(100) }),
+  createBufferSource: () => ({ connect: noop, start: noop, stop: noop }),
+  destination: {}, currentTime: 0, sampleRate: 44100, state: 'running', resume: () => Promise.resolve()
+};
+globalThis.window = { AudioContext: function () { return mockCtx; }, webkitAudioContext: function () { return mockCtx; } };
+
+const THREE = await import('three');
+const { RobloxCharacter } = await import('./src/character.js');
+const { EraserMage } = await import('./src/mage.js');
+const { SunTyrant } = await import('./src/tyrant.js');
+const { StoneGolem } = await import('./src/golem.js');
+const { WindArcher } = await import('./src/archer.js');
+const { World, Match } = await import('./src/world.js');
+const { CrystalTower } = await import('./src/tower.js');
+const { MinionSpawner } = await import('./src/minion.js');
+const { ProjectileManager } = await import('./src/projectile.js');
+const { BotController } = await import('./src/bot.js');
+const { HealthPackManager } = await import('./src/healthPack.js');
+const { HostSync, GuestSync } = await import('./src/online.js');
+const { MAP, MATCH } = await import('./src/skillConfig.js');
+const { horizontalDistance } = await import('./src/world.js');
+
+let passed = 0, failed = 0;
+function check(name, cond, detail = '') {
+  if (cond) { passed++; console.log(`  ✅ ${name}`); }
+  else { failed++; console.log(`  ❌ ${name} ${detail}`); }
+}
+
+const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer'];
+function create(scene, id, opts) {
+  if (id === 'mage') return new EraserMage(scene, opts);
+  if (id === 'tyrant') return new SunTyrant(scene, opts);
+  if (id === 'golem') return new StoneGolem(scene, opts);
+  if (id === 'archer') return new WindArcher(scene, opts);
+  return new RobloxCharacter(scene, opts);
+}
+
+// Dựng 1 bên (chủ phòng hoặc khách): bản đồ logic giống main.js
+function side(blueId, redId) {
+  const scene = new THREE.Scene();
+  const world = new World();
+  const match = new Match(MATCH.deathsToLose);
+  const projectiles = new ProjectileManager(scene);
+  const blue = world.add(create(scene, blueId, { team: 'blue', spawnPoint: new THREE.Vector3(0, 0, MAP.spawnZ) }));
+  const red = world.add(create(scene, redId, { team: 'red', spawnPoint: new THREE.Vector3(0, 0, -MAP.spawnZ) }));
+  const healthPacks = new HealthPackManager(scene, world);
+  const towers = [
+    world.add(new CrystalTower(scene, 'blue', new THREE.Vector3(0, 0, MAP.towerZ))),
+    world.add(new CrystalTower(scene, 'red', new THREE.Vector3(0, 0, -MAP.towerZ)))
+  ];
+  const spawner = new MinionSpawner(scene, world);
+  return { scene, world, match, projectiles, blue, red, healthPacks, towers, spawner };
+}
+
+// Một trận mạng: chủ phòng (bot phe Xanh) vs khách (kịch bản phe Đỏ)
+function playOnline(blueId, redId, seconds, { lagFrames = 2 } = {}) {
+  const H = side(blueId, redId);
+  const G = side(blueId, redId);
+  const toGuest = [], toHost = [];        // hàng đợi (độ trễ = lagFrames khung hình)
+  const errors = [];
+  const counts = { fx: 0, fxCast: 0, pj: 0, dmg: 0, death: 0, over: 0 };
+
+  const host = new HostSync({
+    world: H.world, match: H.match, spawner: H.spawner, towers: H.towers, healthPacks: H.healthPacks,
+    projectiles: H.projectiles, champs: { blue: H.blue, red: H.red }, vfx: null,
+    send: (m) => toGuest.push({ at: frame + lagFrames, d: JSON.stringify(m) })
+  });
+  H.world.onDamage = (t, a, k, s) => host.onDamage(t, a, k, s);
+  H.world.onDeath = (u) => { if (u.isChampion) H.match.recordChampionDeath(u.team); host.onDeath(u); };
+
+  const guest = new GuestSync({
+    world: G.world, scene: G.scene, champs: { blue: G.blue, red: G.red }, me: G.red,
+    towers: G.towers, healthPacks: G.healthPacks, projectiles: G.projectiles, vfx: null,
+    send: (m) => toHost.push({ at: frame + lagFrames, d: JSON.stringify(m) })
+  });
+  guest.onEvent = (ev) => { counts[ev.e] = (counts[ev.e] || 0) + 1; };
+  const origHandle = guest.handleEvent.bind(guest);
+  guest.handleEvent = (ev) => {
+    if (ev.e === 'fx') { counts.fx++; if (ev.a === 'cast') counts.fxCast++; }
+    if (ev.e === 'pj') counts.pj++;
+    origHandle(ev);
+  };
+
+  const bot = new BotController(H.blue, H.world, 'hard');
+  const me = G.red;
+  let frame = 0;
+  const dt = 1 / 30;
+  let maxPosErr = 0, sumPosErr = 0, nPos = 0, maxHpErr = 0, minionMismatch = 0;
+  const casts = { Z: 0, X: 0, C: 0 };
+
+  for (let t = 0; t < seconds; t += dt, frame++) {
+    // --- MÁY KHÁCH: người chơi "kịch bản" bằng chính API điều khiển (giống InputManager) ---
+    try {
+      const opp = G.blue;
+      const to = new THREE.Vector3(opp.position.x - me.position.x, 0, opp.position.z - me.position.z);
+      const d = to.length();
+      const dir = d > 7 ? to.clone().normalize() : new THREE.Vector3();
+      guest.sendInput(dir, d > 7, false, dt);
+      if (!me.isDead && guest.state) {
+        me.faceTowards(opp.position);
+        me.punch(null, G.world);
+        for (const k of ['Z', 'X', 'C']) {
+          if (frame % 23 === 0 && me.canCast(k) && me.castSkill(k, opp.position.clone())) casts[k]++;
+        }
+        if (frame % 97 === 0) me.dash(to.clone().normalize());
+        me.setGathering?.(frame % 300 < 60);
+      }
+    } catch (e) { errors.push('khách điều khiển: ' + e.stack); }
+
+    // --- CHỦ PHÒNG ---
+    try {
+      while (toHost.length && toHost[0].at <= frame) host.handle(JSON.parse(toHost.shift().d));
+      H.match.time += dt;
+      bot.update(dt, null);
+      host.applyRemoteInput(dt);
+      H.blue.update(dt, null, H.world, null);
+      H.red.update(dt, null, H.world, null);
+      for (const tw of H.towers) tw.update(dt, H.world, H.projectiles, null);
+      H.spawner.update(dt, H.projectiles);
+      H.healthPacks.update(dt);
+      H.projectiles.update(dt);
+      H.world.update(dt);
+      H.world.resolveCollisions();
+      host.update(dt);
+    } catch (e) { errors.push('chủ phòng: ' + e.stack); }
+
+    // --- MÁY KHÁCH nhận & vẽ ---
+    try {
+      while (toGuest.length && toGuest[0].at <= frame) guest.handle(JSON.parse(toGuest.shift().d));
+      guest.update(dt);
+      G.world.update(dt);
+    } catch (e) { errors.push('khách: ' + e.stack); }
+
+    // --- SO SÁNH 2 BÊN (sau 2s cho ổn định) ---
+    if (t > 2 && guest.state) {
+      for (const team of ['blue', 'red']) {
+        const h = H[team], g = G[team];
+        if (h.isDead || g.isDead) continue;
+        const e = horizontalDistance(h.position, g.position);
+        maxPosErr = Math.max(maxPosErr, e); sumPosErr += e; nPos++;
+      }
+      const hostMin = H.spawner.minions.length, guestMin = guest.minions.size;
+      if (Math.abs(hostMin - guestMin) > 3) minionMismatch++;
+    }
+  }
+  for (const team of ['blue', 'red']) maxHpErr = Math.max(maxHpErr, Math.abs(H[team].health.current - G[team].health.current));
+  return { H, G, guest, host, errors, counts, casts, maxPosErr, avgPosErr: sumPosErr / Math.max(1, nPos), maxHpErr, minionMismatch };
+}
+
+console.log('\n[Mạng] Trận đầy đủ: chủ phòng Đấu Sĩ (bot) vs khách Tiễn Nữ, trễ 2 khung hình');
+{
+  const r = playOnline('brawler', 'archer', 40);
+  check('không lỗi ở cả 2 bên', r.errors.length === 0, r.errors.slice(0, 2).join('\n'));
+  check('khách nhận ảnh chụp trạng thái', !!r.guest.state);
+  check('khách điều khiển được tướng của mình (chủ phòng thấy đã tung chiêu)', r.casts.Z + r.casts.X + r.casts.C > 3, JSON.stringify(r.casts));
+  check('chiêu & đòn đánh được diễn lại bên khách', r.counts.fx > 20 && r.counts.fxCast > 3, JSON.stringify(r.counts));
+  check('đạn trụ / lính hiện bên khách', r.counts.pj > 5, `(pj: ${r.counts.pj})`);
+  check('số sát thương gửi sang khách', r.counts.dmg > 5, `(dmg: ${r.counts.dmg})`);
+  check('vị trí tướng 2 bên khớp (trung bình < 1.5m)', r.avgPosErr < 1.5, `(TB ${r.avgPosErr.toFixed(2)}m, lớn nhất ${r.maxPosErr.toFixed(1)}m)`);
+  check('máu tướng 2 bên khớp (lệch ≤ 1 ảnh chụp)', r.maxHpErr < 400, `(lệch ${r.maxHpErr.toFixed(0)})`);
+  check('số lính 2 bên khớp', r.minionMismatch === 0 && r.guest.minions.size > 0, `(lệch ${r.minionMismatch} lần, khách có ${r.guest.minions.size} lính)`);
+  check('tỉ số 2 bên khớp', JSON.stringify(r.guest.state.de) === JSON.stringify(r.H.match.deaths));
+  check('khách là con rối: tự gây sát thương thì không có tác dụng', r.G.blue.takeDamage(500, 'basic', null) === 0);
+}
+
+console.log('\n[Mạng] Mọi cặp tướng (25 cặp × 15s): diễn lại chiêu không lỗi');
+{
+  const bad = [];
+  let worstPos = 0;
+  for (const b of IDS) for (const rr of IDS) {
+    const r = playOnline(b, rr, 15);
+    if (r.errors.length) bad.push(`${b} vs ${rr}: ${r.errors[0].split('\n')[0]}`);
+    worstPos = Math.max(worstPos, r.avgPosErr);
+  }
+  check('25 cặp không lỗi', bad.length === 0, '\n    ' + bad.slice(0, 5).join('\n    '));
+  check('vị trí khớp ở mọi cặp (TB < 2m)', worstPos < 2, `(tệ nhất ${worstPos.toFixed(2)}m)`);
+}
+
+console.log('\n[Mạng] Điều khiển phía khách');
+{
+  const G = side('brawler', 'mage');
+  const sent = [];
+  const guest = new GuestSync({
+    world: G.world, scene: G.scene, champs: { blue: G.blue, red: G.red }, me: G.red,
+    towers: G.towers, healthPacks: G.healthPacks, projectiles: G.projectiles, vfx: null, send: (m) => sent.push(m)
+  });
+  check('tung chiêu: gửi lệnh, không tự tung', G.red.castSkill('X', new THREE.Vector3(0, 0, 0)) && sent.at(-1).a === 'cast' && G.red.orbs.length === 0);
+  check('bấm lại ngay: bị chặn chờ xác nhận', !G.red.castSkill('X', new THREE.Vector3(0, 0, 0)));
+  sent.length = 0;
+  G.red.punch(); G.red.punch(); G.red.punch();
+  check('đánh thường: gửi 1 lệnh rồi chờ hồi đòn', sent.filter(m => m.a === 'punch').length === 1);
+  guest.handleEvent({ e: 'fx', w: 'red', a: 'cast', k: 'X', p: [0, 0], f: 0, o: [0, -MAP.spawnZ], v: {} });
+  check('chủ phòng xác nhận: diễn lại chiêu (có cầu phép bay)', G.red.orbs.length === 1);
+  check('diễn lại không trừ năng lượng', G.red.mana.current === G.red.mana.max);
+}
+
+console.log(`\nKết quả: ${passed} đạt, ${failed} lỗi`);
+process.exit(failed ? 1 : 0);

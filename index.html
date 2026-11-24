@@ -410,6 +410,23 @@
     .on-status.ok { color: #6dff9e; font-weight: 700; }
     .on-status.error { color: #ff8a97; }
     .on-ping { min-height: 16px; font-size: 12px; color: #7f8aa3; }
+    .on-champs { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+    .on-chip {
+      padding: 6px 10px; font: 700 12px 'Segoe UI', sans-serif; color: var(--champ-color);
+      background: rgba(20, 26, 40, 0.95); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; cursor: pointer;
+    }
+    .on-chip.selected { border-color: var(--champ-color); box-shadow: 0 0 0 1px var(--champ-color); background: rgba(30, 40, 60, 0.98); }
+    #on-start[disabled] { opacity: 0.4; cursor: default; pointer-events: none; }
+    /* Lớp phủ chờ / mất kết nối trong trận chơi qua mạng */
+    #net-overlay {
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 16px;
+      background: rgba(4, 7, 14, 0.7); z-index: 96; color: #fff; font-family: 'Segoe UI', sans-serif; text-align: center; padding: 16px;
+    }
+    #net-overlay.show { display: flex; }
+    #net-overlay .no-title { font-size: 22px; font-weight: 800; letter-spacing: 4px; text-transform: uppercase; }
+    #net-overlay .no-sub { font-size: 14px; color: #b8c2d6; max-width: 460px; }
+    #net-ping { position: absolute; top: 98px; right: 22px; z-index: 60; font: 700 12px 'Segoe UI', sans-serif; color: #7f8aa3; }
+    body.device-mobile #net-ping { top: 76px; right: 10px; }
     @media (max-width: 560px) {
       .on-cols { flex-direction: column; }
     }
@@ -1076,6 +1093,14 @@
   </div>
   </div>
 
+  <!-- TRẬN QUA MẠNG: chờ kết nối / mất kết nối -->
+  <div id="net-overlay">
+    <div class="no-title" id="no-title">Đang kết nối</div>
+    <div class="no-sub" id="no-sub"></div>
+    <button id="no-lobby" class="btn-ghost">Về sảnh</button>
+  </div>
+  <div id="net-ping"></div>
+
   <!-- CHƠI VỚI BẠN: TẠO PHÒNG / NHẬP MÃ 5 SỐ -->
   <div id="online-setup">
     <div class="ms-panel on-panel">
@@ -1098,8 +1123,20 @@
       </div>
       <div class="on-status" id="on-status">Một người tạo phòng, người kia nhập mã để vào.</div>
       <div class="on-ping" id="on-ping"></div>
+      <div class="ms-row">
+        <span class="ms-label">Tướng của bạn</span>
+        <div id="on-champs" class="on-champs"></div>
+      </div>
+      <div class="ms-row">
+        <span class="ms-label">Bạn của bạn</span>
+        <span class="ms-opponent" id="on-friend">Chưa có ai trong phòng</span>
+      </div>
       <div class="ms-actions">
         <button id="on-close" class="btn-ghost">Đóng</button>
+        <button id="on-start" class="btn-primary" disabled>
+          <span class="bp-main">Bắt đầu</span>
+          <span class="bp-tag" id="on-start-tag">CHỜ BẠN <span class="bp-arrow">›</span></span>
+        </button>
       </div>
     </div>
   </div>

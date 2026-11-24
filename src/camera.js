@@ -19,11 +19,12 @@ const AIM_PAN = 0.35;                  // khi ngắm: lia camera bao nhiêu ph�
 const AIM_PAN_MAX = 7.0;               // ...nhưng không quá bấy nhiêu mét
 
 export class MOBAIsometricCamera {
-  constructor(camera) {
+  // flip: người chơi phe Đỏ (chơi qua mạng) -> xoay camera 180° để nhà mình vẫn ở góc trái dưới
+  constructor(camera, { flip = false } = {}) {
     this.camera = camera;
 
     const pitchRad = THREE.MathUtils.degToRad(PITCH_DEG);
-    const azimuthRad = THREE.MathUtils.degToRad(AZIMUTH_DEG);
+    const azimuthRad = THREE.MathUtils.degToRad(AZIMUTH_DEG + (flip ? 180 : 0));
     const groundDist = DISTANCE * Math.cos(pitchRad);
     const height = DISTANCE * Math.sin(pitchRad);
 

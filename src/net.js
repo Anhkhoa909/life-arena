@@ -53,7 +53,7 @@ export class NetRoom {
   }
 
   get connected() {
-    return !!(this.conn && this.conn.open);
+    return !!(this.conn && this.opened && this.conn.open);
   }
 
   status(text, kind = 'wait') {
@@ -94,8 +94,35 @@ export class NetRoom {
     });
   }
 
+  // Mở lại đúng mã phòng cũ (sau khi tải trang vào trận). Máy chủ PeerJS có thể chưa kịp
+  // giải phóng mã của trang trước -> thử lại mỗi giây.
+  reopen(code, tries = 20) {
+    this.role = 'host';
+    this.destroyPeer();
+    const peer = new Peer(ID_PREFIX + code);
+    this.peer = peer;
+    peer.on('open', () => {
+      this.code = code;
+      this.status(`Phòng ${code}: đang chờ bạn của bạn vào trận...`);
+    });
+    peer.on('connection', (conn) => {
+      if (this.connected) { conn.on('open', () => { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); }); return; }
+      this.attach(conn);
+    });
+    peer.on('error', (err) => {
+      if (err.type === 'unavailable-id' && tries > 1 && !this.closed) {
+        this.status('Đang mở lại phòng...');
+        setTimeout(() => !this.closed && this.reopen(code, tries - 1), 1000);
+        return;
+      }
+      this.status(describeError(err), 'error');
+    });
+    peer.on('disconnected', () => { if (!this.closed && !peer.destroyed) peer.reconnect(); });
+  }
+
   // ---------- NGƯỜI VÀO PHÒNG ----------
-  join(code) {
+  // retries: số lần thử lại khi chưa thấy phòng (lúc vào trận, chủ phòng có thể mở lại phòng chậm hơn)
+  join(code, retries = 0) {
     code = String(code).trim();
     if (!isValidRoomCode(code)) {
       this.status('Mã phòng gồm 5 chữ số (VD: 48213).', 'error');
@@ -114,24 +141,37 @@ export class NetRoom {
       // Không có phản hồi trong 10 giây: coi như không vào được
       setTimeout(() => {
         if (!failed && !this.connected && this.peer === peer && !this.closed) {
+          if (retries > 0) { this.join(code, retries - 1); return; }
           this.status('Không vào được phòng (quá thời gian). Kiểm tra lại mã rồi thử lại.', 'error');
         }
       }, 10000);
     });
-    peer.on('error', (err) => { failed = true; this.status(describeError(err), 'error'); });
+    peer.on('error', (err) => {
+      failed = true;
+      if (err.type === 'peer-unavailable' && retries > 0 && !this.closed) {
+        this.status('Đang chờ chủ phòng...');
+        setTimeout(() => !this.closed && this.join(code, retries - 1), 1500);
+        return;
+      }
+      this.status(describeError(err), 'error');
+    });
   }
 
   // ---------- KÊNH DỮ LIỆU ----------
   attach(conn) {
     this.conn = conn;
+    this.opened = false;
     conn.on('open', () => {
+      if (this.conn !== conn) return;
+      this.opened = true;
       this.status(this.role === 'host' ? 'Bạn của bạn đã vào phòng!' : `Đã vào phòng ${this.code}!`, 'ok');
       this.startPing();
       this.onConnected?.();
     });
-    conn.on('data', (msg) => this.handle(msg));
-    conn.on('close', () => this.lost());
-    conn.on('error', () => this.lost());
+    conn.on('data', (msg) => { if (this.conn === conn) this.handle(msg); });
+    // Chỉ coi là mất kết nối khi đúng kênh đang dùng và kênh đó đã từng mở
+    conn.on('close', () => { if (this.conn === conn) this.lost(); });
+    conn.on('error', () => { if (this.conn === conn) this.lost(); });
   }
 
   handle(msg) {
@@ -161,9 +201,10 @@ export class NetRoom {
 
   lost() {
     if (this.closed) return;
-    const wasConnected = this.ping !== null || this.conn;
+    const wasConnected = this.opened;
     clearInterval(this.pingTimer);
     this.conn = null;
+    this.opened = false;
     this.ping = null;
     if (wasConnected) {
       this.status(this.role === 'host' ? 'Bạn của bạn đã rời phòng. Đang chờ người khác vào...' : 'Mất kết nối với chủ phòng.', 'error');
@@ -173,9 +214,10 @@ export class NetRoom {
 
   destroyPeer() {
     clearInterval(this.pingTimer);
+    this.conn = null;      // xoá trước để sự kiện 'close' của kênh cũ bị bỏ qua
+    this.opened = false;
     if (this.peer && !this.peer.destroyed) this.peer.destroy();
     this.peer = null;
-    this.conn = null;
   }
 
   close() {

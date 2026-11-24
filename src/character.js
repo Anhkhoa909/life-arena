@@ -158,6 +158,7 @@ export class RobloxCharacter {
   // Bị tướng ĐỊCH cõng đi (Hộ Vệ bắt cóc) thì không làm gì được; đồng đội cõng thì vẫn ra đòn được.
   get canAct() {
     if (this.carriedBy && this.carriedBy.team !== this.team) return false;
+    if (this.netControlled) return false; // máy khách: chủ phòng báo đang bị khống chế
     return !this.isDead && !this.status.isControlled;
   }
 
@@ -217,22 +218,27 @@ export class RobloxCharacter {
     }
   }
 
+  // Máy khách khi chơi qua mạng: chỉ VẼ theo chủ phòng, không tự tính sát thương / khống chế
+  get isPuppet() {
+    return !!this.world?.puppet;
+  }
+
   applyStun(duration, vfx = null) {
-    if (this.isDead) return;
+    if (this.isDead || this.isPuppet) return;
     this.interruptLeap();
     this.cancelActions();
     this.status.applyStun(duration, vfx);
   }
 
   pullTowards(targetPos, duration, stunDuration, vfx = null) {
-    if (this.isDead) return;
+    if (this.isDead || this.isPuppet) return;
     this.interruptLeap();
     this.cancelActions();
     this.status.pullTowards(targetPos, duration, stunDuration, vfx);
   }
 
   knockback(dir, force, upVelocity = 0) {
-    if (this.isDead) return;
+    if (this.isDead || this.isPuppet) return;
     // Đẩy nhẹ (đòn thường) không cắt được cú nhảy; đòn hất lên thì có
     if (this.isLeaping && upVelocity <= 0) return;
     this.interruptLeap();
@@ -241,7 +247,7 @@ export class RobloxCharacter {
   }
 
   knockup(upVelocity, stunDuration, vfx = null) {
-    if (this.isDead) return;
+    if (this.isDead || this.isPuppet) return;
     this.interruptLeap();
     this.cancelActions();
     this.status.knockup(upVelocity, stunDuration, vfx);
@@ -276,13 +282,14 @@ export class RobloxCharacter {
   }
 
   lockMobility(duration) {
+    if (this.isPuppet) return;
     this.mobilityLockTimer = Math.max(this.mobilityLockTimer, duration);
   }
 
   // --- LÀM CHẬM: giảm tốc chạy (không phải khống chế cứng, vẫn ra đòn được) ---
   // Bạo Quân trong Thánh Vực miễn (isUnstoppable). Hiệu ứng mạnh hơn / lâu hơn thì ghi đè.
   applySlow(ratio, duration) {
-    if (this.isDead || this.isUnstoppable) return;
+    if (this.isDead || this.isUnstoppable || this.isPuppet) return;
     if (this.slowTimer <= 0 || ratio >= this.slowRatio) this.slowRatio = ratio;
     this.slowTimer = Math.max(this.slowTimer, duration);
   }
@@ -310,12 +317,15 @@ export class RobloxCharacter {
   }
 
   // Có thể tung chiêu ngay bây giờ không (hồi chiêu, năng lượng, trạng thái)
+  // replaying: máy khách đang diễn lại chiêu chủ phòng đã xác nhận -> luôn cho phép
   canCast(key) {
+    if (this.replaying) return true;
     return this.canAct && !this.isBusy && this.getCooldown(key) <= 0 && this.hasManaFor(key);
   }
 
   // Bắt đầu tung chiêu: trừ năng lượng + đặt hồi chiêu
   beginCast(key) {
+    if (this.replaying) return true; // hồi chiêu / năng lượng do chủ phòng gửi sang
     if (!this.canCast(key)) return false;
     this.mana.spend(this.kit[key].manaCost);
     if (key === 'Z') this.cdZ = this.cdZMax;
@@ -326,7 +336,7 @@ export class RobloxCharacter {
 
   // --- NHẬN SÁT THƯƠNG ---
   takeDamage(amount, kind = 'taken', source = null) {
-    if (this.isDead) return 0;
+    if (this.isDead || this.isPuppet) return 0;
     const actual = this.health.damage(amount);
     if (source) this.lastDamageSource = source;
     if (actual > 0) {
@@ -864,6 +874,100 @@ export class RobloxCharacter {
 
     this.group.position.copy(this.position);
 
+    this.updateAnimations(dt);
+  }
+
+  // ========================================================
+  // MÁY KHÁCH (chơi qua mạng): tướng là "con rối" - vị trí, máu, hồi chiêu... theo chủ phòng.
+  // Chiêu & đòn đánh được diễn lại (replay) để vẽ hiệu ứng, không gây sát thương.
+  // ========================================================
+  applyNetState(s) {
+    if (!this.netTarget) {
+      // Máu chỉ đổi theo chủ phòng: tắt tự hồi máu phía máy khách
+      this.health.regen = 0;
+      this.health.outOfCombatRegen = 0;
+    }
+    this.netTarget = s;
+    if (s.dead && !this.isDead) {
+      this.isDead = true;
+      this.isLeaping = this.isDashing = this.isPunching = false;
+      this.castPoseTimer = 0;
+    } else if (!s.dead && this.isDead) {
+      this.isDead = false;
+      this.root.rotation.x = 0;
+      this.position.set(s.x, s.y, s.z); // hồi sinh: nhảy thẳng về nhà, không trượt
+      this.health.refill();
+      this.mana.refill();
+    }
+    if (s.hp < this.health.current) this.health.damage(this.health.current - s.hp);
+    else this.health.restore(s.hp - this.health.current);
+    this.mana.current = s.mp;
+    this.respawnTimer = s.rt;
+    this.cdZ = s.cd[0]; this.cdX = s.cd[1]; this.cdC = s.cd[2];
+    this.dashCooldown = s.dc;
+    if (s.ac > this.attackCooldown || s.ac === 0) this.attackCooldown = s.ac;
+    this.isMoving = s.moving;
+    this.isSprinting = s.sprint;
+    this.netControlled = s.ctl;
+    this.revealTimer = s.rv ? 0.2 : 0;
+    this.slowTimer = s.slow ? 0.2 : 0;
+    if (s.slow) this.slowRatio = s.slow;
+  }
+
+  puppetUpdate(dt, vfx, world) {
+    this.animTime += dt;
+    this.health.update(dt);
+    const s = this.netTarget;
+    if (this.isDead) {
+      this.updateSkills(dt, vfx, world, null);
+      this.root.rotation.x = THREE.MathUtils.lerp(this.root.rotation.x, -Math.PI / 2, 8.0 * dt);
+      this.group.position.copy(this.position);
+      return;
+    }
+    if (s) {
+      // Trượt mượt về vị trí chủ phòng; xa quá (tốc biến, hồi sinh, bị kéo) thì nhảy thẳng tới
+      const dx = s.x - this.position.x, dz = s.z - this.position.z;
+      if (dx * dx + dz * dz > 49) this.position.set(s.x, s.y, s.z);
+      else {
+        const k = Math.min(1, dt * 15);
+        this.position.x += dx * k;
+        this.position.z += dz * k;
+        this.position.y += (s.y - this.position.y) * k;
+      }
+      this.facingAngle = s.f;
+    }
+    if (this.castPoseTimer > 0) this.castPoseTimer = Math.max(0, this.castPoseTimer - dt);
+    if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) this.comboIndex = 0;
+    }
+    if (this.stompTimer > 0) { this.stompTimer -= dt; if (this.stompTimer <= 0) this.isStomping = false; }
+    if (this.roarTimer > 0) { this.roarTimer -= dt; if (this.roarTimer <= 0) this.isRoaring = false; }
+    if (this.isDashing) {
+      this.dashTimer -= dt;
+      if (vfx && Math.random() < 0.5) vfx.spawnDashGhost(this.root);
+      if (this.dashTimer <= 0) this.isDashing = false;
+    }
+    if (this.isLeaping) {
+      // Nhảy bổ: vị trí theo chủ phòng, ở đây chỉ chạy thời gian để tư thế & hiệu ứng tiếp đất đúng lúc
+      this.leapTimer += dt;
+      if (vfx && Math.random() < 0.6) vfx.spawnDashGhost(this.root);
+      if (this.leapTimer >= this.leapDuration) {
+        this.isLeaping = false;
+        soundFX.playGroundSlamImpact();
+        if (vfx) vfx.spawnSlamImpact(this.position.clone().setY(0), SKILLS.Z.radius);
+      }
+    }
+    this.isGrounded = this.position.y < 0.05 || this.isLeaping;
+    this.updateSkills(dt, vfx, world, null);
+
+    let diff = this.facingAngle - this.currentYaw;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    this.currentYaw += diff * Math.min(1.0, 22.0 * dt);
+    this.root.rotation.y = this.currentYaw;
+    this.group.position.copy(this.position);
     this.updateAnimations(dt);
   }
 
