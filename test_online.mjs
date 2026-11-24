@@ -25,7 +25,8 @@ const { ProjectileManager } = await import('./src/projectile.js');
 const { BotController } = await import('./src/bot.js');
 const { HealthPackManager } = await import('./src/healthPack.js');
 const { HostSync, GuestSync } = await import('./src/online.js');
-const { MAP, MATCH } = await import('./src/skillConfig.js');
+const { MAP, MATCH, GOLEM_SKILLS } = await import('./src/skillConfig.js');
+const GOLEM_C_DURATION = GOLEM_SKILLS.C.duration;
 const { horizontalDistance } = await import('./src/world.js');
 
 let passed = 0, failed = 0;
@@ -153,6 +154,152 @@ function playOnline(blueId, redId, seconds, { lagFrames = 2 } = {}) {
   }
   for (const team of ['blue', 'red']) maxHpErr = Math.max(maxHpErr, Math.abs(H[team].health.current - G[team].health.current));
   return { H, G, guest, host, errors, counts, casts, maxPosErr, avgPosErr: sumPosErr / Math.max(1, nPos), maxHpErr, minionMismatch };
+}
+
+// Cặp chủ phòng + khách nối trực tiếp (trễ 1 khung hình), tự bước từng khung hình
+function link(blueId, redId) {
+  const H = side(blueId, redId);
+  const G = side(blueId, redId);
+  const toGuest = [], toHost = [];
+  const host = new HostSync({
+    world: H.world, match: H.match, spawner: H.spawner, towers: H.towers, healthPacks: H.healthPacks,
+    projectiles: H.projectiles, champs: { blue: H.blue, red: H.red }, vfx: null, send: (m) => toGuest.push(JSON.stringify(m))
+  });
+  const guest = new GuestSync({
+    world: G.world, scene: G.scene, champs: { blue: G.blue, red: G.red }, me: G.red,
+    towers: G.towers, healthPacks: G.healthPacks, projectiles: G.projectiles, vfx: null, send: (m) => toHost.push(JSON.stringify(m))
+  });
+  const dt = 1 / 30;
+  const step = (frames = 1) => {
+    for (let i = 0; i < frames; i++) {
+      while (toHost.length) host.handle(JSON.parse(toHost.shift()));
+      host.applyRemoteInput(dt);
+      H.blue.update(dt, null, H.world, null);
+      H.red.update(dt, null, H.world, null);
+      H.projectiles.update(dt);
+      H.world.update(dt);
+      host.update(dt);
+      while (toGuest.length) guest.handle(JSON.parse(toGuest.shift()));
+      guest.update(dt);
+      G.world.update(dt);
+    }
+  };
+  // Đặt 2 tướng đối diện nhau giữa đường (cả 2 máy)
+  const place = (bz, rz) => {
+    for (const S of [H, G]) { S.blue.position.set(0, 0, bz); S.red.position.set(0, 0, rz); }
+    step(3);
+  };
+  return { H, G, host, guest, step, place };
+}
+
+// Hiệu ứng đang hiện trên một tướng (đếm đồ vật của chiêu)
+function visuals(c) {
+  return {
+    leap: c.isLeaping, stomp: c.isStomping, roar: c.isRoaring,
+    orbs: (c.orbs || []).map(o => o.type).join(','), recoil: !!c.recoil?.active,
+    spears: c.spears?.length || 0, sanctuary: !!c.sanctuary, sun: !!c.sun,
+    run: (c.runTimer || 0) > 0, boulders: c.boulders?.length || 0, shells: c.shells?.length || 0,
+    zone: !!c.zone, rains: c.rains?.length || 0, arrows: c.arrows?.length || 0,
+    marks: c.totalMarks ?? 0, effects: c.effects?.length || 0
+  };
+}
+// Chiêu -> dấu hiệu phải thấy trên con rối phía khách (v: lúc sau, b: ngay trước khi tung)
+const EXPECT = {
+  brawler: { Z: v => v.leap, X: v => v.stomp, C: v => v.roar },
+  mage: { Z: v => v.orbs.includes('shot'), X: v => v.orbs.includes('void'), C: v => v.orbs.includes('whiteout') },
+  tyrant: { Z: v => v.spears > 0, X: v => v.sanctuary, C: v => v.sun },
+  golem: { Z: v => v.run, X: v => v.boulders === 3, C: v => v.shells > 0 },
+  // Câu Hồn Tiễn: tên đang cắm biến mất + có hiệu ứng tên bay ngược về
+  archer: { Z: v => v.zone, X: (v, b) => b.marks > 0 && v.marks === 0 && v.effects > b.effects, C: v => v.rains > 0 }
+};
+// Bước từng khung hình, đạt nếu thấy dấu hiệu ở bất kỳ khung nào trong `frames` khung
+function seen(L, c, test, before, frames = 12) {
+  for (let i = 0; i < frames; i++) {
+    L.step(1);
+    if (test(visuals(c), before)) return true;
+  }
+  return false;
+}
+
+console.log('\n[Mạng] Từng chiêu của từng tướng hiện hiệu ứng bên khách');
+for (const id of IDS) {
+  // A. Chủ phòng tung (tướng phe Xanh)
+  {
+    const L = link(id, 'brawler');
+    L.place(10, 3);
+    const bad = [];
+    for (const k of ['Z', 'X', 'C']) {
+      const hc = L.H.blue;
+      hc.cdZ = hc.cdX = hc.cdC = 0; hc.mana.current = hc.mana.max; hc.castPoseTimer = 0;
+      if (id === 'archer' && k === 'X') {
+        // Cần tên cắm trước khi giật
+        for (let i = 0; i < 3; i++) { hc.attackCooldown = 0; hc.isPunching = false; hc.faceTowards(L.H.red.position); hc.punch(null, L.H.world); L.step(10); }
+        hc.castPoseTimer = 0;
+      }
+      const before = visuals(L.G.blue);
+      const ok = hc.castSkill(k, L.H.red.position.clone(), null, L.H.world, null);
+      if (!ok) bad.push(`${k}: chủ phòng không tung được`);
+      else if (!seen(L, L.G.blue, EXPECT[id][k], before)) bad.push(`${k}: khách không thấy (${JSON.stringify(visuals(L.G.blue))})`);
+      L.step(60);
+    }
+    check(`${id}: chủ phòng tung Z/X/C -> khách thấy hiệu ứng`, bad.length === 0, bad.join(' · '));
+  }
+  // B. Khách tung (tướng phe Đỏ, qua lệnh gửi chủ phòng)
+  {
+    const L = link('brawler', id);
+    L.place(3, -4);
+    const bad = [];
+    for (const k of ['Z', 'X', 'C']) {
+      const hc = L.H.red;
+      hc.cdZ = hc.cdX = hc.cdC = 0; hc.mana.current = hc.mana.max; hc.castPoseTimer = 0;
+      L.step(2); // khách nhận hồi chiêu = 0
+      if (id === 'archer' && k === 'X') {
+        for (let i = 0; i < 3; i++) { L.G.red.faceTowards(L.G.blue.position); L.G.red.attackCooldown = 0; L.G.red.punch(); L.step(12); }
+        hc.castPoseTimer = 0; L.step(1);
+      }
+      const before = visuals(L.G.red);
+      const sent = L.G.red.castSkill(k, L.G.blue.position.clone());
+      if (!sent) bad.push(`${k}: khách không gửi được lệnh`);
+      else if (!seen(L, L.G.red, EXPECT[id][k], before)) bad.push(`${k}: khách không thấy chiêu của mình (${JSON.stringify(visuals(L.G.red))})`);
+      L.step(60);
+    }
+    check(`${id}: khách tung Z/X/C -> thấy hiệu ứng của mình`, bad.length === 0, bad.join(' · '));
+  }
+}
+
+console.log('\n[Mạng] Trạng thái phụ');
+{
+  // Choáng: Đấu Sĩ chủ phòng Gầm Thét -> khách bị choáng, không ra đòn được
+  const L = link('brawler', 'mage');
+  L.place(5, 0);
+  L.H.blue.castSkill('C', null, null, L.H.world, null);
+  L.step(3);
+  check('khách bị choáng: thấy trạng thái choáng, không điều khiển được', L.G.red.netStunned && !L.G.red.canAct);
+  check('khách bị hất tung: thấy bay lên', L.G.red.position.y > 0.5, `(y: ${L.G.red.position.y.toFixed(2)})`);
+  L.step(60);
+  check('hết choáng thì điều khiển lại được', !L.G.red.netStunned && L.G.red.canAct);
+}
+{
+  // Bạo Quân bị khống chế lúc nạp Mặt Trời -> khách huỷ tia theo
+  const L = link('tyrant', 'brawler');
+  L.place(10, 5);
+  L.H.blue.castSkill('C', L.H.red.position.clone(), null, L.H.world, null);
+  L.step(5);
+  const had = !!L.G.blue.sun;
+  L.H.blue.applyStun(1, null);
+  L.step(3);
+  check('Mặt Trời bị ngắt bên chủ phòng -> khách cũng huỷ', had && !L.G.blue.sun);
+}
+{
+  // Hoá Đá: vỏ đá bọc cả 2 tướng bên khách và tan đúng lúc
+  const L = link('golem', 'archer');
+  L.place(5, 1);
+  L.H.blue.castSkill('C', null, null, L.H.world, null);
+  L.step(3);
+  const shells = L.G.blue.shells.length;
+  L.step(Math.ceil(30 * (GOLEM_C_DURATION + 0.3)));
+  check('Hoá Đá: khách thấy vỏ đá bọc cả 2 tướng', shells === 2, `(vỏ: ${shells})`);
+  check('Hoá Đá: vỏ đá tan khi hết thời gian', L.G.blue.shells.length === 0);
 }
 
 console.log('\n[Mạng] Trận đầy đủ: chủ phòng Đấu Sĩ (bot) vs khách Tiễn Nữ, trễ 2 khung hình');

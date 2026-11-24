@@ -197,9 +197,18 @@
 - **Lỗi tìm được khi chạy thử**: khách ngắt kết nối để vào trận trước khi chủ phòng kịp đọc tướng của khách → chủ phòng vào trận với `opp=null` (lệch tướng). Sửa: chốt tướng 2 bên ngay lúc bấm Bắt đầu.
 - Kiểm thử: `node test_online.mjs` **18/18** (chủ + khách chạy chung trong Node qua kênh JSON giả, trễ 2 khung hình: đủ 25 cặp tướng không lỗi, vị trí lệch TB 0.7m, máu / lính / tỉ số khớp). `test_skills` **330/330**, build OK. **2 trình duyệt Edge thật**: sảnh → phòng → chọn tướng → vào trận; khách giữ W đi đúng hướng, Z hiện vùng gió cả 2 máy, giữ chuột bắn trúng (chủ mất 1023 máu, 2 bên khớp máu & 4 tên cắm); khách thoát → bot thay.
 
+### 23. Chơi với bạn qua mạng – Bước 3: hiệu ứng chiêu phía khách
+- Rà từng tướng, sửa những gì phía khách thiếu (do khách không tự nhận khống chế):
+  - **Sao choáng** trên đầu tướng & lính bị choáng: ảnh chụp gửi thêm cờ choáng (`st`, bit 8 của lính), khách tự hiện / tắt sao.
+  - **Hoá Đá**: phía khách bọc vỏ đá mọi đơn vị trong vùng trừ ai miễn khống chế (Bạo Quân trong Thánh Vực); vỏ tan theo thời gian.
+  - **Mặt Trời Phán Xét bị ngắt** (Bạo Quân bị khống chế lúc nạp): chủ phòng gửi sự kiện `sunCancel`, khách huỷ tia theo (trước đây khách vẫn bắn tia).
+  - **Lính bị hất tung**: gửi thêm độ cao lính.
+- Test mới trong `test_online.mjs`: mỗi tướng × Z/X/C × (chủ phòng tung / khách tung) phải thấy đúng hiệu ứng bên khách (nhảy bổ, dậm đất, gầm thét, 3 loại cầu phép, giáo bay, Thánh Vực, mặt trời, cõng chạy, 3 viên đá, vỏ đá, vùng gió, tên bay ngược + mất tên cắm, mưa tên) + choáng / hất tung / hết choáng, huỷ mặt trời, vỏ đá bọc 2 tướng và tan đúng lúc. **Đã thử làm hỏng phần diễn lại → test báo lỗi** (test không "đạt cho có").
+- Kiểm thử: `test_online` **34/34** (chạy 2 lần), `test_skills` **330/330**, build OK. Edge thật (khách xem chủ phòng Hộ Vệ / Bạo Quân tung chiêu): đá lăn, vỏ đá + sao choáng, bị cõng trên lưng, Thánh Vực, mặt trời + vệt báo — không lỗi JS.
+
 ### Việc có thể làm tiếp
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
-- Kiểm tra kỹ hiệu ứng từng chiêu phía khách (bước 3) và rớt mạng / vào lại (bước 4).
+- Bước 4: rớt mạng giữa trận → cho khách vào lại (hiện tại: khách thoát thì bot thay, chủ phòng thoát thì khách mất kết nối).
 - Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.
 - Bot biết né chiêu định hướng (sẽ giảm lợi thế Pháp Sư trong giả lập).
 - Chơi thử 3 mức độ khó, chỉnh lại số nếu cần; cho bot chơi Pháp Sư.

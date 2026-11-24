@@ -54,6 +54,7 @@ function champState(c, opp) {
     cd: [r2(c.cdZ), r2(c.cdX), r2(c.cdC)], dc: r2(c.dashCooldown), ac: r2(c.attackCooldown),
     moving: c.isMoving, sprint: c.isSprinting,
     ctl: !c.isDead && (c.status.isControlled || (!!c.carriedBy && c.carriedBy.team !== c.team)),
+    st: !c.isDead && c.status.isStunned ? 1 : 0,
     rv: c.revealTimer > 0, slow: c.slowTimer > 0 ? c.slowRatio : 0,
     ext: extState(c, opp)
   };
@@ -113,6 +114,14 @@ export class HostSync {
       if (pre.ac <= 0 && c.attackCooldown > 0) this.emit({ e: 'fx', w: c.team, a: 'punch', f: pre.f, o: pre.o });
       return r;
     };
+    // Bạo Quân bị khống chế lúc đang nạp Mặt Trời: tia bị huỷ -> báo khách huỷ theo
+    if (c.removeSun) {
+      const removeSun = c.removeSun.bind(c);
+      c.removeSun = () => {
+        if (c.sun && !c.sun.fired) this.emit({ e: 'fx', w: c.team, a: 'sunCancel', f: r3(c.facingAngle) });
+        removeSun();
+      };
+    }
     const dash = c.dash.bind(c);
     c.dash = (...args) => {
       const was = c.isDashing;
@@ -186,7 +195,8 @@ export class HostSync {
       mn: this.spawner.minions.map(m => [
         m.netId, m.team === 'blue' ? 0 : 1, m.type === 'melee' ? 0 : 1,
         r2(m.position.x), r2(m.position.z), r3(m.facingAngle), Math.round(m.health.current),
-        (m.isMoving ? 1 : 0) | (m.lungeTimer > 0.2 ? 2 : 0) | (m.isDead ? 4 : 0)
+        (m.isMoving ? 1 : 0) | (m.lungeTimer > 0.2 ? 2 : 0) | (m.isDead ? 4 : 0) | (!m.isDead && m.status.isStunned ? 8 : 0),
+        r2(m.position.y)
       ]),
       hk: (this.healthPacks?.packs || []).map(p => (p.available ? 1 : 0))
     };
@@ -311,7 +321,7 @@ export class GuestSync {
 
     // Lính: tạo mới / cập nhật / xoá theo danh sách của chủ phòng
     const seen = new Set();
-    for (const [id, tb, ty, x, z, f, hp, fl] of s.mn) {
+    for (const [id, tb, ty, x, z, f, hp, fl, y = 0] of s.mn) {
       seen.add(id);
       let m = this.minions.get(id);
       if (!m) {
@@ -320,7 +330,7 @@ export class GuestSync {
         this.world.add(m);
         this.minions.set(id, m);
       }
-      m.applyNetState({ x, z, f, hp, moving: !!(fl & 1), lunge: !!(fl & 2), dead: !!(fl & 4) });
+      m.applyNetState({ x, y, z, f, hp, moving: !!(fl & 1), lunge: !!(fl & 2), dead: !!(fl & 4), stun: !!(fl & 8) });
     }
     for (const [id, m] of this.minions) {
       if (seen.has(id)) continue;
@@ -339,7 +349,9 @@ export class GuestSync {
   // Diễn lại hành động của tướng để vẽ hiệu ứng (không gây sát thương: world.puppet)
   replay(ev) {
     const c = this.champs[ev.w];
-    if (!c || c.isDead) return;
+    if (!c) return;
+    if (ev.a === 'sunCancel') { c.removeSun?.(); return; }
+    if (c.isDead) return;
     if (ev.o) { c.position.x = ev.o[0]; c.position.z = ev.o[1]; }
     c.facingAngle = c.currentYaw = ev.f;
     const orig = c.netOrig || c;
@@ -390,7 +402,7 @@ export class GuestSync {
   update(dt) {
     if (!this.state) return;
     for (const team of TEAMS) this.champs[team].puppetUpdate(dt, this.vfx, this.world);
-    for (const m of this.minions.values()) m.puppetUpdate(dt);
+    for (const m of this.minions.values()) m.puppetUpdate(dt, this.vfx);
     for (const t of this.towers) t.update(dt, this.world, null, this.me);
     this.healthPacks?.update(dt);
     this.projectiles.update(dt);

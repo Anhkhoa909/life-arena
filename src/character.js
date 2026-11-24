@@ -909,6 +909,7 @@ export class RobloxCharacter {
     this.isMoving = s.moving;
     this.isSprinting = s.sprint;
     this.netControlled = s.ctl;
+    this.netStunned = !!s.st;
     this.revealTimer = s.rv ? 0.2 : 0;
     this.slowTimer = s.slow ? 0.2 : 0;
     if (s.slow) this.slowRatio = s.slow;
@@ -918,6 +919,15 @@ export class RobloxCharacter {
     this.animTime += dt;
     this.health.update(dt);
     const s = this.netTarget;
+    // Sao choáng theo chủ phòng (phía khách không tự nhận khống chế)
+    if (this.netStunned && !this.isDead && !this.netStunFx && vfx) {
+      this.netStunFx = vfx.spawnStunStarsEffect(this.group);
+      this.netStunFx.group.position.y = this.status.starHeight;
+    }
+    if (this.netStunFx) {
+      if (!this.netStunned || this.isDead) { this.netStunFx.destroy(); this.netStunFx = null; }
+      else this.netStunFx.update(dt);
+    }
     if (this.isDead) {
       this.updateSkills(dt, vfx, world, null);
       this.root.rotation.x = THREE.MathUtils.lerp(this.root.rotation.x, -Math.PI / 2, 8.0 * dt);

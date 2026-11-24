@@ -144,8 +144,18 @@ export class Minion {
     if (s.dead && !this.isDead) { this.isDead = true; this.deathTimer = 1.0; }
   }
 
-  puppetUpdate(dt) {
+  puppetUpdate(dt, vfx = null) {
     const s = this.netTarget;
+    // Sao choáng theo chủ phòng
+    const stunned = !!s?.stun && !this.isDead;
+    if (stunned && !this.netStunFx && vfx) {
+      this.netStunFx = vfx.spawnStunStarsEffect(this.group);
+      this.netStunFx.group.position.y = this.status.starHeight;
+    }
+    if (this.netStunFx) {
+      if (!stunned) { this.netStunFx.destroy(); this.netStunFx = null; }
+      else this.netStunFx.update(dt);
+    }
     if (this.isDead) {
       this.root.rotation.x = THREE.MathUtils.lerp(this.root.rotation.x, -Math.PI / 2, 10 * dt);
       this.group.position.y -= dt * 1.2;
@@ -161,6 +171,7 @@ export class Minion {
       const k = Math.min(1, dt * 12);
       this.position.x += (s.x - this.position.x) * k;
       this.position.z += (s.z - this.position.z) * k;
+      this.position.y += ((s.y || 0) - this.position.y) * k; // bị hất tung
       this.facingAngle = s.f;
     }
     const moving = !!s?.moving;
@@ -320,6 +331,8 @@ export class Minion {
   dispose() {
     this.scene.remove(this.group);
     this.status.clear();
+    this.netStunFx?.destroy();
+    this.netStunFx = null;
     this.group.traverse(o => {
       if (o.isMesh) o.geometry.dispose();
     });

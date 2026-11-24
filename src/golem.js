@@ -394,7 +394,9 @@ export class StoneGolem extends RobloxCharacter {
       if (u.team !== this.team) u.takeDamage(cfg.damage, 'ult', this);
       if (u.isDead) continue;
       u.applyStun?.(cfg.duration, vfx);
-      if (u.isControlled || u.isStunned || u.status?.isStunned) {
+      // Máy khách (chơi qua mạng) không tự nhận choáng -> bọc đá theo luật: ai không miễn khống chế thì bị
+      const stoned = this.world?.puppet ? !u.isUnstoppable : (u.isControlled || u.isStunned || u.status?.isStunned);
+      if (stoned) {
         this.encase(u, cfg.duration);
         if (u.team !== this.team) this.markForTower(u, cfg.duration); // tượng đá giữa trụ: bắn thoải mái
       }
@@ -438,7 +440,9 @@ export class StoneGolem extends RobloxCharacter {
       const s = this.shells[i];
       s.timer -= dt;
       const u = s.unit;
-      const done = s.timer <= 0 || u.isDead || !(u.isControlled || u.isStunned || u.status?.isStunned);
+      // Máy khách: không có trạng thái choáng thật -> vỏ đá tan theo thời gian
+      const stunned = this.world?.puppet ? true : (u.isControlled || u.isStunned || u.status?.isStunned);
+      const done = s.timer <= 0 || u.isDead || !stunned;
       if (done) {
         this.scene.remove(s.shell);
         s.shell.material.dispose();
