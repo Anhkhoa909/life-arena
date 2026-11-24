@@ -279,6 +279,10 @@
 - Test mạng "chiêu & đòn đánh được diễn lại bên khách" lỗi lần 2 (fxCast 3, cần > 3): bot biết né nên ra chiêu ít hơn → trận thử 40s → **60s**, chạy 6 lần đều đạt.
 - `test_skills` **392/392** (8 test tên mới), `test_online` 39/39, build OK.
 
+### 32. Ô chiêu to hơn cho điện thoại / iPad
+- Nút cảm ứng (`body.device-mobile`) to hơn ~20%: đánh thường 100 → **112px**, Z/X 66 → **80px**, C 74 → **88px**, lướt 58 → **66px**; xếp lại vị trí để các nút cách nhau ≥ 12px, khung nút 330×280 → 350×270; chữ tên chiêu 9 → 10px.
+- Máy tính: ô chiêu rộng 66 → **82px** (tên chiêu Hán Việt dài như "Thiên Vương Phán Quyết").
+
 ### Việc có thể làm tiếp
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
 - Chủ phòng rớt mạng / chuyển tab → trận dừng cho cả hai (trận chạy trên máy chủ phòng). Mạng chặn kết nối trực tiếp → cần máy chủ trung chuyển (TURN).
