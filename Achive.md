@@ -162,9 +162,15 @@
 - **Hộ Vệ**: gờ mày đá, hàm vuông + miệng nứt sáng, đá trên đầu, nắm đấm đá khổng lồ, đá đầu gối, chân đá, rêu xanh.
 - **330/330 đạt**, build thành công; chụp cận từng tướng trên Edge headless, không lỗi JS.
 
+### 19. Hồi chiêu tối đa 8s cho mọi tướng
+- Bạo Quân: Thánh Vực 16 → **8s**, Mặt Trời Phán Xét 14 → **8s**. Hộ Vệ: Cõng Chạy 10 → **8s**, Hoá Đá 16 → **8s**.
+- Giờ không chiêu nào của 5 tướng hồi quá 8s.
+- Bù lại (người dùng chọn giảm thời lượng thay vì tăng hồi chiêu lên 9s): Thánh Vực giam 4 → **3s** (bị nhốt ~37% thời gian thay vì 50%), Hoá Đá 3 → **2.5s**.
+- **330/330 đạt** (chạy 3 lần ổn định).
+
 ### Việc có thể làm tiếp
 - Chơi thử Tiễn Nữ, chỉnh số (máu, sát thương, tầm giật) theo cảm nhận.
-- Hồi chiêu cũ vượt 8s: Bạo Quân X 16s / C 14s, Hộ Vệ C 16s — hỏi người dùng có muốn rút xuống không.
+- Chơi thử Bạo Quân / Hộ Vệ với hồi chiêu 8s mới.
 - Chơi thử 3 mức độ khó, chỉnh lại số nếu cần; cho bot chơi Pháp Sư.
 - Xem lại sát thương đấm thường của Đấu Sĩ.
 - Tăng hồi chiêu cuối; hệ thống lên cấp.

@@ -286,10 +286,10 @@ export const TYRANT_SKILLS = {
   // - Tướng địch ở trong vòng bị GIAM: vẫn đi lại & dùng chiêu, nhưng không ra khỏi vòng được
   //   và chiêu di chuyển (lướt, nhảy bổ, giật lùi, tốc biến) mất phần dịch chuyển.
   X: {
-    cooldown: 16.0,       // 12 -> 16 vì vòng giờ rất lớn và có thêm giam
+    cooldown: 8.0,        // 16 -> 8 (quy tắc hồi chiêu tối đa 8s)
     manaCost: 70,
     radius: 18.0,         // to bằng khu đấu luyện ở sảnh
-    duration: 4.0,
+    duration: 3.0,        // 4 -> 3: hồi chiêu còn 8s, giam 4s thì bị nhốt nửa trận
     damageBonus: 0.3      // +30% sát thương khi đứng trong vòng
   },
 
@@ -297,7 +297,7 @@ export const TYRANT_SKILLS = {
   // rồi bắn tia tử nhiệt thẳng theo hướng ngắm. Đang nạp thì đứng yên;
   // bị khống chế (ngoài Thánh Vực) thì tia bị huỷ.
   C: {
-    cooldown: 14.0,
+    cooldown: 8.0,        // 14 -> 8
     manaCost: 120,
     chargeTime: 1.0,      // thời gian nạp trước khi bắn (đối thủ kịp né)
     length: 26.0,         // chiều dài tia
@@ -345,7 +345,7 @@ export const GOLEM_SKILLS = {
   // ưu tiên đồng đội; không có đồng đội thì BẮT CÓC luôn tướng địch (không làm gì được,
   // trụ & lính phe mình ưu tiên bắn nó). Hoá Đá khi đang cõng: quăng xuống rồi hoá đá cả hai.
   Z: {
-    cooldown: 10.0,
+    cooldown: 8.0,        // 10 -> 8
     manaCost: 50,
     duration: 3.0,
     speedBonus: 0.6,      // +60% tốc độ chạy
@@ -372,10 +372,10 @@ export const GOLEM_SKILLS = {
   // CHIÊU CUỐI: HOÁ ĐÁ - hoá đá MỌI đơn vị trong vùng (kể cả bản thân) trong 3 giây.
   // Bị hoá đá thì không hành động được nhưng VẪN nhận sát thương (lính / trụ vẫn đánh vào).
   C: {
-    cooldown: 16.0,
+    cooldown: 8.0,        // 16 -> 8
     manaCost: 100,
     radius: 9.0,
-    duration: 3.0,
+    duration: 2.5,        // 3 -> 2.5: hồi chiêu còn 8s
     damage: 150           // sát thương nhẹ lên kẻ địch
   },
 
