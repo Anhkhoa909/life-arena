@@ -287,7 +287,7 @@ export const TYRANT_SKILLS = {
   // - Tướng địch ở trong vòng bị GIAM: vẫn đi lại & dùng chiêu, nhưng không ra khỏi vòng được
   //   và chiêu di chuyển (lướt, nhảy bổ, giật lùi, tốc biến) mất phần dịch chuyển.
   X: {
-    cooldown: 8.0,        // 16 -> 8 (quy tắc hồi chiêu tối đa 8s)
+    cooldown: 10.0,       // 16 -> 8 -> 10: ngoại lệ của quy tắc 8s (người dùng chọn, giảm sức mạnh Bạo Quân)
     manaCost: 70,
     radius: 18.0,         // to bằng khu đấu luyện ở sảnh
     duration: 3.0,        // 4 -> 3: hồi chiêu còn 8s, giam 4s thì bị nhốt nửa trận

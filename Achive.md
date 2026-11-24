@@ -176,6 +176,7 @@
 - **Đã chốt (người dùng duyệt)**: Gầm Thét 22 → **12m**; Pháp Sư máu 3000 → **2500**; Bạo Quân máu 2000 → **2500**. Sau chỉnh (Khó): Pháp Sư 74%, Đấu Sĩ 57%, Hộ Vệ 54%, Bạo Quân 30%, Tiễn Nữ 26%. (Thường): Tiễn Nữ 66%, Pháp Sư 53%, Bạo Quân 48%, Hộ Vệ 39%, Đấu Sĩ 22%.
 - Nhận xét: kết quả đảo chiều mạnh theo độ khó (Đấu Sĩ 57% → 22%, Tiễn Nữ 26% → 66%) → **kỹ năng bot quyết định nhiều hơn chỉ số**. Bot không biết né chiêu → tướng có chiêu định hướng (Pháp Sư) được lợi. Chỉ dùng làm tham khảo, chơi thật mới chốt.
 - Test Gầm Thét đặt hình nhân theo `SKILLS.C.radius` thay vì số cứng. **330/330 đạt**.
+- **Phản hồi chơi thật của người dùng**: Bạo Quân trước đây chết rất nhanh nhưng giúp người dùng thắng rất nhiều → bot chơi Bạo Quân dở hơn người nhiều (đứng tụ sáng trong tầm bắn, không dùng Phi Giáo khi gặp Đấu Sĩ). Người dùng chọn: **Thánh Vực hồi 8 → 10s** (ngoại lệ của quy tắc 8s, giảm ~15% sức mạnh), giữ máu 2500.
 
 ### Việc có thể làm tiếp
 - Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.
