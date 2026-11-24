@@ -1067,7 +1067,7 @@ console.log('\n[Bạo Quân] C - Mặt Trời Phán Xét: nạp rồi bắn tia'
   const offLine = world.add(new RobloxCharacter(scene, { team: 'red' }));
   const behind = world.add(new RobloxCharacter(scene, { team: 'red' }));
   inLine.position.set(0, 0, -(TC.length - 3));
-  offLine.position.set(TC.width + 4, 0, -10);
+  offLine.position.set(TC.widthNear + 3, 0, -3);   // lệch ngang ở gần: tia còn hẹp
   behind.position.set(0, 0, 6);
   check('tung được C', ty.castSkill('C', new THREE.Vector3(0, 0, -30), null, world, null));
   check('đang nạp thì chưa gây sát thương', inLine.health.current === CHAMPION.maxHp);
@@ -1081,6 +1081,28 @@ console.log('\n[Bạo Quân] C - Mặt Trời Phán Xét: nạp rồi bắn tia'
   check('sau lưng không sao', behind.health.current === CHAMPION.maxHp);
   runTy(ty, world, TC.beamDuration + 0.1);
   check('dọn sạch hiệu ứng', ty.sun === null && ty.effects.length === 0);
+}
+
+console.log('\n[Bạo Quân] C - tia hình loa, nạp thì làm chậm & khoá lướt');
+{
+  const { scene, world, ty } = tyrantArena();
+  const farWide = world.add(new RobloxCharacter(scene, { team: 'red' }));  // xa & lệch nhiều: tia đã toả rộng
+  const nearWide = world.add(new RobloxCharacter(scene, { team: 'red' })); // gần & lệch cùng khoảng: tia còn hẹp
+  const lateral = TC.widthFar / 2 - 1.5;
+  farWide.position.set(lateral, 0, -(TC.length - 2));
+  nearWide.position.set(lateral, 0, -3);
+  ty.castSkill('C', new THREE.Vector3(0, 0, -30), null, world, null);
+  runTy(ty, world, 0.1);
+  check(`đang nạp: kẻ địch trong vệt sáng chậm ${TC.chargeSlow * 100}%`, farWide.isSlowed && Math.abs(farWide.slowFactor - (1 - TC.chargeSlow)) < 1e-9);
+  check('đang nạp: kẻ địch trong vệt sáng không lướt được', farWide.isMobilityLocked && (farWide.dash(new THREE.Vector3(1, 0, 0), null), !farWide.isDashing));
+  check('ngoài vệt sáng: không bị chậm', !nearWide.isSlowed && !nearWide.isMobilityLocked);
+  farWide.position.set(TC.widthFar + 6, 0, -(TC.length - 2)); // chạy ra khỏi vệt
+  runAll(world, [ty, farWide, nearWide], 0.2);
+  check('chạy ra khỏi vệt sáng thì hết chậm ngay', !farWide.isSlowed && !farWide.isMobilityLocked);
+  farWide.position.set(lateral, 0, -(TC.length - 2));
+  runTy(ty, world, TC.chargeTime);
+  check(`tia toả rộng ở xa: trúng mục tiêu lệch ${lateral.toFixed(1)}m`, farWide.health.current === CHAMPION.maxHp - TC.damage);
+  check('ở gần tia còn hẹp: lệch cùng khoảng thì trượt', nearWide.health.current === CHAMPION.maxHp);
 }
 
 console.log('\n[Bạo Quân] C - bị khống chế lúc nạp thì huỷ tia');

@@ -213,7 +213,16 @@
 5. **Khách tải lại trang giữa trận bị kẹt "Đang vào trận"** (bot đã thay, chủ phòng không gửi gì): khách vào lại → bot trả quyền, chủ phòng `resume()` gửi ngay ảnh chụp, xoá thao tác cũ, báo "BẠN CỦA BẠN ĐÃ QUAY LẠI!".
 - 5 test mới; **chạy trên code cũ thì 3 test báo lỗi, 2 test làm chương trình dừng** → lỗi có thật, test bắt được. `test_online` **39/39**, `test_skills` **330/330**, build OK. Edge thật: khách tải lại trang giữa trận → vào lại, điều khiển tiếp bình thường.
 
+### 25. Bạo Quân: Mặt Trời Phán Xét làm lại (người dùng: chơi người với người khó trúng)
+- Phân tích: tia thẳng rộng 7m, đối thủ chỉ cần bước ngang 4.6m (~0.5s) trong khi nạp 1s + có vệt báo → người chơi biết né thì gần như không bao giờ trúng; Thánh Vực không giúp (trong vòng vẫn chạy ngang được).
+- Theo ý người dùng:
+  - **Tia hình loa "bắn xa, siêu to"**: dài 26 → **34m**, rộng **4m ở gần → 18m ở cuối**; vệt báo, vùng ngắm (kiểu chỉ báo mới `cone`) và tia sáng (hình nón cụt khổng lồ) đều hình loa.
+  - **Lúc nạp 1s**: kẻ địch đứng trong vệt sáng bị **chậm 50%** và **không lướt / nhảy / tốc biến** được; chạy ra khỏi vệt thì hết ngay.
+  - **Giảm sát thương**: 1400 → **1200** (siêu buff ×2.5 = **3000**, thêm Thánh Vực +30% = **3900**).
+- Test mới: làm chậm + khoá lướt khi đứng trong vệt, ra khỏi vệt thì hết, tia toả rộng trúng mục tiêu lệch xa ở cuối nhưng ở gần thì trượt. `test_skills` **336/336**, `test_online` 39/39, build OK; ảnh Edge: vùng ngắm, vệt nạp, tia đều hình loa.
+
 ### Việc có thể làm tiếp
+- Chơi thử Mặt Trời Phán Xét mới với người thật: có quá mạnh không (gần như chắc trúng ở tầm xa).
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
 - Chủ phòng rớt mạng / chuyển tab → trận dừng cho cả hai (trận chạy trên máy chủ phòng). Mạng chặn kết nối trực tiếp → cần máy chủ trung chuyển (TURN).
 - Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.

@@ -4,6 +4,7 @@ import { TYRANT_SKILLS, TYRANT_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
 import { box, stdMat, addFace, addBoots, addCuffs } from './modelParts.js';
+import { trapezoid } from './indicators.js';
 
 // ========================================================
 // TƯỚNG 3: THIÊN CUNG BẠO QUÂN (sát thủ, chạy nhanh gấp 1.5 lần)
@@ -654,9 +655,8 @@ export class SunTyrant extends RobloxCharacter {
     this.scene.add(sunGroup);
     corona.lookAt(sunPos.clone().add(dir)); // vành sáng vuông góc với hướng bắn
 
-    // Vệt báo trước trên mặt đất (để đối thủ kịp né)
-    const telegraph = new THREE.Mesh(new THREE.PlaneGeometry(cfg.width, cfg.length), glowMat(GOLD, 0.15));
-    telegraph.geometry.translate(0, cfg.length / 2, 0);
+    // Vệt báo trước trên mặt đất hình loa (đúng vùng tia sẽ quét)
+    const telegraph = new THREE.Mesh(new THREE.ShapeGeometry(trapezoid(cfg.widthNear, cfg.widthFar, cfg.length)), glowMat(GOLD, 0.15));
     telegraph.rotation.order = 'YXZ';
     telegraph.rotation.y = Math.atan2(dir.x, dir.z);
     telegraph.rotation.x = Math.PI / 2;
@@ -670,6 +670,18 @@ export class SunTyrant extends RobloxCharacter {
     return true;
   }
 
+  // Vị trí pos (bán kính thân r) có nằm trong vùng tia hình loa không
+  inBeam(origin, dir, pos, r) {
+    const cfg = TYRANT_SKILLS.C;
+    const to = new THREE.Vector3(pos.x - origin.x, 0, pos.z - origin.z);
+    const along = to.dot(dir);
+    if (along < -r || along > cfg.length + r) return false;
+    const k = THREE.MathUtils.clamp(along / cfg.length, 0, 1);
+    const half = (cfg.widthNear + (cfg.widthFar - cfg.widthNear) * k) / 2;
+    const lateral = Math.abs(to.x * dir.z - to.z * dir.x);
+    return lateral <= half + r;
+  }
+
   updateSun(dt, vfx, targets, camera) {
     const s = this.sun;
     if (!s || s.fired) return;
@@ -679,6 +691,14 @@ export class SunTyrant extends RobloxCharacter {
     s.sunGroup.scale.setScalar(SUN_MIN + (SUN_MAX - SUN_MIN) * t * t);
     s.corona.rotateZ(dt * 6);
     s.telegraph.material.opacity = 0.12 + 0.25 * t + 0.08 * Math.sin(this.animTime * 25);
+
+    // Kẻ địch đứng trong vệt sáng lúc nạp: chậm & không lướt được (ra khỏi vệt thì hết ngay)
+    for (const u of this.getSkillTargets(targets)) {
+      if (!this.inBeam(s.origin, s.dir, u.position, u.hitRadius ?? CHAMPION.hitRadius)) continue;
+      u.applySlow?.(cfg.chargeSlow, 0.12);
+      if (cfg.chargeLock) u.lockMobility?.(0.12);
+    }
+
     if (t >= 1) this.fireBeam(vfx, targets, camera);
   }
 
@@ -692,19 +712,14 @@ export class SunTyrant extends RobloxCharacter {
     const damage = this.beamDamage();
     if (empowered) this.radiance = 0;
 
-    // Sát thương 1 lần: hình chữ nhật dài cfg.length, rộng cfg.width phía trước
-    const side = new THREE.Vector3(s.dir.z, 0, -s.dir.x);
+    // Sát thương 1 lần: vùng hình loa phía trước
     for (const target of this.getSkillTargets(targets)) {
-      const to = new THREE.Vector3(target.position.x - s.origin.x, 0, target.position.z - s.origin.z);
-      const r = target.hitRadius ?? CHAMPION.hitRadius;
-      const along = to.dot(s.dir);
-      const lateral = Math.abs(to.dot(side));
-      if (along < -r || along > cfg.length + r || lateral > cfg.width / 2 + r) continue;
+      if (!this.inBeam(s.origin, s.dir, target.position, target.hitRadius ?? CHAMPION.hitRadius)) continue;
       target.takeDamage(damage, 'ult', this);
       if (vfx) vfx.spawnHitSparks(target.position.clone().setY(2.5));
     }
 
-    // Tia sáng: từ mặt trời tới cuối đường bắn
+    // Tia sáng hình loa khổng lồ: nhỏ ở mặt trời, toả to dần tới cuối đường bắn
     const from = s.sunGroup.position.clone();
     const to = s.origin.clone().addScaledVector(s.dir, cfg.length).setY(1.2);
     const seg = to.clone().sub(from);
@@ -712,11 +727,14 @@ export class SunTyrant extends RobloxCharacter {
     const mid = from.clone().addScaledVector(seg, 0.5);
     const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), seg.clone().normalize());
 
-    const beamCore = new THREE.Mesh(cylGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthWrite: false }));
-    const beamGlow = new THREE.Mesh(cylGeo, glowMat(empowered ? 0xff9d00 : GOLD, 0.6));
-    // Tia siêu buff: lõi trắng dày hơn, quầng cam rực; quầng ngoài vẫn khớp vùng trúng
-    const coreR = cfg.width * (empowered ? 0.36 : 0.22);
-    for (const [m, rad] of [[beamCore, coreR], [beamGlow, cfg.width * 0.55]]) {
+    // Hình nón cụt: đáy trên (+Y, phía cuối tia) to, đáy dưới (phía mặt trời) nhỏ
+    const farR = cfg.widthFar / 2, nearR = cfg.widthNear / 2;
+    const coneGeo = new THREE.CylinderGeometry(1, nearR / farR, 1, 24, 1, true);
+    const beamCore = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide }));
+    const beamGlow = new THREE.Mesh(coneGeo, glowMat(empowered ? 0xff9d00 : GOLD, 0.6));
+    // Lõi trắng bên trong (siêu buff: lõi dày hơn, quầng cam rực); quầng ngoài khớp vùng trúng
+    const coreR = farR * (empowered ? 0.55 : 0.35);
+    for (const [m, rad] of [[beamCore, coreR], [beamGlow, farR]]) {
       m.position.copy(mid);
       m.quaternion.copy(quat);
       m.scale.set(rad, len, rad);

@@ -18,6 +18,17 @@ function flat(mesh, y = 0) {
   return mesh;
 }
 
+// Hình thang dọc trục +Y: đáy nhỏ ở y = 0, đáy lớn ở y = length (xoay +90° quanh X -> trải về +Z)
+export function trapezoid(widthNear, widthFar, length) {
+  const s = new THREE.Shape();
+  s.moveTo(-widthNear / 2, 0);
+  s.lineTo(widthNear / 2, 0);
+  s.lineTo(widthFar / 2, length);
+  s.lineTo(-widthFar / 2, length);
+  s.closePath();
+  return s;
+}
+
 function mat(color, opacity, extra = {}) {
   return new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity, depthWrite: false, ...extra });
 }
@@ -96,6 +107,23 @@ export class SkillIndicatorManager {
         spot.position.z = offset - (spec.blinkGap ?? 1);
         part.lineGroup.add(spot);
       }
+      root.add(part.lineGroup);
+    }
+
+    if (spec.type === 'cone') {
+      // Hình loa (hình thang): hẹp widthNear ở sát người, rộng widthFar ở cuối tầm
+      part.lineGroup = new THREE.Group();
+      const shape = trapezoid(spec.widthNear, spec.widthFar, spec.length);
+      const fill = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat(col.fill, 0.38));
+      fill.rotation.x = Math.PI / 2;
+      part.lineGroup.add(fill);
+      const edge = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(shape.getPoints()),
+        new THREE.LineBasicMaterial({ color: col.edge, transparent: true, opacity: 0.9 })
+      );
+      edge.rotation.x = Math.PI / 2;
+      edge.position.y = 0.01;
+      part.lineGroup.add(edge);
       root.add(part.lineGroup);
     }
 

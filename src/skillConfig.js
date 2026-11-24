@@ -297,14 +297,19 @@ export const TYRANT_SKILLS = {
   // CHIÊU CUỐI: MẶT TRỜI PHÁN XÉT - triệu hồi mặt trời vàng sau lưng, nạp năng lượng
   // rồi bắn tia tử nhiệt thẳng theo hướng ngắm. Đang nạp thì đứng yên;
   // bị khống chế (ngoài Thánh Vực) thì tia bị huỷ.
+  // Tia hình LOA: hẹp ở gần, toả rộng dần ra xa (ý tưởng người dùng: "bắn xa, siêu to").
+  // Trong lúc nạp, kẻ địch đứng trong vệt báo bị chậm & không lướt được (người chơi thật né quá dễ).
   C: {
     cooldown: 8.0,        // 14 -> 8
     manaCost: 120,
-    chargeTime: 1.0,      // thời gian nạp trước khi bắn (đối thủ kịp né)
-    length: 26.0,         // chiều dài tia
-    width: 7.0,           // bề rộng tia (4 -> 7: tia quá dẹt, khó bắn trúng)
-    damage: 1400,
-    beamDuration: 0.45    // tia hiện trên màn hình bao lâu (chỉ gây sát thương 1 lần)
+    chargeTime: 1.0,      // thời gian nạp trước khi bắn
+    length: 34.0,         // chiều dài tia (26 -> 34)
+    widthNear: 4.0,       // bề rộng ở sát Bạo Quân
+    widthFar: 18.0,       // bề rộng ở cuối tia (trước đây tia thẳng rộng 7m)
+    chargeSlow: 0.5,      // kẻ địch trong vệt báo lúc nạp: chậm 50% ...
+    chargeLock: true,     // ... và không lướt / nhảy / tốc biến được
+    damage: 1200,         // 1400 -> 1200 (siêu buff x2.5 = 3000; thêm Thánh Vực = 3900)
+    beamDuration: 0.5     // tia hiện trên màn hình bao lâu (chỉ gây sát thương 1 lần)
   },
 
   // ĐÁNH THƯỜNG (M1): đâm giáo - tầm dài hơn đấm, nhịp nhanh hơn
@@ -325,7 +330,7 @@ export const TYRANT_SKILLS = {
     hitLossLevels: 1,     // đang tụ mà bị trúng đòn thì mất bao nhiêu bậc
     decayDelay: 4.0,      // thôi tụ bao lâu thì hào quang bắt đầu tắt
     decayPerSecond: 1,    // mỗi giây sau đó mất bao nhiêu bậc
-    ultMultiplier: 2.5    // sát thương chiêu C khi đủ bậc 4 (1400 -> 3500)
+    ultMultiplier: 2.5    // sát thương chiêu C khi đủ bậc 4 (1200 -> 3000)
   }
 };
 
@@ -511,7 +516,7 @@ export const CHAMPIONS = {
     skills: {
       Z: { name: 'Phi Giáo', desc: 'Phi giáo, trúng thì tốc biến tới & phi thêm 1 lần', indicator: { type: 'line', length: TYRANT_SKILLS.Z.range, width: TYRANT_SKILLS.Z.hitRadius * 2 } },
       X: { name: 'Thánh Vực', desc: `Vòng sáng lớn: giam địch trong vòng (vô hiệu chiêu di chuyển); bản thân miễn khống chế, +${Math.round(TYRANT_SKILLS.X.damageBonus * 100)}% sát thương`, indicator: { type: 'circle', radius: TYRANT_SKILLS.X.radius } },
-      C: { name: 'Mặt Trời Phán Xét', desc: 'Nạp mặt trời sau lưng, bắn tia tử nhiệt', indicator: { type: 'line', length: TYRANT_SKILLS.C.length, width: TYRANT_SKILLS.C.width } }
+      C: { name: 'Mặt Trời Phán Xét', desc: `Nạp mặt trời sau lưng (kẻ địch trong vệt sáng chậm ${Math.round(TYRANT_SKILLS.C.chargeSlow * 100)}%, không lướt được), bắn tia tử nhiệt toả rộng ${TYRANT_SKILLS.C.length}m`, indicator: { type: 'cone', length: TYRANT_SKILLS.C.length, widthNear: TYRANT_SKILLS.C.widthNear, widthFar: TYRANT_SKILLS.C.widthFar } }
     }
   },
   golem: {
