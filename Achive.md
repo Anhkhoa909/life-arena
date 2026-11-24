@@ -52,7 +52,8 @@
 ## Ngày 24/11/2026
 
 ### 7. Git
-- Đã `git init` (nhánh `main`), thêm `.gitignore` và `.gitattributes` (giữ LF). **Chưa có commit**: máy chưa cấu hình `user.name` / `user.email`.
+- Đã `git init` (nhánh `main`), thêm `.gitignore` và `.gitattributes` (giữ LF).
+- Commit đầu tiên `b4b2ebd` (24/11/2026), danh tính đặt riêng cho repo này (`git config user.name/user.email`, không phải `--global`).
 
 ### 8. Độ khó bot (Dễ / Thường / Khó)
 - Bot cũ quá mạnh: phản xạ 0.18s, X choáng xong là nối C gần như 100% (khoá cứng người chơi), chiêu cách nhau 0.6–1.1s.
@@ -136,7 +137,6 @@
 - Kiểm thử: **278/278 đạt** (11 test mới, chạy 3 lần ổn định); build thành công. Trận thật trên Edge headless (mức Khó, người chơi đứng im): bot Hộ Vệ bắt cóc → khiêng về sát trụ đỏ → hoá đá → hạ gục; bot Bạo Quân tụ tới bậc 3 trong 2.5s, áp sát thì Thánh Vực + tia C → hạ gục trong ~5s.
 
 ### Việc có thể làm tiếp
-- Cấu hình danh tính git và tạo commit mốc đầu.
 - Chơi thử 3 mức độ khó, chỉnh lại số nếu cần; cho bot chơi Pháp Sư.
 - Xem lại sát thương đấm thường của Đấu Sĩ.
 - Tăng hồi chiêu cuối; hệ thống lên cấp.
