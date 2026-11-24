@@ -178,7 +178,17 @@
 - Test Gầm Thét đặt hình nhân theo `SKILLS.C.radius` thay vì số cứng. **330/330 đạt**.
 - **Phản hồi chơi thật của người dùng**: Bạo Quân trước đây chết rất nhanh nhưng giúp người dùng thắng rất nhiều → bot chơi Bạo Quân dở hơn người nhiều (đứng tụ sáng trong tầm bắn, không dùng Phi Giáo khi gặp Đấu Sĩ). Người dùng chọn: **Thánh Vực hồi 8 → 10s** (ngoại lệ của quy tắc 8s, giảm ~15% sức mạnh), giữ máu 2500.
 
+### 21. Chơi với bạn qua mạng – Bước 1: phòng 5 chữ số
+- Người dùng đã đưa game lên **Netlify**. Không làm đăng nhập (chưa có gì cần gắn tài khoản); thay bằng **mã phòng 5 số** (ý tưởng người dùng).
+- Thư viện `peerjs@1.5.4`: 2 trình duyệt nối thẳng (WebRTC); máy chủ PeerJS công cộng miễn phí chỉ để tìm nhau bằng mã → không cần tự thuê máy chủ, chạy được trên Netlify.
+- `src/net.js` (`NetRoom`): `create()` tạo mã ngẫu nhiên 10000–99999 (trùng thì tự đổi mã, thử 5 lần), `join(mã)`; đo ping mỗi giây; phòng 1v1 từ chối người thứ 3; lỗi báo tiếng Việt (sai mã, mất mạng, quá 10s).
+- Sảnh: nút **Vào trận (VS BOT)** và **Với bạn (MÃ PHÒNG)** xếp cạnh nhau; bảng Sảnh đưa lên trên bảng hướng dẫn (trước đây 5 tướng đẩy nút xuống dưới mép màn hình 720px); cột trái tự cuộn khi màn thấp.
+- Bảng **Phòng đấu**: Tạo phòng (hiện mã to) / Vào phòng (ô nhập chỉ nhận số, Enter để vào), trạng thái + độ trễ mạng.
+- Kiểm thử: 2 trình duyệt Edge thật qua máy chủ PeerJS: tạo phòng → nhập mã → cả hai "đã kết nối", ping 2–5 ms; sai mã báo "Không tìm thấy phòng"; khách rời thì chủ phòng thấy "đã rời phòng". **330/330 đạt**, build thành công.
+- **Chưa làm (bước 2–4)**: vào trận cùng nhau (chủ phòng chạy trận, khách gửi thao tác & nhận trạng thái ~20 lần/giây), đồng bộ chiêu & hiệu ứng 5 tướng, xử lý rớt mạng.
+
 ### Việc có thể làm tiếp
+- Chơi với bạn – bước 2: hai người cùng vào trận, di chuyển + đánh thường.
 - Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.
 - Bot biết né chiêu định hướng (sẽ giảm lợi thế Pháp Sư trong giả lập).
 - Chơi thử 3 mức độ khó, chỉnh lại số nếu cần; cho bot chơi Pháp Sư.

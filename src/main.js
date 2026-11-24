@@ -23,6 +23,7 @@ import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
 import { HealthPackManager } from './healthPack.js';
+import { NetRoom } from './net.js';
 import { CHAMPIONS, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY, BOT_CHAMPION_POOL } from './skillConfig.js';
 
 // --- CHẾ ĐỘ: sảnh luyện tập (mặc định) hoặc trận 1v1 (?mode=1v1) ---
@@ -395,6 +396,54 @@ window.addEventListener('keydown', (e) => {
   if (!matchSetup?.classList.contains('show')) return;
   if (e.code === 'Escape') closeMatchSetup();
   if (e.code === 'Enter') gotoMode('match', matchChamp);
+});
+
+// --- CHƠI VỚI BẠN: tạo phòng / nhập mã 5 số (bước 1: nối 2 máy + đo ping) ---
+const onlineSetup = $('online-setup');
+let netRoom = null;
+function setOnlineStatus(text, kind = 'wait') {
+  const el = $('on-status');
+  if (!el) return;
+  el.textContent = text;
+  el.className = `on-status ${kind}`;
+}
+function newNetRoom() {
+  netRoom?.close();
+  netRoom = new NetRoom();
+  window.__net = netRoom;
+  netRoom.onStatus = (text, kind) => {
+    setOnlineStatus(text, kind);
+    if (netRoom.code && netRoom.role === 'host') setText($('on-code'), netRoom.code);
+  };
+  netRoom.onPing = (ms) => setText($('on-ping'), `Độ trễ mạng: ${ms} ms${ms > 150 ? ' (hơi cao)' : ''}`);
+  netRoom.onDisconnected = () => setText($('on-ping'), '');
+  return netRoom;
+}
+function openOnlineSetup() {
+  onlineSetup?.classList.add('show');
+  input.enabled = false;
+  input.cancelAiming();
+}
+function closeOnlineSetup() {
+  onlineSetup?.classList.remove('show');
+  input.enabled = true;
+  netRoom?.close();
+  netRoom = null;
+  setText($('on-code'), '– – – – –');
+  setText($('on-ping'), '');
+  setOnlineStatus('Một người tạo phòng, người kia nhập mã để vào.');
+}
+$('online-btn')?.addEventListener('click', (e) => { e.stopPropagation(); openOnlineSetup(); });
+$('on-close')?.addEventListener('click', closeOnlineSetup);
+$('on-create')?.addEventListener('click', () => newNetRoom().create());
+const onInput = $('on-input');
+const joinRoom = () => newNetRoom().join(onInput.value);
+$('on-join')?.addEventListener('click', joinRoom);
+onInput?.addEventListener('input', () => { onInput.value = onInput.value.replace(/\D/g, '').slice(0, 5); });
+onInput?.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter' || e.code === 'NumpadEnter') joinRoom(); });
+onlineSetup?.addEventListener('mousedown', (e) => e.stopPropagation());
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && onlineSetup?.classList.contains('show')) closeOnlineSetup();
 });
 
 // Chớp trắng màn hình khi chiêu cuối Xóa Trắng phát nổ gần người chơi

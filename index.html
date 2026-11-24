@@ -223,12 +223,16 @@
       top: 20px;
       left: 20px;
       width: 360px;
+      max-height: calc(100% - 40px); /* màn thấp: cuộn thay vì tràn ra ngoài */
+      overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 10px;
       z-index: 70;
     }
     #left-column > #guide-overlay { position: static; max-width: none; }
+    #left-column > #lobby-panel { order: -1; } /* sảnh (chọn tướng, vào trận) luôn ở trên, hướng dẫn ở dưới */
+    #left-column { scrollbar-width: thin; scrollbar-color: rgba(95, 227, 255, 0.35) transparent; }
 
     #lobby-panel {
       display: flex;
@@ -371,6 +375,45 @@
       .ms-row { flex-direction: column; align-items: stretch; gap: 6px; }
       .ms-actions .btn-primary { min-width: 0; flex: 1; }
     }
+
+    /* CHƠI VỚI BẠN: PHÒNG 5 SỐ */
+    /* 2 nút chính xếp cạnh nhau: chữ to ở trên, nhãn nhỏ ở dưới */
+    .lb-actions { display: flex; gap: 8px; margin: 6px 0 2px; }
+    .lb-actions .btn-primary { flex: 1 1 0; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; }
+    .lb-actions .bp-main { font-size: 14px; letter-spacing: 3px; }
+    .lb-actions .bp-tag { font-size: 10px; letter-spacing: 1.5px; }
+    #enter-match-btn { margin: 0; }
+    #online-setup {
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+      padding: 16px; background: rgba(4, 7, 14, 0.72); backdrop-filter: blur(3px); z-index: 95;
+    }
+    #online-setup.show { display: flex; }
+    .on-panel { width: min(600px, 100%); }
+    .on-cols { display: flex; align-items: stretch; gap: 16px; }
+    .on-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+    .on-col .ms-label { width: auto; }
+    .on-or { align-self: center; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #5d6780; }
+    .on-code {
+      height: 52px; display: flex; align-items: center; justify-content: center;
+      font: 800 30px 'Consolas', 'Courier New', monospace; letter-spacing: 8px; color: #5fe3ff;
+      background: rgba(20, 26, 40, 0.95); border: 1px solid rgba(95, 227, 255, 0.3); border-radius: 4px;
+      user-select: all;
+    }
+    .on-input {
+      height: 52px; padding: 0 12px; text-align: center;
+      font: 800 26px 'Consolas', 'Courier New', monospace; letter-spacing: 8px; color: #fff;
+      background: rgba(20, 26, 40, 0.95); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 4px; outline: none;
+    }
+    .on-input:focus { border-color: #5fe3ff; }
+    .on-input::placeholder { font-size: 15px; letter-spacing: 2px; color: #5d6780; }
+    .on-status { min-height: 20px; font-size: 13px; color: #b8c2d6; }
+    .on-status.ok { color: #6dff9e; font-weight: 700; }
+    .on-status.error { color: #ff8a97; }
+    .on-ping { min-height: 16px; font-size: 12px; color: #7f8aa3; }
+    @media (max-width: 560px) {
+      .on-cols { flex-direction: column; }
+    }
+    body.mode-match #online-setup { display: none !important; }
 
     #leave-btn {
       position: absolute;
@@ -1019,12 +1062,46 @@
       <button class="device-btn" data-device="pc">Máy tính</button>
       <button class="device-btn" data-device="mobile">Điện thoại</button>
     </div>
-    <button id="enter-match-btn" class="btn-primary">
-      <span class="bp-main">Vào trận</span>
-      <span class="bp-tag">1 VS 1 <span class="bp-arrow">›</span></span>
-    </button>
+    <div class="lb-actions">
+      <button id="enter-match-btn" class="btn-primary">
+        <span class="bp-main">Vào trận</span>
+        <span class="bp-tag">VS BOT <span class="bp-arrow">›</span></span>
+      </button>
+      <button id="online-btn" class="btn-primary">
+        <span class="bp-main">Với bạn</span>
+        <span class="bp-tag">MÃ PHÒNG <span class="bp-arrow">›</span></span>
+      </button>
+    </div>
     <div class="lb-rule">1 đường · trụ pha lê · lính · bụi cỏ · chết 7 mạng là thua</div>
   </div>
+  </div>
+
+  <!-- CHƠI VỚI BẠN: TẠO PHÒNG / NHẬP MÃ 5 SỐ -->
+  <div id="online-setup">
+    <div class="ms-panel on-panel">
+      <div class="ms-head">
+        <div class="ms-kicker">Chơi với bạn · 1 vs 1</div>
+        <div class="ms-title">Phòng đấu</div>
+      </div>
+      <div class="on-cols">
+        <div class="on-col">
+          <div class="ms-label">Tạo phòng</div>
+          <div class="on-code" id="on-code">– – – – –</div>
+          <button id="on-create" class="btn-primary"><span class="bp-main">Tạo phòng</span><span class="bp-arrow">›</span></button>
+        </div>
+        <div class="on-or">hoặc</div>
+        <div class="on-col">
+          <div class="ms-label">Vào phòng</div>
+          <input id="on-input" class="on-input" inputmode="numeric" maxlength="5" placeholder="Nhập 5 số" autocomplete="off">
+          <button id="on-join" class="btn-primary"><span class="bp-main">Vào phòng</span><span class="bp-arrow">›</span></button>
+        </div>
+      </div>
+      <div class="on-status" id="on-status">Một người tạo phòng, người kia nhập mã để vào.</div>
+      <div class="on-ping" id="on-ping"></div>
+      <div class="ms-actions">
+        <button id="on-close" class="btn-ghost">Đóng</button>
+      </div>
+    </div>
   </div>
 
   <!-- CHỌN TƯỚNG TRƯỚC TRẬN -->
