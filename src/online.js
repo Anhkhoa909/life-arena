@@ -150,8 +150,18 @@ export class HostSync {
   }
 
   onMatchOver(winner) {
-    this.emit({ e: 'over', w: winner });
+    // Gửi kèm tỉ số cuối: sau khi trận kết thúc không còn ảnh chụp nào nữa
+    this.emit({ e: 'over', w: winner, de: { ...this.match.deaths }, tm: r2(this.match.time) });
     this.flush();
+  }
+
+  // Khách vào lại giữa trận (tải lại trang / rớt mạng): gửi ngay ảnh chụp đầy đủ, xoá thao tác cũ
+  resume() {
+    this.enabled = true;
+    this.events = [];
+    this.input = { x: 0, z: 0, h: false, s: false };
+    this.remote.setGathering?.(false);
+    this.snapTimer = 0;
   }
 
   // ---------- THAO TÁC TỪ MÁY KHÁCH ----------
@@ -258,7 +268,9 @@ export class GuestSync {
       canCast: c.canCast.bind(c)
     };
     const now = () => performance.now();
-    c.canCast = (key) => !(this.pending[key] > now()) && c.netOrig.canCast(key);
+    // Đang diễn lại chiêu chủ phòng đã xác nhận (VD Tát của Hộ Vệ, phi giáo lần 2 của Bạo Quân
+    // tự gọi canCast bên trong) -> không được chặn bởi "chờ xác nhận"
+    c.canCast = (key) => c.replaying || (!(this.pending[key] > now()) && c.netOrig.canCast(key));
     c.castSkill = (key, aim) => {
       if (!c.canCast(key)) return false;
       this.send({ t: 'cmd', a: 'cast', k: key, p: aim ? [r2(aim.x), r2(aim.z)] : null });

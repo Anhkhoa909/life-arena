@@ -689,12 +689,19 @@ if (IS_ONLINE) {
         send: (m) => matchNet.send(m)
       });
       showNetOverlay(`Phòng ${ROOM}`, 'Đang chờ bạn của bạn vào trận...', true);
+      const remoteName = enemy.name;
       matchNet.onConnected = () => {
         hideNetOverlay();
         if (!onlineStarted) {
           onlineStarted = true;
           input.enabled = true;
           showAnnounce('BẠN CỦA BẠN ĐÃ VÀO TRẬN!', '#6dff9e');
+        } else if (bot && !match.isOver) {
+          // Khách vào lại giữa trận (tải lại trang / rớt mạng): bot trả quyền điều khiển
+          bot = null;
+          enemy.name = remoteName;
+          hostSync.resume();
+          showAnnounce('BẠN CỦA BẠN ĐÃ QUAY LẠI!', '#6dff9e');
         }
       };
       matchNet.onMessage = (msg) => {
@@ -741,6 +748,10 @@ if (IS_ONLINE) {
           const u = gs.unitById(ev.id);
           announceDeath(ev.team, ev.ch, u?.position);
         } else if (ev.e === 'over') {
+          // Tỉ số cuối lấy từ sự kiện (mạng cuối cùng chưa kịp có trong ảnh chụp nào)
+          if (ev.de) match.deaths = { ...ev.de };
+          if (ev.tm !== undefined) match.time = ev.tm;
+          renderScore();
           match.winner = ev.w;
           endMatch();
         }

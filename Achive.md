@@ -206,9 +206,16 @@
 - Test mới trong `test_online.mjs`: mỗi tướng × Z/X/C × (chủ phòng tung / khách tung) phải thấy đúng hiệu ứng bên khách (nhảy bổ, dậm đất, gầm thét, 3 loại cầu phép, giáo bay, Thánh Vực, mặt trời, cõng chạy, 3 viên đá, vỏ đá, vùng gió, tên bay ngược + mất tên cắm, mưa tên) + choáng / hất tung / hết choáng, huỷ mặt trời, vỏ đá bọc 2 tướng và tan đúng lúc. **Đã thử làm hỏng phần diễn lại → test báo lỗi** (test không "đạt cho có").
 - Kiểm thử: `test_online` **34/34** (chạy 2 lần), `test_skills` **330/330**, build OK. Edge thật (khách xem chủ phòng Hộ Vệ / Bạo Quân tung chiêu): đá lăn, vỏ đá + sao choáng, bị cõng trên lưng, Thánh Vực, mặt trời + vệt báo — không lỗi JS.
 
+### 24. Rà soát chơi qua mạng: sửa 5 lỗi (đều ở phía khách)
+1. **Hộ Vệ của khách không Tát được** & 2. **Bạo Quân của khách không phi giáo lần 2**: hai chiêu này tự gọi `canCast` bên trong, bị cơ chế "chờ chủ phòng xác nhận" chặn khi khách diễn lại → `canCast` luôn cho qua khi đang diễn lại.
+3. **Cục máu bên khách nhấp nháy** sau khi có người ăn: đồng hồ hồi cục máu của khách giành với ảnh chụp → phía khách không tự đếm giờ.
+4. **Tỉ số cuối trận bên khách thiếu 1 mạng**: sự kiện kết thúc trận gửi kèm tỉ số & thời gian cuối.
+5. **Khách tải lại trang giữa trận bị kẹt "Đang vào trận"** (bot đã thay, chủ phòng không gửi gì): khách vào lại → bot trả quyền, chủ phòng `resume()` gửi ngay ảnh chụp, xoá thao tác cũ, báo "BẠN CỦA BẠN ĐÃ QUAY LẠI!".
+- 5 test mới; **chạy trên code cũ thì 3 test báo lỗi, 2 test làm chương trình dừng** → lỗi có thật, test bắt được. `test_online` **39/39**, `test_skills` **330/330**, build OK. Edge thật: khách tải lại trang giữa trận → vào lại, điều khiển tiếp bình thường.
+
 ### Việc có thể làm tiếp
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
-- Bước 4: rớt mạng giữa trận → cho khách vào lại (hiện tại: khách thoát thì bot thay, chủ phòng thoát thì khách mất kết nối).
+- Chủ phòng rớt mạng / chuyển tab → trận dừng cho cả hai (trận chạy trên máy chủ phòng). Mạng chặn kết nối trực tiếp → cần máy chủ trung chuyển (TURN).
 - Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.
 - Bot biết né chiêu định hướng (sẽ giảm lợi thế Pháp Sư trong giả lập).
 - Chơi thử 3 mức độ khó, chỉnh lại số nếu cần; cho bot chơi Pháp Sư.

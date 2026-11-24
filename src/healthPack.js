@@ -66,6 +66,9 @@ export class HealthPackManager {
     for (const p of this.packs) {
       p.time += dt;
       if (!p.available) {
+        // Máy khách chơi qua mạng: cục máu hiện lại theo chủ phòng, không tự đếm giờ
+        // (tự đếm thì giành nhau với ảnh chụp -> cục máu nhấp nháy)
+        if (this.world.puppet) continue;
         p.timer -= dt;
         if (p.timer <= 0) this.setAvailable(p, true);
         else if (p.cross.visible) this.setAvailable(p, false);

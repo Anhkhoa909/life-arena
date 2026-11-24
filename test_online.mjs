@@ -302,6 +302,76 @@ console.log('\n[Mạng] Trạng thái phụ');
   check('Hoá Đá: vỏ đá tan khi hết thời gian', L.G.blue.shells.length === 0);
 }
 
+console.log('\n[Mạng] Sửa lỗi rà soát');
+{
+  // Lỗi 1: Hộ Vệ của khách Tát được (X lần 2)
+  const L = link('brawler', 'golem');
+  L.place(0, -5);
+  L.H.red.mana.current = L.H.red.mana.max;
+  L.G.red.castSkill('X', L.G.blue.position.clone());
+  L.step(12);
+  const canSlapHost = L.H.red.slapTimer > 0;
+  const fxBefore = L.G.red.effects.length;
+  L.G.red.castSkill('X', L.G.blue.position.clone()); // Tát
+  let swiped = false;
+  for (let i = 0; i < 10 && !swiped; i++) { L.step(1); swiped = L.G.red.effects.length > fxBefore; }
+  check('Hộ Vệ của khách: Pháo Thạch trúng thì Tát được, khách thấy vệt Tát', canSlapHost && swiped && L.H.red.slapTimer === 0, `(chủ được tát: ${canSlapHost}, khách thấy: ${swiped}, slapTimer chủ: ${L.H.red.slapTimer.toFixed(2)})`);
+}
+{
+  // Lỗi 2: Bạo Quân của khách phi giáo lần 2
+  const L = link('brawler', 'tyrant');
+  L.place(0, -8);
+  L.G.red.castSkill('Z', L.G.blue.position.clone());
+  L.step(15);
+  const recast = L.H.red.zRecastTimer > 0;
+  L.H.blue.position.set(0, 0, 8); L.G.blue.position.set(0, 0, 8); L.step(2);
+  let spear = false;
+  L.G.red.castSkill('Z', L.G.blue.position.clone());
+  for (let i = 0; i < 10 && !spear; i++) { L.step(1); spear = L.G.red.spears.length > 0; }
+  check('Bạo Quân của khách: phi giáo lần 2, khách thấy giáo bay', recast && spear, `(được phi lại: ${recast}, khách thấy giáo: ${spear})`);
+}
+{
+  // Lỗi 3: cục máu bên khách không nhấp nháy khi chủ phòng chưa cho hiện lại
+  const L = link('brawler', 'mage');
+  const hp = L.H.healthPacks.packs[0];
+  L.H.healthPacks.setAvailable(hp, false); hp.timer = 30;
+  L.G.healthPacks.packs[0].timer = -5; // đồng hồ phía khách đã "hết giờ" (lệch với chủ phòng)
+  let flicker = 0, prev = null;
+  for (let i = 0; i < 30; i++) {
+    L.step(1);
+    const on = L.G.healthPacks.packs[0].available;
+    if (prev !== null && on !== prev) flicker++;
+    prev = on;
+  }
+  check('cục máu bên khách không nhấp nháy, theo đúng chủ phòng', flicker === 0 && prev === false, `(đổi trạng thái ${flicker} lần)`);
+}
+{
+  // Lỗi 4: tỉ số cuối trận bên khách đủ 7 mạng
+  const L = link('brawler', 'mage');
+  const evs = [];
+  L.guest.onEvent = (ev) => evs.push(ev);
+  L.H.match.deaths = { blue: 3, red: MATCH.deathsToLose - 1 };
+  L.step(3);
+  L.H.match.recordChampionDeath('red');
+  L.host.onMatchOver(L.H.match.winner);
+  L.step(1);
+  const over = evs.find(e => e.e === 'over');
+  check('kết thúc trận: khách nhận tỉ số cuối đủ 7 mạng', over && over.de.red === MATCH.deathsToLose && over.w === 'blue', JSON.stringify(over));
+}
+{
+  // Lỗi 5 (phần đồng bộ): khách vào lại -> chủ phòng gửi ngay ảnh chụp, xoá thao tác cũ
+  const L = link('brawler', 'mage');
+  L.place(10, -10);
+  L.host.input = { x: 1, z: 0, h: true, s: true };
+  L.host.enabled = false; // khách vừa thoát (bot thay)
+  L.host.resume();
+  const sent = [];
+  const origSend = L.host.send;
+  L.host.send = (m) => { sent.push(m); origSend(m); };
+  L.host.update(1 / 30);
+  check('khách vào lại: chủ phòng gửi ảnh chụp ngay, không giữ thao tác cũ', L.host.enabled && sent.some(m => m.t === 's') && !L.host.input.h);
+}
+
 console.log('\n[Mạng] Trận đầy đủ: chủ phòng Đấu Sĩ (bot) vs khách Tiễn Nữ, trễ 2 khung hình');
 {
   const r = playOnline('brawler', 'archer', 40);
