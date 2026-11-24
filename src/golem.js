@@ -4,6 +4,7 @@ import { GOLEM_SKILLS, GOLEM_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
 import { box, stdMat, addBoots } from './modelParts.js';
+import { lineHazard } from './hazards.js';
 
 // ========================================================
 // TƯỚNG 4: THẠCH GIÁP HỘ VỆ (đỡ đòn, 4200 máu, chạy chậm)
@@ -316,6 +317,18 @@ export class StoneGolem extends RobloxCharacter {
       if (vfx) vfx.spawnHitSparks(b.holder.position.clone());
       if (!this.isDead) this.slapTimer = cfg.slapWindow; // trúng -> được TÁT
     }
+  }
+
+  // Chiêu né được: 3 viên đá Pháo Thạch (lăn ra, rồi cuộn về phía Hộ Vệ)
+  dodgeHazards() {
+    const cfg = GOLEM_SKILLS.X;
+    return this.boulders.map(b => {
+      const out = b.phase === 'out';
+      const reach = out ? cfg.range - b.traveled : horizontalDistance(b.holder.position, this.position);
+      const dir = out ? b.dir : new THREE.Vector3(this.position.x - b.holder.position.x, 0, this.position.z - b.holder.position.z).normalize();
+      // ref = cả loạt 3 viên (hitOut dùng chung): bot quyết định né cả loạt hoặc không
+      return lineHazard(b.hitOut, b.holder.position, dir, reach, cfg.hitRadius, cfg.speed * (out ? 1 : 1.15));
+    });
   }
 
   removeBoulder(i) {

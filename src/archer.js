@@ -3,6 +3,7 @@ import { RobloxCharacter } from './character.js';
 import { ARCHER_SKILLS, ARCHER_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
+import { shapeHazard } from './hazards.js';
 
 // ========================================================
 // TƯỚNG 5: PHONG LINH TIỄN NỮ (xạ thủ, ý tưởng của người dùng)
@@ -572,6 +573,16 @@ export class WindArcher extends RobloxCharacter {
     soundFX.playLeapLaunch();
     camera?.addShake?.(0.2);
     return true;
+  }
+
+  // Chiêu né được: vùng mưa tên (còn đợt chưa rơi)
+  dodgeHazards() {
+    const cfg = ARCHER_SKILLS.C;
+    return this.rains.map(rain => shapeHazard(
+      rain,
+      (pos, r) => this.inRain(rain, pos, r),
+      cfg.firstWaveDelay + rain.wave * cfg.waveInterval - rain.timer
+    ));
   }
 
   inRain(rain, pos, r) {

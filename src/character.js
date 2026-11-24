@@ -5,6 +5,7 @@ import { Vital } from './vitals.js';
 import { UnitStatus } from './status.js';
 import { horizontalDistance } from './world.js';
 import { box, stdMat, addFace, addBoots } from './modelParts.js';
+import { circleHazard } from './hazards.js';
 
 // Bảng màu theo phe
 // (sáng hơn bản đầu để không lẫn vào nền sàn tối)
@@ -139,6 +140,12 @@ export class RobloxCharacter {
 
   // Móc cập nhật chiêu riêng mỗi khung hình (lớp con ghi đè)
   updateSkills(dt, vfx, targets, camera) {}
+
+  // Chiêu đang bay / đang nạp mà đối thủ né được (bot dùng để né). Đấu Sĩ: chỗ tiếp đất của Nhảy Bổ.
+  dodgeHazards() {
+    if (this.championId !== 'brawler' || !this.isLeaping || !this.leapRef) return [];
+    return [circleHazard(this.leapRef, this.leapTargetPos, SKILLS.Z.radius, this.leapDuration - this.leapTimer)];
+  }
 
   get isControlled() {
     return this.status.isControlled;
@@ -573,6 +580,7 @@ export class RobloxCharacter {
     this.isGrounded = true;
     this.jumpVelocity = 0;
     this.leapTimer = 0;
+    this.leapRef = {}; // mỗi cú nhảy một "mã" riêng để bot quyết định né 1 lần
     this.leapStartPos.copy(this.position);
 
     // Giới hạn tầm nhảy (phòng khi nơi gọi chưa clamp) và không nhảy ra ngoài bản đồ

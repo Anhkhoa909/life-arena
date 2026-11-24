@@ -220,13 +220,29 @@
   - **Lúc nạp 1s**: kẻ địch đứng trong vệt sáng bị **chậm 50%** và **không lướt / nhảy / tốc biến** được; chạy ra khỏi vệt thì hết ngay.
   - **Giảm sát thương**: 1400 → **1200** (siêu buff ×2.5 = **3000**, thêm Thánh Vực +30% = **3900**).
 - Test mới: làm chậm + khoá lướt khi đứng trong vệt, ra khỏi vệt thì hết, tia toả rộng trúng mục tiêu lệch xa ở cuối nhưng ở gần thì trượt. `test_skills` **336/336**, `test_online` 39/39, build OK; ảnh Edge: vùng ngắm, vệt nạp, tia đều hình loa.
+- **Chơi thử thật (người dùng)**: mạnh, nhưng ~2/10 phát bị chiêu khác ngắt lúc nạp, ~1/10 bị né → chấp nhận được, **giữ nguyên số**.
+
+### 26. Bot biết né chiêu (50%, ý người dùng: để người chơi không nản)
+- Mỗi tướng khai báo `dodgeHazards()` — chiêu **đang bay / đang nạp** né được (`src/hazards.js`: đạn thẳng, vụ nổ tròn, vùng hình bất kỳ): Nhảy Bổ (chỗ tiếp đất), Thoái Cầu, Cầu Hư Vô, Xóa Trắng, Phi Giáo, Mặt Trời Phán Xét (vệt hình loa), Pháo Thạch (3 viên lăn ra + cuộn về), Mưa Tên. Chiêu tức thời (Dậm Đất, Gầm Thét, Thánh Vực, Hoá Đá, Câu Hồn Tiễn) và đánh thường thì không né.
+- Bot: mỗi chiêu "tung xu" **1 lần** (`dodgeChance` 50% ở cả 3 mức, trong `BOT_DIFFICULTY`); né thì sau `dodgeReaction` (Dễ 0.1s / Thường 0.08s / Khó 0.06s) tìm chỗ an toàn gần nhất (16 hướng × 7 vòng 2–15m), **ưu tiên chạy vuông góc hướng đạn**, đường chạy không băng qua làn đạn khác, tránh tầm trụ địch; chạy bộ không kịp thì **lướt**. Đang né thì bỏ tụ sáng / đấm.
+- Lỗi gặp khi đo: né Pháo Thạch còn tệ hơn không né (bot chạy chéo vào làn viên đá bên cạnh) → thêm kiểm tra đường chạy + ưu tiên vuông góc; 3 viên đá tính chung 1 lần tung xu.
+- **Đo tỉ lệ trúng khi bot né 50%** (200 lần/ô): gần như mọi chiêu ~50% ở cả 3 mức. Ngoại lệ (gần như luôn trúng): Thoái Cầu ở 5m (quá gần), và với bot Dễ/Thường: Pháo Thạch ở 8m, Phi Giáo ở 10m (bot Dễ).
+- Bot đấu bot (Thường, 20 trận/cặp): Tiễn Nữ 80%, Hộ Vệ 48%, Bạo Quân 41%, Đấu Sĩ 30%, **Pháp Sư 15%** (cả 3 chiêu sát thương đều né được nên tụt mạnh). Chỉ tham khảo: đấu với người thì chỉ bot né.
+- Kiểm thử: `test_skills` **364/364** (28 test mới: khai báo vùng né, không né thì trúng / luôn né thì trượt cho 7 chiêu, 50% ra khoảng một nửa), `test_online` 39/39, build OK.
+
+### 27. Buff Pháp Sư (ý người dùng, sau khi bot biết né)
+- **X – Cầu Hư Vô làm lại: 5 cầu đuổi.** Chỉ dùng được khi có **tướng địch (nhìn thấy) trong tầm đánh thường 11m** (không có thì không tung, không mất hồi chiêu / năng lượng). 5 cầu toả quạt rồi bẻ lái đuổi theo (20m/s, nhanh hơn chạy nước rút 14.5), mỗi cầu **100** (tổng 500), trúng kẻ địch đầu tiên chạm phải → **lính đứng chắn đỡ được** (cách khắc chế). Mục tiêu chết / núp cỏ / bay quá 4s thì cầu tan. Bỏ đẩy lùi của bản cũ. Không né được (không khai báo vùng né). Vùng ngắm: vòng tròn tầm 11m.
+- **C – Xóa Trắng**: bán kính nổ 5.5 → **7m**, giữ 1000 sát thương (chiêu dồn sát thương duy nhất).
+- Bot Pháp Sư: dùng X khi đối thủ trong 11m; bỏ dùng X dọn lính (X không nhắm lính được).
+- Bot đấu bot (Thường, 20 trận/cặp): Pháp Sư **15% → 25%**; Tiễn Nữ 79%, Bạo Quân 48%, Hộ Vệ 43%, Đấu Sĩ 31%. Bạo Quân vẫn thắng Pháp Sư 95%, Tiễn Nữ thắng 100%.
+- Kiểm thử: `test_skills` **368/368** (test X mới: đủ 5 cầu, ngoài tầm / chỉ có lính thì không tung, chạy nước rút vẫn trúng, lính chắn đỡ, núp cỏ thì tan, quá 4s thì tan); `test_online` 39/39 (test mạng: đưa Pháp Sư lại gần trước khi X vì Z vừa giật lùi). Một lần chạy `test_online` lỗi "chiêu & đòn đánh được diễn lại bên khách" (fxCast 3, cần > 3, trận Đấu Sĩ vs Tiễn Nữ) — chạy lại 4 lần đều đạt → test ngẫu nhiên hơi sát ngưỡng. Build OK.
 
 ### Việc có thể làm tiếp
-- Chơi thử Mặt Trời Phán Xét mới với người thật: có quá mạnh không (gần như chắc trúng ở tầm xa).
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
 - Chủ phòng rớt mạng / chuyển tab → trận dừng cho cả hai (trận chạy trên máy chủ phòng). Mạng chặn kết nối trực tiếp → cần máy chủ trung chuyển (TURN).
 - Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.
-- Bot biết né chiêu định hướng (sẽ giảm lợi thế Pháp Sư trong giả lập).
+- Chơi thử Pháp Sư mới (cầu đuổi + Xóa Trắng 7m). Bot đấu bot vẫn 25%; Tiễn Nữ 79% áp đảo (xem lại).
 - Chơi thử 3 mức độ khó, chỉnh lại số nếu cần; cho bot chơi Pháp Sư.
 - Xem lại sát thương đấm thường của Đấu Sĩ.
-- Tăng hồi chiêu cuối; hệ thống lên cấp.
+- Tăng hồi chiêu cuối.
+- **Hệ thống lên cấp: hoãn** (người dùng): bản đồ 1v1 một đường dễ lăn cầu tuyết, tướng nào mạnh đầu trận / ăn lính tốt sẽ lợi thế hẳn. Chỉ làm khi có bản đồ đông người hơn (vd. 3v3, nhiều đường).

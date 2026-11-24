@@ -4,6 +4,7 @@ import { MAGE_SKILLS, MAGE_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
 import { box, stdMat, addFace } from './modelParts.js';
+import { lineHazard, circleHazard } from './hazards.js';
 
 // ========================================================
 // TƯỚNG 2: PHÁP SƯ XÓA TRẮNG
@@ -289,23 +290,83 @@ export class EraserMage extends RobloxCharacter {
     }
   }
 
-  // ---------- X: CẦU HƯ VÔ ----------
-  castVoidOrb(aim, vfx, camera) {
-    if (!this.beginCast('X')) return false;
+  // ---------- X: CẦU HƯ VÔ - 5 CẦU ĐUỔI ----------
+  // Chỉ dùng được khi có tướng địch (nhìn thấy) trong tầm đánh thường. 5 cầu toả hình quạt rồi
+  // bẻ lái đuổi theo tướng đó; trúng kẻ địch đầu tiên chạm phải (lính đứng chắn sẽ đỡ).
+  // Mục tiêu chết / núp vào cỏ, hoặc bay quá lâu thì cầu tan.
+  findSeekerTarget(aim) {
     const cfg = this.kit.X;
-    const target = this.clampAim(aim, cfg.range);
-    this.faceTowards(target);
+    let best = null;
+    let bestD = Infinity;
+    for (const u of this.world?.units ?? []) {
+      if (!u.isChampion || u.isDead || u.team === this.team) continue;
+      // Máy khách diễn lại: chủ phòng đã xác nhận có mục tiêu -> bỏ qua tầm / tầm nhìn (vị trí có thể lệch chút)
+      if (!this.replaying) {
+        if (horizontalDistance(this.position, u.position) - (u.hitRadius ?? CHAMPION.hitRadius) > cfg.range) continue;
+        if (!this.world.canSee(this.team, u)) continue;
+      }
+      const d = horizontalDistance(aim ?? this.position, u.position);
+      if (d < bestD) { bestD = d; best = u; }
+    }
+    return best;
+  }
+
+  castVoidOrb(aim, vfx, camera) {
+    if (!this.canCast('X')) return false;
+    const target = this.findSeekerTarget(aim);
+    if (!target || !this.beginCast('X')) return false;
+    const cfg = this.kit.X;
+    this.faceTowards(target.position);
     this.castPoseTimer = 0.25;
 
+    const base = Math.atan2(target.position.x - this.position.x, target.position.z - this.position.z);
     const start = this.handWorldPos();
-    const mesh = makeOrb(0xffffff, 0xb9a6ff, 0.55);
-    mesh.position.copy(start);
-    this.scene.add(mesh);
-    this.orbs.push({ type: 'void', mesh, start, end: target.clone().setY(1.2), speed: cfg.speed });
+    for (let i = 0; i < cfg.count; i++) {
+      // Toả quạt đều từ -fanAngle tới +fanAngle quanh hướng mục tiêu
+      const a = base + (cfg.count > 1 ? (i / (cfg.count - 1) - 0.5) * 2 * cfg.fanAngle : 0);
+      const mesh = makeOrb(0xffffff, 0xb9a6ff, 0.32);
+      mesh.position.copy(start);
+      this.scene.add(mesh);
+      this.orbs.push({ type: 'seeker', mesh, dir: new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), target, age: 0 });
+    }
 
     soundFX.playPullWhoosh();
     camera?.addShake?.(0.08);
     return true;
+  }
+
+  updateSeeker(o, i, dt, vfx, targets) {
+    const cfg = this.kit.X;
+    const t = o.target;
+    o.age += dt;
+    if (!t || t.isDead || o.age >= cfg.lifetime || (this.world && !this.world.canSee(this.team, t))) {
+      this.spawnFlash(o.mesh.position.clone(), 0.6, false);
+      this.removeOrb(i);
+      return;
+    }
+    // Bẻ lái về phía mục tiêu, càng bay lâu bẻ càng gắt (không bao giờ quay vòng mãi quanh mục tiêu)
+    const cur = Math.atan2(o.dir.x, o.dir.z);
+    const want = Math.atan2(t.position.x - o.mesh.position.x, t.position.z - o.mesh.position.z);
+    let delta = want - cur;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    const maxTurn = cfg.turnRate * (1 + o.age * 3) * dt;
+    const a = cur + THREE.MathUtils.clamp(delta, -maxTurn, maxTurn);
+    o.dir.set(Math.sin(a), 0, Math.cos(a));
+    o.mesh.position.addScaledVector(o.dir, cfg.speed * dt);
+    o.mesh.position.y += (1.8 - o.mesh.position.y) * Math.min(1, dt * 6);
+    o.mesh.rotation.y += dt * 10;
+
+    // Trúng kẻ địch đầu tiên chạm phải (tướng hoặc lính đứng chắn)
+    for (const u of this.getSkillTargets(targets ?? this.world)) {
+      const r = u.hitRadius ?? CHAMPION.hitRadius;
+      if (horizontalDistance(o.mesh.position, u.position) > cfg.hitRadius + r) continue;
+      u.takeDamage(cfg.damage, 'skill', this);
+      soundFX.playHitImpact(false);
+      if (vfx) vfx.spawnHitSparks(o.mesh.position.clone());
+      this.removeOrb(i);
+      return;
+    }
   }
 
   // ---------- C: XÓA TRẮNG ----------
@@ -382,6 +443,22 @@ export class EraserMage extends RobloxCharacter {
     this.effects.push({ mesh, ring, timer: 0, duration: big ? 0.6 : 0.35, radius: radius * (big ? 1.25 : 1.0) });
   }
 
+  // Chiêu né được: cầu Z bay thẳng, điểm hội tụ Xóa Trắng (5 cầu đuổi của X thì không né được)
+  dodgeHazards() {
+    const list = [];
+    const seen = new Set();
+    for (const o of this.orbs) {
+      if (o.type === 'shot') {
+        const cfg = this.kit.Z;
+        list.push(lineHazard(o, o.mesh.position, o.dir, cfg.orbRange - o.traveled, cfg.orbHitRadius, cfg.orbSpeed));
+      } else if (o.type === 'whiteout' && !seen.has(o.group)) {
+        seen.add(o.group);
+        list.push(circleHazard(o.group, o.group.end, this.kit.C.radius, o.duration - o.timer));
+      }
+    }
+    return list;
+  }
+
   // ---------- CẬP NHẬT MỖI KHUNG HÌNH ----------
   updateSkills(dt, vfx, targets, camera) {
     // Cầu trên tay phát sáng nhấp nháy, to hơn khi lao
@@ -400,19 +477,8 @@ export class EraserMage extends RobloxCharacter {
         this.updateBolt(o, i, dt, vfx, targets);
       } else if (o.type === 'shot') {
         this.updateShot(o, i, dt, vfx, targets);
-      } else if (o.type === 'void') {
-        const to = o.end.clone().sub(o.mesh.position);
-        const d = to.length();
-        const step = o.speed * dt;
-        if (d <= step) {
-          const cfg = this.kit.X;
-          this.explode(o.end, cfg.radius, cfg.damage, 'skill', vfx, targets, { push: 8 });
-          soundFX.playGroundSlamImpact();
-          camera?.addShake?.(0.25);
-          this.removeOrb(i);
-          continue;
-        }
-        o.mesh.position.addScaledVector(to, step / d);
+      } else if (o.type === 'seeker') {
+        this.updateSeeker(o, i, dt, vfx, targets);
       } else if (o.type === 'whiteout') {
         const cfg = this.kit.C;
         o.timer += dt;

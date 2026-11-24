@@ -5,6 +5,7 @@ import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
 import { box, stdMat, addFace, addBoots, addCuffs } from './modelParts.js';
 import { trapezoid } from './indicators.js';
+import { lineHazard, shapeHazard } from './hazards.js';
 
 // ========================================================
 // TƯỚNG 3: THIÊN CUNG BẠO QUÂN (sát thủ, chạy nhanh gấp 1.5 lần)
@@ -668,6 +669,17 @@ export class SunTyrant extends RobloxCharacter {
     soundFX.playLeapLaunch();
     camera?.addShake?.(0.15);
     return true;
+  }
+
+  // Chiêu né được: giáo đang bay, vệt Mặt Trời Phán Xét đang nạp
+  dodgeHazards() {
+    const cfg = TYRANT_SKILLS;
+    const list = this.spears.map(s => lineHazard(s, s.mesh.position, s.dir, cfg.Z.range - s.traveled, cfg.Z.hitRadius, cfg.Z.speed));
+    const s = this.sun;
+    if (s && !s.fired) {
+      list.push(shapeHazard(s, (pos, r) => this.inBeam(s.origin, s.dir, pos, r), cfg.C.chargeTime - s.timer));
+    }
+    return list;
   }
 
   // Vị trí pos (bán kính thân r) có nằm trong vùng tia hình loa không

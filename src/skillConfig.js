@@ -1,4 +1,4 @@
-// ========================================================
+﻿// ========================================================
 // CHỈ SỐ TƯỚNG 1 & HÌNH NHÂN - NGUỒN SỐ LIỆU DUY NHẤT
 // Hitbox, vùng chỉ báo (indicators), VFX và UI đều đọc từ đây
 // để những gì người chơi nhìn thấy khớp với logic.
@@ -44,7 +44,9 @@ export const BOT_DIFFICULTY = {
     punchDelay: 0.55,        // nghỉ thêm sau mỗi cú đấm
     retreatHp: 0.4,          // máu dưới mức này thì rút
     xRangeFactor: 0.55,      // chỉ dùng X khi đối thủ trong (tầm X * hệ số)
-    canDive: false           // có dám lao vào trụ để kết liễu không
+    canDive: false,          // có dám lao vào trụ để kết liễu không
+    dodgeChance: 0.5,        // xác suất bot chịu né mỗi chiêu định hướng (người dùng chọn 50% mọi mức)
+    dodgeReaction: 0.1       // thấy chiêu bao lâu thì mới bắt đầu né (giây)
   },
   normal: {
     label: 'Thường',
@@ -58,7 +60,9 @@ export const BOT_DIFFICULTY = {
     punchDelay: 0.35,
     retreatHp: 0.33,
     xRangeFactor: 0.65,
-    canDive: false
+    canDive: false,
+    dodgeChance: 0.5,
+    dodgeReaction: 0.08
   },
   hard: {
     label: 'Khó',
@@ -72,7 +76,9 @@ export const BOT_DIFFICULTY = {
     punchDelay: 0,
     retreatHp: 0.28,
     xRangeFactor: 0.8,
-    canDive: true
+    canDive: true,
+    dodgeChance: 0.5,
+    dodgeReaction: 0.06
   }
 };
 export const DEFAULT_BOT_DIFFICULTY = 'normal';
@@ -220,14 +226,19 @@ export const MAGE_SKILLS = {
     knockback: 10.0
   },
 
-  // CHIÊU 2: CẦU HƯ VÔ - bắn cầu bay tới vị trí chọn rồi nổ
+  // CHIÊU 2: CẦU HƯ VÔ - 5 cầu đuổi theo tướng địch (ý người dùng, thay cho cầu nổ dễ bị né)
+  // Chỉ dùng được khi có tướng địch trong tầm đánh thường; lính đứng chắn sẽ đỡ cầu.
   X: {
     cooldown: 3.5,
     manaCost: 50,
-    range: 18.0,        // tầm đặt điểm nổ tối đa
-    speed: 30.0,
-    radius: 4.5,        // bán kính vụ nổ
-    damage: 420
+    range: 11.0,        // = tầm đánh thường (M1.range)
+    count: 5,           // số cầu
+    damage: 100,        // mỗi cầu
+    speed: 20.0,        // nhanh hơn tốc chạy nước rút (14.5) -> chạy không thoát
+    turnRate: 4.0,      // tốc bẻ lái ban đầu (radian/giây), tăng dần theo thời gian bay
+    fanAngle: 1.1,      // nửa góc toả quạt lúc tung (radian)
+    hitRadius: 0.6,     // bán kính va chạm mỗi cầu
+    lifetime: 4.0       // bay quá lâu thì tan
   },
 
   // CHIÊU CUỐI: XÓA TRẮNG - 2 quả cầu bay chéo, hội tụ tại điểm chọn và nổ trắng xoá
@@ -239,7 +250,7 @@ export const MAGE_SKILLS = {
     travelTime: 0.55,   // thời gian bay tới điểm hội tụ
     pathRadius: 1.6,    // bán kính quét trên đường bay
     pathDamage: 150,    // sát thương khi bị quả cầu đi qua (mỗi quả, mỗi mục tiêu 1 lần)
-    radius: 5.5,        // bán kính vụ nổ hội tụ
+    radius: 7.0,        // bán kính vụ nổ hội tụ (5.5 -> 7: bot biết né, ý người dùng: to hơn, giữ sát thương)
     damage: 1000,
     stun: 1.0,
     knockupVelocity: 14.0
@@ -502,7 +513,7 @@ export const CHAMPIONS = {
     basic: { name: 'Bắn Cầu', desc: 'Bắn cầu phép tầm xa' },
     skills: {
       Z: { name: 'Thoái Cầu', desc: 'Giật lùi về sau, tung cầu ra trước gây choáng', indicator: { type: 'line', length: MAGE_SKILLS.Z.orbRange, width: MAGE_SKILLS.Z.orbHitRadius * 2 } },
-      X: { name: 'Cầu Hư Vô', desc: 'Bắn cầu tới vị trí rồi phát nổ', indicator: { type: 'point', range: MAGE_SKILLS.X.range, radius: MAGE_SKILLS.X.radius } },
+      X: { name: 'Cầu Hư Vô', desc: `Tung ${MAGE_SKILLS.X.count} cầu đuổi theo tướng địch trong tầm đánh (lính đứng chắn sẽ đỡ)`, indicator: { type: 'circle', radius: MAGE_SKILLS.X.range } },
       C: { name: 'Xóa Trắng', desc: '2 cầu bay chéo hội tụ, nổ trắng xoá', indicator: { type: 'converge', range: MAGE_SKILLS.C.range, radius: MAGE_SKILLS.C.radius, spread: MAGE_SKILLS.C.spread } }
     }
   },

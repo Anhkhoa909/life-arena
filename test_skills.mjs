@@ -740,6 +740,77 @@ console.log('\n[Trận] Độ khó bot');
   check('bot Dễ gây ít sát thương hơn Thường và Khó', e < n && e < h, `(Dễ ${e.toFixed(0)} · Thường ${n.toFixed(0)} · Khó ${h.toFixed(0)})`);
 }
 
+console.log('\n[Trận] Bot né chiêu');
+{
+  // Mỗi tướng khai báo đúng chiêu né được; chiêu tức thời thì không
+  const CLS = { brawler: RobloxCharacter, mage: EraserMage, tyrant: SunTyrant, golem: StoneGolem, archer: WindArcher };
+  const hazardsAfter = (kind, key) => {
+    const scene = new THREE.Scene();
+    const world = new World();
+    const a = world.add(new CLS[kind](scene, { team: 'blue' }));
+    world.add(new RobloxCharacter(scene, { team: 'red' })).position.set(0, 0, -8);
+    a.position.set(0, 0, 0);
+    a.castSkill(key, new THREE.Vector3(0, 0, -8), null, world, null);
+    a.update(1 / 60, null, world, null);
+    return a.dodgeHazards();
+  };
+  for (const [kind, key, n] of [['brawler', 'Z', 1], ['mage', 'Z', 1], ['mage', 'X', 0], ['mage', 'C', 1],
+    ['tyrant', 'Z', 1], ['tyrant', 'C', 1], ['golem', 'X', 3], ['archer', 'C', 1]]) {
+    const list = hazardsAfter(kind, key);
+    check(`${kind} ${key}: khai báo ${n} vùng né được`, list.length === n, `(có ${list.length})`);
+  }
+  check('Pháo Thạch: 3 viên đá chung 1 lần tung xu né', new Set(hazardsAfter('golem', 'X').map(h => h.ref)).size === 1);
+  check('Dậm Đất / Gầm Thét (tức thời) không khai báo', hazardsAfter('brawler', 'X').length === 0 && hazardsAfter('brawler', 'C').length === 0);
+  check('mọi độ khó né 50%', ['easy', 'normal', 'hard'].every(d => BOT_DIFFICULTY[d].dodgeChance === 0.5));
+}
+{
+  // Bot (đứng yên, không ra chiêu) bị bắn 1 chiêu; dodgeChance ép 0 hoặc 1
+  const CLS = { brawler: RobloxCharacter, mage: EraserMage, tyrant: SunTyrant, golem: StoneGolem, archer: WindArcher };
+  const shot = (kind, key, dist, chance, diff = 'hard') => {
+    const scene = new THREE.Scene();
+    const world = new World();
+    const atk = world.add(new CLS[kind](scene, { team: 'blue' }));
+    const def = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    atk.position.set(0, 0, 0);
+    def.position.set(0.3, 0, -dist);
+    const bot = new BotController(def, world, diff);
+    bot.cfg = { ...bot.cfg, dodgeChance: chance };
+    bot.engaged = true; bot.reactTimer = 99; bot.skillGap = 99;
+    const hp0 = def.health.current;
+    atk.castSkill(key, def.position.clone(), null, world, null);
+    const dt = 1 / 60;
+    for (let t = 0; t < 2.5; t += dt) {
+      atk.update(dt, null, world, null);
+      def.update(dt, null, world, null);
+      bot.update(dt, null);
+      world.update(dt);
+      world.resolveCollisions();
+    }
+    return { hit: def.health.current < hp0, bot };
+  };
+  const CASES = [['brawler', 'Z', 8], ['mage', 'C', 12], ['tyrant', 'Z', 10],
+    ['tyrant', 'C', 15], ['golem', 'X', 8], ['archer', 'C', 8]];
+  for (const [kind, key, dist] of CASES) {
+    check(`không né: ${kind} ${key} trúng`, shot(kind, key, dist, 0).hit);
+    let hits = 0;
+    for (let i = 0; i < 5; i++) if (shot(kind, key, dist, 1).hit) hits++;
+    check(`luôn né (Khó): ${kind} ${key} không trúng`, hits === 0, `(trúng ${hits}/5)`);
+  }
+  // Mức Thường (mặc định) né được chiêu chậm
+  let hitsN = 0;
+  for (let i = 0; i < 5; i++) if (shot('mage', 'C', 12, 1, 'normal').hit) hitsN++;
+  check('luôn né (Thường): Xóa Trắng không trúng', hitsN === 0, `(trúng ${hitsN}/5)`);
+  // 50%: khoảng một nửa số lần trúng (200 lần, cho phép 35-65%)
+  let hits = 0, tries = 0;
+  for (let i = 0; i < 200; i++) {
+    const r = shot('mage', 'C', 12, BOT_DIFFICULTY.normal.dodgeChance, 'normal');
+    if (r.hit) hits++;
+    tries += r.bot.dodges;
+  }
+  check('né 50%: Xóa Trắng trúng khoảng một nửa', hits >= 70 && hits <= 130, `(trúng ${hits}/200)`);
+  check('mỗi chiêu chỉ quyết định né 1 lần', tries <= 200, `(số lần né: ${tries})`);
+}
+
 // ================= TƯỚNG 2: PHÁP SƯ XÓA TRẮNG =================
 function mageArena() {
   const scene = new THREE.Scene();
@@ -794,25 +865,91 @@ console.log('\n[Pháp Sư] Z - lùi sát tường thì dừng ở tường');
   check('không lùi ra ngoài bản đồ', mage.position.z <= MAP.halfLength - mage.hitRadius + 1e-6, `(z: ${mage.position.z.toFixed(2)})`);
 }
 
-console.log('\n[Pháp Sư] X - Cầu Hư Vô bay tới điểm rồi nổ');
+console.log('\n[Pháp Sư] X - Cầu Hư Vô: 5 cầu đuổi');
 {
-  const { scene, world, mage } = mageArena();
-  const inBlast = world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(2, 0, -12)));
-  const outside = world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(9, 0, -12)));
-  mage.castSkill('X', new THREE.Vector3(0, 0, -12), null, world, null);
-  check('chưa nổ ngay khi vừa bắn', inBlast.health.current === inBlast.health.max);
-  runMage(mage, world, 1.0);
-  check(`trúng vụ nổ -${MAGE_SKILLS.X.damage}`, inBlast.health.max - inBlast.health.current === MAGE_SKILLS.X.damage || inBlast.isDead);
-  check('ngoài vùng nổ không sao', outside.health.current === outside.health.max);
-  check('cầu đã biến mất', mage.orbs.length === 0);
-}
-
-console.log('\n[Pháp Sư] X - giới hạn tầm');
-{
-  const { world, mage } = mageArena();
-  mage.castSkill('X', new THREE.Vector3(0, 0, -80), null, world, null);
-  const end = mage.orbs[0].end;
-  check(`điểm nổ không quá ${MAGE_SKILLS.X.range}m`, Math.hypot(end.x, end.z) <= MAGE_SKILLS.X.range + 1e-6);
+  const K = MAGE_SKILLS.X;
+  const lostAfter = (setupFn, seconds = 3) => {
+    const { scene, world, mage } = mageArena();
+    const t = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    const extra = setupFn(scene, world, mage, t) || {};
+    const ok = mage.castSkill('X', t.position.clone(), null, world, null);
+    const orbs = mage.orbs.filter(o => o.type === 'seeker').length;
+    runMage(mage, world, seconds, [t, ...(extra.others || [])].filter(u => u.isChampion));
+    return { ok, orbs, lost: CHAMPION.maxHp - t.health.current, mage, t, extra };
+  };
+  check('chiêu khai báo đúng: tầm = tầm đánh thường', K.range === MAGE_SKILLS.M1.range);
+  // Đứng yên trong tầm: trúng đủ 5 cầu
+  const a = lostAfter((s, w, m, t) => { t.position.set(0, 0, -9); });
+  check(`tung ${K.count} cầu`, a.ok && a.orbs === K.count, `(${a.orbs})`);
+  // (sai số < 20: tướng tự hồi 5 máu/giây trong lúc chạy giả lập)
+  check(`đứng yên: trúng cả ${K.count} cầu (-${K.count * K.damage})`, Math.abs(a.lost - K.count * K.damage) < 20, `(mất ${a.lost.toFixed(0)})`);
+  check('cầu biến mất sau khi trúng', a.mage.orbs.length === 0);
+  // Ngoài tầm đánh thường: không tung được, không tốn hồi chiêu / năng lượng
+  const b = lostAfter((s, w, m, t) => { t.position.set(0, 0, -(K.range + 3)); });
+  check('ngoài tầm đánh: không tung được', !b.ok && b.mage.cdX === 0 && b.mage.mana.current === MAGE_STATS.maxMana);
+  // Chỉ có lính trong tầm: không tung được
+  {
+    const { scene, world, mage } = mageArena();
+    world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(0, 0, -6)));
+    check('không có tướng địch trong tầm: không tung được', !mage.castSkill('X', new THREE.Vector3(0, 0, -6), null, world, null));
+  }
+  // Chạy nước rút ra xa: cầu vẫn đuổi kịp
+  {
+    const { scene, world, mage } = mageArena();
+    const t = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    t.position.set(0, 0, -9);
+    mage.castSkill('X', t.position.clone(), null, world, null);
+    const dt = 1 / 60;
+    for (let s = 0; s < 3; s += dt) {
+      t.applyMovement(new THREE.Vector3(1, 0, 0), true, true, dt); // chạy ngang, nước rút
+      mage.update(dt, null, world, null);
+      t.update(dt, null, world, null);
+      world.update(dt);
+    }
+    const lost = CHAMPION.maxHp - t.health.current;
+    check('chạy nước rút ngang vẫn bị đuổi trúng cả 5', Math.abs(lost - K.count * K.damage) < 20, `(mất ${lost.toFixed(0)})`);
+  }
+  // Lính đứng chắn giữa: lính đỡ cầu
+  {
+    const { scene, world, mage } = mageArena();
+    const t = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    t.position.set(0, 0, -10);
+    const wall = [-1.6, 0, 1.6].map(x => world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(x, 0, -6))));
+    mage.castSkill('X', t.position.clone(), null, world, null);
+    runMage(mage, world, 3, [t]);
+    const minionLost = wall.reduce((s, m) => s + m.health.max - m.health.current, 0);
+    check('lính đứng chắn đỡ được cầu', minionLost >= K.damage, `(lính mất ${minionLost}, tướng mất ${CHAMPION.maxHp - t.health.current})`);
+  }
+  // Mục tiêu núp vào cỏ: cầu tan
+  {
+    const bush = MAP.bushes[0];
+    const { scene, world, mage } = mageArena();
+    const t = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    mage.position.set(bush.x, 0, bush.z + bush.d / 2 + 6);
+    t.position.set(bush.x, 0, bush.z + bush.d / 2 + 1);
+    world.update(0);
+    mage.castSkill('X', t.position.clone(), null, world, null);
+    t.position.set(bush.x, 0, bush.z); // nhảy vào giữa bụi
+    runMage(mage, world, 1.0, [t]);
+    check('mục tiêu núp vào cỏ: cầu tan, không trúng', mage.orbs.length === 0 && t.health.current === CHAMPION.maxHp, `(mất ${CHAMPION.maxHp - t.health.current})`);
+  }
+  // Không bay mãi: quá lifetime thì tan
+  {
+    const { scene, world, mage } = mageArena();
+    const t = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    t.position.set(0, 0, -9);
+    mage.castSkill('X', t.position.clone(), null, world, null);
+    t.position.set(0, 0, -200); // "dịch chuyển" ra thật xa
+    runMage(mage, world, K.lifetime + 0.2);
+    check(`bay quá ${K.lifetime}s thì tan`, mage.orbs.length === 0);
+  }
+  check('cầu đuổi không khai báo vùng né (không né được)', (() => {
+    const { scene, world, mage } = mageArena();
+    const t = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    t.position.set(0, 0, -9);
+    mage.castSkill('X', t.position.clone(), null, world, null);
+    return mage.orbs.length === K.count && mage.dodgeHazards().length === 0;
+  })());
 }
 
 console.log('\n[Pháp Sư] C - Xóa Trắng: 2 cầu hội tụ rồi nổ');

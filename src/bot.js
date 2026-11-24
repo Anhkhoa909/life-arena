@@ -20,6 +20,11 @@ import { horizontalDistance } from './world.js';
 
 const randRange = ([min, max]) => min + Math.random() * (max - min);
 
+// Né chiêu: cách mép vùng trúng thêm bao nhiêu mét, các vòng khoảng cách & số hướng thử tìm chỗ an toàn
+const DODGE_MARGIN = 0.5;
+const DODGE_RINGS = [2, 3.5, 5, 7, 9, 12, 15];
+const DODGE_ANGLES = 16;
+
 export class BotController {
   constructor(champion, world, difficulty = DEFAULT_BOT_DIFFICULTY) {
     this.champ = champion;
@@ -41,6 +46,98 @@ export class BotController {
     this.isMage = this.kind === 'mage';
     // Tướng đánh xa (đánh thường có tầm bắn): Pháp Sư, Tiễn Nữ
     this.isRanged = champion.kit?.M1?.range !== undefined;
+    // Né chiêu: mỗi chiêu của đối thủ "tung xu" 1 lần (né hay không), nhớ theo vật thể của chiêu
+    this.dodgeRolls = new WeakMap();
+    this.dodgeGoal = null;
+    this.dodges = 0; // số lần đã bắt đầu né (để thống kê / test)
+  }
+
+  // ---------- NÉ CHIÊU ----------
+  // Đối thủ có chiêu đang bay / đang nạp (dodgeHazards) sắp trúng mình:
+  // với xác suất dodgeChance, sau dodgeReaction giây thì chạy (hoặc lướt nếu không kịp) ra chỗ an toàn gần nhất.
+  updateDodge(vfx) {
+    const c = this.champ;
+    const w = this.world;
+    const cfg = this.cfg;
+    if (!cfg.dodgeChance || c.isDead || !c.canAct || c.carried || c.carriedBy) {
+      this.dodgeGoal = null;
+      return;
+    }
+    const opp = w.champion(this.enemyTeam);
+    const hazards = opp && !opp.isDead ? (opp.dodgeHazards?.() ?? []) : [];
+    const now = w.time;
+    const dodging = [];
+    for (const h of hazards) {
+      let roll = this.dodgeRolls.get(h.ref);
+      if (!roll) {
+        roll = { dodge: Math.random() < cfg.dodgeChance, at: now };
+        this.dodgeRolls.set(h.ref, roll);
+      }
+      if (roll.dodge && now - roll.at >= cfg.dodgeReaction) dodging.push(h);
+    }
+
+    const r = c.hitRadius + DODGE_MARGIN;
+    const threats = dodging.filter(h => h.hits(c.position, r));
+    if (!threats.length) {
+      this.dodgeGoal = null;
+      return;
+    }
+    const safe = (p) => !dodging.some(h => h.hits(p, r));
+    // Đường chạy: không được băng qua vùng nào mình CHƯA đứng trong (vùng đang đứng thì đằng nào cũng phải ra)
+    const others = dodging.filter(h => !threats.includes(h));
+    const pathSafe = (p) => !others.some(h => h.hits(p, r));
+    if (!this.dodgeGoal || !safe(this.dodgeGoal)) {
+      if (!this.dodgeGoal) this.dodges++;
+      this.dodgeGoal = this.findSafeSpot(safe, pathSafe, threats.filter(h => h.dir).map(h => h.dir));
+    }
+    if (!this.dodgeGoal) return;
+
+    // Chạy bộ không kịp thì lướt
+    const need = horizontalDistance(c.position, this.dodgeGoal);
+    const soonest = Math.min(...threats.map(h => h.timeTo(c.position)));
+    const runSpeed = c.sprintSpeed * (c.moveSpeedMultiplier ?? 1) * (c.slowFactor ?? 1);
+    if (need / runSpeed > soonest && c.dashCooldown <= 0 && !c.isDashing && !c.isMobilityLocked) {
+      const dir = new THREE.Vector3(this.dodgeGoal.x - c.position.x, 0, this.dodgeGoal.z - c.position.z);
+      if (dir.lengthSq() > 0.01) c.dash(dir.normalize(), vfx);
+    }
+  }
+
+  // Chỗ an toàn gần nhất quanh mình; ưu tiên hướng đang muốn đi, tránh tầm trụ địch, không ra ngoài bản đồ.
+  // Đạn bay thẳng (flightDirs): ưu tiên chạy vuông góc với hướng bay (chạy dọc / chéo dễ bị đạn đuổi kịp)
+  findSafeSpot(safe, pathSafe, flightDirs = []) {
+    const c = this.champ;
+    const pref = new THREE.Vector3();
+    if (this.moveGoal) {
+      pref.set(this.moveGoal.x - c.position.x, 0, this.moveGoal.z - c.position.z);
+      if (pref.lengthSq() > 0.01) pref.normalize();
+    }
+    let best = null;
+    let bestScore = Infinity;
+    const p = new THREE.Vector3();
+    const q = new THREE.Vector3();
+    for (const d of DODGE_RINGS) {
+      for (let i = 0; i < DODGE_ANGLES; i++) {
+        const a = (i / DODGE_ANGLES) * Math.PI * 2;
+        const sx = Math.sin(a), sz = Math.cos(a);
+        p.set(c.position.x + sx * d, 0, c.position.z + sz * d);
+        q.copy(p);
+        this.world.clampToBounds(q, c.hitRadius);
+        if (q.distanceToSquared(p) > 1e-6 || !safe(p)) continue;
+        // Đường chạy tới đó cũng không được cắt ngang vùng trúng (vd. làn đá bên cạnh)
+        let pathOk = true;
+        for (const k of [0.3, 0.6]) {
+          q.set(c.position.x + sx * d * k, 0, c.position.z + sz * d * k);
+          if (!pathSafe(q)) { pathOk = false; break; }
+        }
+        if (!pathOk) continue;
+        let along = 0;
+        for (const f of flightDirs) along = Math.max(along, Math.abs(sx * f.x + sz * f.z));
+        let score = d * (1 + 1.5 * along) - 1.5 * (sx * pref.x + sz * pref.z);
+        if (this.underEnemyTower(p)) score += 6;
+        if (score < bestScore) { bestScore = score; best = p.clone(); }
+      }
+    }
+    return best;
   }
 
   // Tầm đánh thường tới mục tiêu (tính cả thân mục tiêu)
@@ -58,7 +155,6 @@ export class BotController {
   // Chiêu dọn lính tụ đông: { key, radius, range } (null: chỉ đánh thường)
   get clearSkill() {
     if (this.kind === 'brawler') return { key: 'Z', radius: SKILLS.Z.radius, range: 12 };
-    if (this.kind === 'mage') return { key: 'X', radius: MAGE_SKILLS.X.radius, range: MAGE_SKILLS.X.range };
     if (this.kind === 'golem') return { key: 'X', radius: GOLEM_SKILLS.X.hitRadius * 3, range: GOLEM_SKILLS.X.range };
     return null;
   }
@@ -266,8 +362,9 @@ export class BotController {
         if (this.willCast(cfg.comboChance)) cast = this.cast('C', opp.position.clone(), vfx);
       } else if (c.canCast('C') && dist <= K.C.range && opp.health.ratio < 0.5) {
         if (this.willCast()) cast = this.cast('C', aim, vfx);
-      } else if (c.canCast('X') && dist <= K.X.range * Math.min(1, cfg.xRangeFactor + 0.2)) {
-        if (this.willCast()) cast = this.cast('X', aim, vfx);
+      } else if (c.canCast('X') && dist <= K.X.range) {
+        // Cầu đuổi: chỉ cần đối thủ trong tầm đánh thường
+        if (this.willCast()) cast = this.cast('X', opp.position.clone(), vfx);
       }
       if (cast) this.skillGap = randRange(cfg.skillGap);
     }
@@ -430,8 +527,13 @@ export class BotController {
       this.think(vfx);
     }
 
+    // Né chiêu (mỗi khung hình): đang né thì bỏ tụ sáng / đấm, chạy hết tốc ra chỗ an toàn
+    this.updateDodge(vfx);
+    const dodging = !!this.dodgeGoal;
+    if (dodging && this.kind === 'tyrant') c.setGathering(false);
+
     // Đấm mục tiêu trong tầm (độ khó thấp nghỉ thêm giữa các cú đấm)
-    if (this.wantPunch && !this.wantPunch.isDead && this.punchWait <= 0 && c.canAct && !c.isBusy && !c.isPunching) {
+    if (!dodging && this.wantPunch && !this.wantPunch.isDead && this.punchWait <= 0 && c.canAct && !c.isBusy && !c.isPunching) {
       c.faceTowards(this.wantPunch.position);
       if (c.punch(vfx, this.world)) this.punchWait = this.cfg.punchDelay;
     }
@@ -439,14 +541,15 @@ export class BotController {
     // Di chuyển tới đích
     const dir = new THREE.Vector3();
     let has = false;
-    if (this.moveGoal) {
-      dir.set(this.moveGoal.x - c.position.x, 0, this.moveGoal.z - c.position.z);
+    const goal = dodging ? this.dodgeGoal : this.moveGoal;
+    if (goal) {
+      dir.set(goal.x - c.position.x, 0, goal.z - c.position.z);
       const d = dir.length();
-      if (d > this.stopDistance) {
+      if (d > (dodging ? 0.2 : this.stopDistance)) {
         dir.multiplyScalar(1 / d);
         has = true;
       }
     }
-    c.applyMovement(dir, has, this.sprint, dt);
+    c.applyMovement(dir, has, dodging || this.sprint, dt);
   }
 }

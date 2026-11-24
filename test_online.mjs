@@ -206,7 +206,7 @@ function visuals(c) {
 // Chiêu -> dấu hiệu phải thấy trên con rối phía khách (v: lúc sau, b: ngay trước khi tung)
 const EXPECT = {
   brawler: { Z: v => v.leap, X: v => v.stomp, C: v => v.roar },
-  mage: { Z: v => v.orbs.includes('shot'), X: v => v.orbs.includes('void'), C: v => v.orbs.includes('whiteout') },
+  mage: { Z: v => v.orbs.includes('shot'), X: v => v.orbs.includes('seeker'), C: v => v.orbs.includes('whiteout') },
   tyrant: { Z: v => v.spears > 0, X: v => v.sanctuary, C: v => v.sun },
   golem: { Z: v => v.run, X: v => v.boulders === 3, C: v => v.shells > 0 },
   // Câu Hồn Tiễn: tên đang cắm biến mất + có hiệu ứng tên bay ngược về
@@ -236,6 +236,8 @@ for (const id of IDS) {
         for (let i = 0; i < 3; i++) { hc.attackCooldown = 0; hc.isPunching = false; hc.faceTowards(L.H.red.position); hc.punch(null, L.H.world); L.step(10); }
         hc.castPoseTimer = 0;
       }
+      // Cầu đuổi chỉ dùng trong tầm đánh thường; Z vừa giật lùi 6m nên đưa Pháp Sư lại gần
+      if (id === 'mage' && k === 'X') { hc.position.set(0, 0, L.H.red.position.z + 7); L.step(6); }
       const before = visuals(L.G.blue);
       const ok = hc.castSkill(k, L.H.red.position.clone(), null, L.H.world, null);
       if (!ok) bad.push(`${k}: chủ phòng không tung được`);
@@ -257,6 +259,7 @@ for (const id of IDS) {
         for (let i = 0; i < 3; i++) { L.G.red.faceTowards(L.G.blue.position); L.G.red.attackCooldown = 0; L.G.red.punch(); L.step(12); }
         hc.castPoseTimer = 0; L.step(1);
       }
+      if (id === 'mage' && k === 'X') { hc.position.set(0, 0, L.H.blue.position.z - 7); L.step(6); }
       const before = visuals(L.G.red);
       const sent = L.G.red.castSkill(k, L.G.blue.position.clone());
       if (!sent) bad.push(`${k}: khách không gửi được lệnh`);
@@ -415,7 +418,7 @@ console.log('\n[Mạng] Điều khiển phía khách');
   G.red.punch(); G.red.punch(); G.red.punch();
   check('đánh thường: gửi 1 lệnh rồi chờ hồi đòn', sent.filter(m => m.a === 'punch').length === 1);
   guest.handleEvent({ e: 'fx', w: 'red', a: 'cast', k: 'X', p: [0, 0], f: 0, o: [0, -MAP.spawnZ], v: {} });
-  check('chủ phòng xác nhận: diễn lại chiêu (có cầu phép bay)', G.red.orbs.length === 1);
+  check('chủ phòng xác nhận: diễn lại chiêu (có cầu phép bay)', G.red.orbs.length > 0);
   check('diễn lại không trừ năng lượng', G.red.mana.current === G.red.mana.max);
 }
 
