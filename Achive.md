@@ -297,8 +297,16 @@
 - Bot đấu bot: **Khó 45%** (8 trận/cặp: thua hẳn Pháp Sư, Hộ Vệ; thắng hẳn Bạo Quân, Tiễn Nữ), **Thường 0%** (12 trận/cặp) → bot Thường (phản xạ chậm, hay bỏ combo) chơi Ma Quân rất kém; máu mỏng nên thiếu combo X→Z là chết. Cần xem lại AI hoặc chơi thử thật.
 - `test_skills` **434/434** (42 test mới), `test_online` **45/45** (6 test mới), build OK, chụp màn hình trình duyệt không lỗi.
 
+### 34. Ma Quân: Z 3 lượt sau C, hồi chiêu Z 2s, tầm Z to hơn
+- Người dùng: "chiêu 1 sau khi bật C có thể đánh 3 lần, không hồi chiêu, nếu không hồi 2s; chiêu 2 ok; chiêu 1 tầm to hơn một tí".
+- Bật **C** (đóng ấn thành công): Z dùng **liền 3 lần không hồi chiêu** trong 4s của ấn (nghỉ 0.3s giữa 2 lần, vẫn tốn năng lượng). Hết lượt / hết ấn thì Z về bình thường.
+- Hồi chiêu Z **5 → 2s**. Tầm tốc biến **9 → 10.5m**, bán kính cắn **2.8 → 3.2m**. X giữ nguyên.
+- Lưu ý: C → X → 3 lượt Z, mỗi lượt đang Huyết Cuồng gặm 3 lần → tối đa 9 lần gặm trong ~4s (combo rất đau nếu trúng đủ).
+- Bot: sau C thì dùng liền 3 lượt Z. Bot đấu bot (12 trận/cặp): **Thường 0% → 42%**, **Khó 45% → 65%** (ngang Hộ Vệ, đứng đầu) → hơi mạnh ở mức Khó, theo dõi khi chơi thật.
+- `test_skills` **441/441**, `test_online` **45/45**.
+
 ### Việc có thể làm tiếp
-- Ma Quân: chơi thử thật; bot mức Thường thắng 0% → xem lại AI (nối X → Z) hoặc tăng máu / giảm hồi chiêu X.
+- Ma Quân: chơi thử thật; bot Khó thắng 65% (hơi mạnh) → nếu thấy quá đau thì giảm số lần gặm khi Huyết Cuồng (3 → 2) hoặc chỉ cho Huyết Cuồng áp dụng lên 1 lượt Z.
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
 - Chủ phòng rớt mạng / chuyển tab → trận dừng cho cả hai (trận chạy trên máy chủ phòng). Mạng chặn kết nối trực tiếp → cần máy chủ trung chuyển (TURN).
 - Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.

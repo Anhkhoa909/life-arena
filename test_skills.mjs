@@ -2056,6 +2056,25 @@ console.log('\n[Ma Quân] C - Huyết Ấn Toả Hồn');
   check('Z tự khoá vào mục tiêu mang ấn', horizontalDistance(vp.position, foe.position) < 2.5, `(cách ${horizontalDistance(vp.position, foe.position).toFixed(1)}m)`);
   runVamp(world, [vp, foe], VAMPIRE_SKILLS.C.duration + 0.1);
   check('ấn hết hạn', !vp.markTarget && !vp.markFx);
+  check('hết ấn thì hết lượt Z miễn hồi chiêu', !vp.hasZCharges);
+}
+{
+  // Bật C xong: Z dùng liền 3 lần không hồi chiêu; lần thứ 4 phải chờ hồi 2s
+  const { world, vp, foe } = vampArena();
+  foe.position.set(0, 0, -8);
+  vp.mana.max = vp.mana.current = 9999;
+  vp.castSkill('C', foe.position.clone(), null, world, null);
+  check(`sau C: ${VAMPIRE_SKILLS.C.zCharges} lượt Z`, vp.zCharges === VAMPIRE_SKILLS.C.zCharges);
+  let casts = 0;
+  for (let i = 0; i < 4; i++) {
+    runVamp(world, [vp], 0.35);
+    vp.cdZ = 0; // hồi chiêu gốc (nếu có) không cản lượt miễn hồi chiêu
+    if (i === 3) vp.cdZ = 0;
+    if (vp.castSkill('Z', foe.position.clone(), null, world, null)) casts++;
+    if (i < 3) check(`lượt Z ${i + 1}: không đặt hồi chiêu`, vp.cdZ === 0);
+  }
+  check('3 lượt miễn phí rồi về bình thường (lần 4 dùng hồi chiêu gốc)', casts === 4 && vp.zCharges === 0 && vp.cdZ === VAMPIRE_SKILLS.Z.cooldown, `(tung ${casts}, cdZ ${vp.cdZ})`);
+  check('hồi chiêu Z bình thường 2s', VAMPIRE_SKILLS.Z.cooldown === 2);
 }
 
 console.log('\n[Ma Quân] Nội tại Huyết Khát');
@@ -2079,17 +2098,20 @@ console.log('\n[Trận] Bot Ma Quân');
   blue.position.set(0, 0, 0);
   red.position.set(0, 0, -10);
   const p = new ProjectileManager(new THREE.Scene());
-  let usedZ = false, usedX = false, usedC = false, bitTriple = false;
-  tick(world, [blue, red], p, 8, (dt) => {
+  let usedZ = false, usedX = false, usedC = false, bitTriple = false, minHp = Infinity, kills = 0;
+  tick(world, [blue, red], p, 12, (dt) => {
     bot.update(dt, null);
-    if (red.cdZ > 0) usedZ = true;
+    minHp = Math.min(minHp, blue.isDead ? 0 : blue.health.current);
+    if (blue.isDead && blue.respawnTimer > CHAMPION.respawnTime - dt * 1.5) kills++;
+    if (red.cdZ > 0 || red.bloodStacks > 0) usedZ = true; // lượt Z sau C không đặt hồi chiêu
     if (red.cdX > 0) usedX = true;
     if (red.cdC > 0) usedC = true;
     if (red.latch) bitTriple = true;
   });
-  check('bot Ma Quân gây sát thương', blue.health.current < CHAMPION.maxHp - 1000, `(hp: ${blue.health.current.toFixed(0)})`);
+  check('bot Ma Quân gây sát thương', minHp < CHAMPION.maxHp - 1000, `(máu thấp nhất: ${minHp.toFixed(0)}, hạ ${kills})`);
   check('bot dùng đủ Z, X, C', usedZ && usedX && usedC, `(Z ${usedZ} X ${usedX} C ${usedC})`);
-  check('bot nối X -> Z gặm 3 lần', bitTriple);
+  check('bot nối X -> Z gặm 3 lần (hoặc hạ gục trước khi kịp)', bitTriple || kills > 0, `(hạ ${kills})`);
+  console.log(`    (máu thấp nhất ${minHp.toFixed(0)}, hạ ${kills} lần, gặm 3 lần: ${bitTriple})`);
 }
 
 console.log('\n[Chỉ báo] Dựng được vùng ngắm cho cả 6 tướng');

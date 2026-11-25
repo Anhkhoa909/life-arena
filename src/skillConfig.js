@@ -500,10 +500,10 @@ export const VAMPIRE_SKILLS = {
   // Đang Huyết Cuồng (sau X): cắn trúng thì gặm liền 3 lần.
   // Có mục tiêu bị Huyết Ấn (C) trong tầm thì tự khoá tốc biến vào nó.
   Z: {
-    cooldown: 5.0,
+    cooldown: 2.0,        // 5 -> 2 (người dùng); sau khi bật C thì được dùng liền 3 lần không hồi chiêu
     manaCost: 45,
-    range: 9.0,           // tầm tốc biến
-    biteRadius: 2.8,      // kẻ địch cách điểm tốc biến trong khoảng này thì bị cắn
+    range: 10.5,          // tầm tốc biến (9 -> 10.5: người dùng muốn tầm to hơn một chút)
+    biteRadius: 3.2,      // kẻ địch cách điểm tốc biến trong khoảng này thì bị cắn (2.8 -> 3.2)
     blinkOffset: 1.8,     // tốc biến tới đứng cách tâm mục tiêu bao xa (phía mình)
     damage: 350,          // mỗi lần gặm; hồi máu = lượng máu thực sự cắn được
     frenzyBites: 3,       // số lần gặm khi đang Huyết Cuồng
@@ -534,7 +534,9 @@ export const VAMPIRE_SKILLS = {
     pickRadius: 4.0,      // kẻ địch cách điểm ngắm trong khoảng này thì nhận ấn
     duration: 4.0,        // ấn tồn tại bao lâu
     damageBonus: 0.35,    // +35% sát thương lên mục tiêu mang ấn
-    lockDuration: 2.0     // mục tiêu không lướt / nhảy / tốc biến được trong bấy lâu
+    lockDuration: 2.0,    // mục tiêu không lướt / nhảy / tốc biến được trong bấy lâu
+    zCharges: 3,          // bật C xong: Z dùng liền 3 lần không hồi chiêu (trong thời gian ấn)
+    zChargeGap: 0.3       // nghỉ giữa 2 lần Z miễn hồi chiêu
   },
 
   // ĐÁNH THƯỜNG (M1): cào móng vuốt
@@ -667,7 +669,7 @@ export const CHAMPIONS = {
         indicator: { type: 'circle', radius: VAMPIRE_SKILLS.X.radius },
         recastIndicator: { type: 'line', length: VAMPIRE_SKILLS.X.blinkDistance, width: CHAMPION.hitRadius * 2 }
       },
-      C: { name: 'Huyết Ấn Toả Hồn', desc: `Đóng ấn máu lên kẻ địch ${VAMPIRE_SKILLS.C.duration}s: nhận thêm ${Math.round(VAMPIRE_SKILLS.C.damageBonus * 100)}% sát thương từ bạn, khoá lướt ${VAMPIRE_SKILLS.C.lockDuration}s, Z tự khoá mục tiêu vào nó`, indicator: { type: 'point', range: VAMPIRE_SKILLS.C.range, radius: VAMPIRE_SKILLS.C.pickRadius } }
+      C: { name: 'Huyết Ấn Toả Hồn', desc: `Đóng ấn máu lên kẻ địch ${VAMPIRE_SKILLS.C.duration}s: nhận thêm ${Math.round(VAMPIRE_SKILLS.C.damageBonus * 100)}% sát thương từ bạn, khoá lướt ${VAMPIRE_SKILLS.C.lockDuration}s. Trong ${VAMPIRE_SKILLS.C.duration}s: Z dùng liền ${VAMPIRE_SKILLS.C.zCharges} lần không hồi chiêu, tự khoá mục tiêu vào nó`, indicator: { type: 'point', range: VAMPIRE_SKILLS.C.range, radius: VAMPIRE_SKILLS.C.pickRadius } }
     }
   }
 };

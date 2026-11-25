@@ -539,7 +539,10 @@ export class BotController {
       let cast = false;
       const aim = opp.position.clone();
       const canBlinkX = c.isRecast('X') && c.canCast('X');
-      if (c.inFrenzy && c.canCast('Z') && dist <= K.Z.range) {
+      if (c.hasZCharges && c.canCast('Z') && dist <= K.Z.range) {
+        // Sau Huyết Ấn: Z liền 3 lần không hồi chiêu (tự khoá vào mục tiêu mang ấn)
+        if (this.willCast(cfg.comboChance + 0.3)) cast = this.cast('Z', aim, vfx);
+      } else if (c.inFrenzy && c.canCast('Z') && dist <= K.Z.range) {
         // Huyết Cuồng: cắn trúng là gặm 3 lần (đối thủ đang choáng thì gần như chắc trúng)
         if (this.willCast(opp.isControlled ? cfg.comboChance : cfg.skillChance)) cast = this.cast('Z', aim, vfx);
       } else if (canBlinkX && dist > 4 && dist <= K.X.blinkDistance + 5) {
@@ -560,7 +563,7 @@ export class BotController {
         if (this.willCast()) cast = this.cast('Z', this.aimAt(opp.position), vfx);
       }
       // Chuỗi tốc biến / gặm trong Huyết Cuồng nối nhanh hơn
-      if (cast) this.skillGap = c.inFrenzy ? Math.min(0.35, randRange(cfg.skillGap)) : randRange(cfg.skillGap);
+      if (cast) this.skillGap = c.inFrenzy || c.hasZCharges ? Math.min(0.35, randRange(cfg.skillGap)) : randRange(cfg.skillGap);
     }
 
     if (dist <= this.attackRange(opp)) this.wantPunch = opp;

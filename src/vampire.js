@@ -70,6 +70,9 @@ export class BloodVampire extends RobloxCharacter {
     this.markTimer = 0;
     this.markFx = null;
     this.latch = null;         // đang bám gặm: { target, left, timer }
+    this.zCharges = 0;         // số lần Z miễn hồi chiêu còn lại (sau khi bật C)
+    this.zChargeTimer = 0;     // còn bao lâu thì hết lượt Z miễn hồi chiêu
+    this.zChargeGap = 0;       // nghỉ giữa 2 lần Z miễn hồi chiêu
     this.effects = [];         // hiệu ứng tạm: { timer, duration, tick(k), dispose() }
     this.onHeal = null;        // (amount) - giao diện hiện số hồi máu
   }
@@ -146,9 +149,14 @@ export class BloodVampire extends RobloxCharacter {
     return key === 'X' && this.inFrenzy && this.blinkCharges > 0;
   }
 
-  // Ô Z sáng lên khi Huyết Cuồng (cắn trúng sẽ gặm 3 lần)
+  // Đang có lượt Z miễn hồi chiêu (sau khi bật C)
+  get hasZCharges() {
+    return this.zCharges > 0 && this.zChargeTimer > 0;
+  }
+
+  // Ô Z sáng lên khi Huyết Cuồng (cắn trúng sẽ gặm 3 lần) hoặc còn lượt Z miễn hồi chiêu
   get zEmpowered() {
-    return this.inFrenzy;
+    return this.inFrenzy || this.hasZCharges;
   }
 
   get isBusy() {
@@ -183,8 +191,10 @@ export class BloodVampire extends RobloxCharacter {
   }
 
   // Huyết Ảnh Bộ: không tính hồi chiêu X (chỉ nghỉ ngắn giữa 2 lần), không tốn năng lượng
+  // Sau khi bật C: Z không tính hồi chiêu (chỉ nghỉ ngắn giữa 2 lần)
   getCooldown(key) {
     if (this.isRecast(key)) return this.blinkGap;
+    if (key === 'Z' && this.hasZCharges) return this.zChargeGap;
     return super.getCooldown(key);
   }
 
@@ -223,6 +233,9 @@ export class BloodVampire extends RobloxCharacter {
     this.blinkGap = 0;
     this.bloodStacks = 0;
     this.bloodTimer = 0;
+    this.zCharges = 0;
+    this.zChargeTimer = 0;
+    this.zChargeGap = 0;
     this.clearMark();
   }
 
@@ -317,7 +330,15 @@ export class BloodVampire extends RobloxCharacter {
   }
 
   castBite(aim, vfx, targets, camera) {
-    if (!this.beginCast('Z')) return false;
+    if (this.hasZCharges) {
+      // Lượt miễn hồi chiêu sau C: vẫn tốn năng lượng, không đặt hồi chiêu
+      if (!this.canCast('Z')) return false;
+      if (!this.replaying) this.mana.spend(this.kit.Z.manaCost);
+      this.zCharges--;
+      this.zChargeGap = VAMPIRE_SKILLS.C.zChargeGap;
+    } else if (!this.beginCast('Z')) {
+      return false;
+    }
     const cfg = VAMPIRE_SKILLS.Z;
     const target = this.pickBiteTarget(aim, targets);
     const dir = this.forwardTo(aim);
@@ -448,6 +469,9 @@ export class BloodVampire extends RobloxCharacter {
 
     this.setMark(target, cfg.duration);
     target.lockMobility?.(cfg.lockDuration);
+    this.zCharges = cfg.zCharges;
+    this.zChargeTimer = cfg.duration;
+    this.zChargeGap = 0;
     this.faceTowards(target.position);
     this.castPoseTimer = 0.2;
     this.spawnTendril(this.position.clone(), target.position.clone());
@@ -679,6 +703,11 @@ export class BloodVampire extends RobloxCharacter {
       if (this.frenzyTimer <= 0) this.blinkCharges = 0;
     }
     if (this.blinkGap > 0) this.blinkGap = Math.max(0, this.blinkGap - dt);
+    if (this.zChargeGap > 0) this.zChargeGap = Math.max(0, this.zChargeGap - dt);
+    if (this.zChargeTimer > 0) {
+      this.zChargeTimer = Math.max(0, this.zChargeTimer - dt);
+      if (this.zChargeTimer <= 0) this.zCharges = 0;
+    }
     if (this.bloodTimer > 0) {
       this.bloodTimer = Math.max(0, this.bloodTimer - dt);
       if (this.bloodTimer <= 0) this.bloodStacks = 0;
@@ -713,7 +742,7 @@ export class BloodVampire extends RobloxCharacter {
   // ---------- CHƠI QUA MẠNG ----------
   // Trạng thái lúc tung chiêu, để máy khách diễn lại đúng dạng chiêu (X thường hay tốc biến, Z gặm 1 hay 3 lần)
   netCastState() {
-    return { vb: this.isRecast('X') ? 1 : 0, fz: this.inFrenzy ? 1 : 0 };
+    return { vb: this.isRecast('X') ? 1 : 0, fz: this.inFrenzy ? 1 : 0, zc: this.hasZCharges ? 1 : 0 };
   }
 
   applyNetCastState(v, key) {
@@ -723,6 +752,8 @@ export class BloodVampire extends RobloxCharacter {
       if (v.vb) this.frenzyTimer = Math.max(this.frenzyTimer, 0.5);
     } else if (key === 'Z') {
       this.frenzyTimer = v.fz ? Math.max(this.frenzyTimer, 0.5) : 0;
+      if (v.zc) { this.zCharges = Math.max(this.zCharges, 1); this.zChargeTimer = Math.max(this.zChargeTimer, 0.5); }
+      else this.zCharges = 0;
     }
   }
 
@@ -730,6 +761,7 @@ export class BloodVampire extends RobloxCharacter {
     const r2 = (v) => Math.round(v * 100) / 100;
     return {
       fr: r2(this.frenzyTimer), bc: this.blinkCharges, bs: this.bloodStacks, bt: r2(this.bloodTimer),
+      zc: this.zCharges, zt: r2(this.zChargeTimer), zg: r2(this.zChargeGap),
       mk: this.markTarget && this.markTarget === opp ? r2(this.markTimer) : 0
     };
   }
@@ -739,6 +771,9 @@ export class BloodVampire extends RobloxCharacter {
     this.blinkCharges = ext.bc;
     this.bloodStacks = ext.bs;
     this.bloodTimer = ext.bt;
+    this.zCharges = ext.zc ?? 0;
+    this.zChargeTimer = ext.zt ?? 0;
+    this.zChargeGap = ext.zg ?? 0;
     if (ext.mk > 0 && opp) this.setMark(opp, ext.mk);
     else if (this.markTarget === opp) this.clearMark();
   }
