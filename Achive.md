@@ -320,6 +320,10 @@
 ### 37. Ma Quân: bất tử = vẫn mất máu, chỉ không chết
 - Người dùng: "bất tử là vẫn mất máu nhưng không chết". Trước: số sát thương bị cắt theo phần máu trừ được (còn 1 máu thì không hiện số) → trông như không mất máu. Sửa: máu vẫn tụt bình thường, dừng ở 1; số sát thương luôn hiện đủ. Commit không chạy test (người dùng yêu cầu).
 
+### 38. Ma Quân: bất tử 4 → 2s
+- Người dùng chọn cách giảm sức mạnh: **bất tử chỉ 2s đầu** của chiêu C, **miễn khống chế vẫn 4s** (`C.undyingDuration` tách khỏi `C.immuneDuration`). Khiên máu đậm khi đang bất tử, mờ đi khi chỉ còn miễn khống chế.
+- Commit không chạy test / giả lập (người dùng yêu cầu).
+
 ### Việc có thể làm tiếp
 - Ma Quân: bot Khó thắng **100%** sau khi thêm bất tử ở C → quá mạnh. Hướng giảm: bất tử ngắn lại (4 → 2s), giảm số lần gặm khi Huyết Cuồng (3 → 2), hoặc C hồi lâu hơn.
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
