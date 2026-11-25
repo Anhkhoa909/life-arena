@@ -257,13 +257,18 @@ export class BloodVampire extends RobloxCharacter {
     super.lockMobility(duration);
   }
 
-  // Bất tử: sát thương không đưa máu xuống dưới 1
+  // Bất tử: VẪN MẤT MÁU bình thường (số sát thương hiện đủ), chỉ là máu dừng ở 1 - không chết
   takeDamage(amount, kind = 'taken', source = null) {
-    if (this.isUnstoppable && !this.isPuppet) {
-      amount = Math.min(amount, Math.max(0, this.health.current - 1));
-      if (amount <= 0) { this.showImmune(); return 0; }
+    if (!this.isUnstoppable || this.isPuppet) return super.takeDamage(amount, kind, source);
+    if (this.isDead) return 0;
+    const actual = this.health.damage(Math.min(amount, Math.max(0, this.health.current - 1)));
+    if (source) this.lastDamageSource = source;
+    if (amount > 0) {
+      if (this.onDamage) this.onDamage(amount, this.position, 'taken');
+      this.world?.notifyDamage(this, amount, kind, source);
     }
-    return super.takeDamage(amount, kind, source);
+    if (this.health.current <= 1) this.showImmune();
+    return actual;
   }
 
   // Bị khống chế: buông con mồi đang gặm
