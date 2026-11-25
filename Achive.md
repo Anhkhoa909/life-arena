@@ -305,8 +305,15 @@
 - Bot: sau C thì dùng liền 3 lượt Z. Bot đấu bot (12 trận/cặp): **Thường 0% → 42%**, **Khó 45% → 65%** (ngang Hộ Vệ, đứng đầu) → hơi mạnh ở mức Khó, theo dõi khi chơi thật.
 - `test_skills` **441/441**, `test_online` **45/45**.
 
+### 35. Ma Quân: chiêu C miễn khống chế + bất tử, năng lượng 1000
+- Người dùng: "trong lúc bật chiêu 3 miễn khống và bất tử cho đến hết chiêu, cho năng lượng 1000".
+- Bật **C** thành công: **4s miễn mọi khống chế** (choáng, kéo, hất, đẩy, làm chậm, khoá lướt, Hộ Vệ không bắt cóc được) và **bất tử** (máu không xuống dưới 1). Lúc bật gỡ luôn làm chậm / khoá lướt đang dính. Có lớp khiên máu dạng lưới quanh người, sắp hết thì nhấp nháy.
+- Năng lượng tối đa **500 → 1000**.
+- Bot đấu bot (12 trận/cặp): **Thường 42% → 72%**, **Khó 65% → 100% (60-0)** → **quá mạnh**, chờ người dùng quyết định giảm.
+- `test_skills` **449/449** (8 test mới), `test_online` **45/45**.
+
 ### Việc có thể làm tiếp
-- Ma Quân: chơi thử thật; bot Khó thắng 65% (hơi mạnh) → nếu thấy quá đau thì giảm số lần gặm khi Huyết Cuồng (3 → 2) hoặc chỉ cho Huyết Cuồng áp dụng lên 1 lượt Z.
+- Ma Quân: bot Khó thắng **100%** sau khi thêm bất tử ở C → quá mạnh. Hướng giảm: bất tử ngắn lại (4 → 2s), giảm số lần gặm khi Huyết Cuồng (3 → 2), hoặc C hồi lâu hơn.
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
 - Chủ phòng rớt mạng / chuyển tab → trận dừng cho cả hai (trận chạy trên máy chủ phòng). Mạng chặn kết nối trực tiếp → cần máy chủ trung chuyển (TURN).
 - Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.

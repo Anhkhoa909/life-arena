@@ -2076,6 +2076,27 @@ console.log('\n[Ma Quân] C - Huyết Ấn Toả Hồn');
   check('3 lượt miễn phí rồi về bình thường (lần 4 dùng hồi chiêu gốc)', casts === 4 && vp.zCharges === 0 && vp.cdZ === VAMPIRE_SKILLS.Z.cooldown, `(tung ${casts}, cdZ ${vp.cdZ})`);
   check('hồi chiêu Z bình thường 2s', VAMPIRE_SKILLS.Z.cooldown === 2);
 }
+{
+  // Trong chiêu C: miễn khống chế + bất tử; hết chiêu thì bình thường
+  const { world, vp, foe } = vampArena();
+  check('năng lượng 1000', vp.mana.max === 1000);
+  foe.position.set(0, 0, -8);
+  vp.castSkill('C', foe.position.clone(), null, world, null);
+  check('đang miễn khống chế', vp.isUnstoppable);
+  vp.applyStun(2, null); vp.knockup(20, 1, null); vp.pullTowards(new THREE.Vector3(0, 0, 20), 0.3, 1, null);
+  vp.applySlow(0.5, 2); vp.lockMobility(2);
+  check('không bị choáng / hất / kéo / chậm / khoá lướt', !vp.isControlled && !vp.isSlowed && !vp.isMobilityLocked);
+  vp.takeDamage(99999, 'skill', foe);
+  check('bất tử: còn 1 máu', !vp.isDead && vp.health.current === 1, `(hp: ${vp.health.current})`);
+  vp.takeDamage(500, 'skill', foe);
+  check('đã 1 máu vẫn không chết', !vp.isDead && vp.health.current === 1);
+  runVamp(world, [vp], VAMPIRE_SKILLS.C.immuneDuration + 0.1);
+  check('hết chiêu: hết miễn khống chế', !vp.isUnstoppable);
+  vp.applyStun(1, null);
+  check('hết chiêu: bị choáng bình thường', vp.isControlled);
+  vp.takeDamage(99999, 'skill', foe);
+  check('hết chiêu: chết bình thường', vp.isDead);
+}
 
 console.log('\n[Ma Quân] Nội tại Huyết Khát');
 {

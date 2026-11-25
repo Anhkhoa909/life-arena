@@ -536,7 +536,9 @@ export const VAMPIRE_SKILLS = {
     damageBonus: 0.35,    // +35% sát thương lên mục tiêu mang ấn
     lockDuration: 2.0,    // mục tiêu không lướt / nhảy / tốc biến được trong bấy lâu
     zCharges: 3,          // bật C xong: Z dùng liền 3 lần không hồi chiêu (trong thời gian ấn)
-    zChargeGap: 0.3       // nghỉ giữa 2 lần Z miễn hồi chiêu
+    zChargeGap: 0.3,      // nghỉ giữa 2 lần Z miễn hồi chiêu
+    // Trong lúc chiêu C còn hiệu lực (người dùng): miễn mọi khống chế + BẤT TỬ (máu không xuống dưới 1)
+    immuneDuration: 4.0
   },
 
   // ĐÁNH THƯỜNG (M1): cào móng vuốt
@@ -559,7 +561,7 @@ export const VAMPIRE_SKILLS = {
 // Chỉ số riêng của Ma Quân: máu mỏng, chạy hơi nhanh
 export const VAMPIRE_STATS = {
   maxHp: 1900,
-  maxMana: 500,
+  maxMana: 1000,          // 500 -> 1000 (người dùng)
   manaRegen: 20,
   walkSpeed: CHAMPION.walkSpeed * 1.1,
   sprintSpeed: CHAMPION.sprintSpeed * 1.1
@@ -669,7 +671,7 @@ export const CHAMPIONS = {
         indicator: { type: 'circle', radius: VAMPIRE_SKILLS.X.radius },
         recastIndicator: { type: 'line', length: VAMPIRE_SKILLS.X.blinkDistance, width: CHAMPION.hitRadius * 2 }
       },
-      C: { name: 'Huyết Ấn Toả Hồn', desc: `Đóng ấn máu lên kẻ địch ${VAMPIRE_SKILLS.C.duration}s: nhận thêm ${Math.round(VAMPIRE_SKILLS.C.damageBonus * 100)}% sát thương từ bạn, khoá lướt ${VAMPIRE_SKILLS.C.lockDuration}s. Trong ${VAMPIRE_SKILLS.C.duration}s: Z dùng liền ${VAMPIRE_SKILLS.C.zCharges} lần không hồi chiêu, tự khoá mục tiêu vào nó`, indicator: { type: 'point', range: VAMPIRE_SKILLS.C.range, radius: VAMPIRE_SKILLS.C.pickRadius } }
+      C: { name: 'Huyết Ấn Toả Hồn', desc: `Bản thân miễn khống chế & bất tử ${VAMPIRE_SKILLS.C.immuneDuration}s. Đóng ấn máu lên kẻ địch ${VAMPIRE_SKILLS.C.duration}s: nhận thêm ${Math.round(VAMPIRE_SKILLS.C.damageBonus * 100)}% sát thương từ bạn, khoá lướt ${VAMPIRE_SKILLS.C.lockDuration}s. Trong ${VAMPIRE_SKILLS.C.duration}s: Z dùng liền ${VAMPIRE_SKILLS.C.zCharges} lần không hồi chiêu, tự khoá mục tiêu vào nó`, indicator: { type: 'point', range: VAMPIRE_SKILLS.C.range, radius: VAMPIRE_SKILLS.C.pickRadius } }
     }
   }
 };

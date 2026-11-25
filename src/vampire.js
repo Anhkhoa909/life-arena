@@ -73,6 +73,8 @@ export class BloodVampire extends RobloxCharacter {
     this.zCharges = 0;         // số lần Z miễn hồi chiêu còn lại (sau khi bật C)
     this.zChargeTimer = 0;     // còn bao lâu thì hết lượt Z miễn hồi chiêu
     this.zChargeGap = 0;       // nghỉ giữa 2 lần Z miễn hồi chiêu
+    this.immuneTimer = 0;      // > 0: đang trong chiêu C - miễn khống chế & bất tử
+    this.immuneFlashCd = 0;
     this.effects = [];         // hiệu ứng tạm: { timer, duration, tick(k), dispose() }
     this.onHeal = null;        // (amount) - giao diện hiện số hồi máu
   }
@@ -137,6 +139,15 @@ export class BloodVampire extends RobloxCharacter {
     this.aura.scale.setScalar(2.8);
     this.aura.visible = false;
     this.group.add(this.aura);
+
+    // Lớp khiên máu (khung lưới) khi miễn khống chế & bất tử trong chiêu C
+    this.shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({
+      color: 0xff4d6d, wireframe: true, transparent: true, opacity: 0, depthWrite: false
+    }));
+    this.shell.position.y = 3.0;
+    this.shell.scale.setScalar(3.3);
+    this.shell.visible = false;
+    this.group.add(this.shell);
   }
 
   // ---------- TRẠNG THÁI ----------
@@ -210,6 +221,51 @@ export class BloodVampire extends RobloxCharacter {
     return !this.biteables(this.world).some(u => horizontalDistance(this.position, u.position) <= range + (u.hitRadius ?? CHAMPION.hitRadius));
   }
 
+  // ---------- TRONG CHIÊU C: MIỄN KHỐNG CHẾ & BẤT TỬ ----------
+  get isUnstoppable() {
+    return this.immuneTimer > 0 && !this.isDead;
+  }
+
+  showImmune() {
+    if (this.immuneFlashCd > 0) return;
+    this.immuneFlashCd = 0.3;
+    this.spawnMist(this.position.clone());
+  }
+
+  applyStun(duration, vfx = null) {
+    if (this.isUnstoppable) { this.showImmune(); return; }
+    super.applyStun(duration, vfx);
+  }
+
+  pullTowards(targetPos, duration, stunDuration, vfx = null) {
+    if (this.isUnstoppable) { this.showImmune(); return; }
+    super.pullTowards(targetPos, duration, stunDuration, vfx);
+  }
+
+  knockback(dir, force, upVelocity = 0) {
+    if (this.isUnstoppable) return;
+    super.knockback(dir, force, upVelocity);
+  }
+
+  knockup(upVelocity, stunDuration, vfx = null) {
+    if (this.isUnstoppable) { this.showImmune(); return; }
+    super.knockup(upVelocity, stunDuration, vfx);
+  }
+
+  lockMobility(duration) {
+    if (this.isUnstoppable) return;
+    super.lockMobility(duration);
+  }
+
+  // Bất tử: sát thương không đưa máu xuống dưới 1
+  takeDamage(amount, kind = 'taken', source = null) {
+    if (this.isUnstoppable && !this.isPuppet) {
+      amount = Math.min(amount, Math.max(0, this.health.current - 1));
+      if (amount <= 0) { this.showImmune(); return 0; }
+    }
+    return super.takeDamage(amount, kind, source);
+  }
+
   // Bị khống chế: buông con mồi đang gặm
   cancelActions() {
     super.cancelActions();
@@ -236,6 +292,7 @@ export class BloodVampire extends RobloxCharacter {
     this.zCharges = 0;
     this.zChargeTimer = 0;
     this.zChargeGap = 0;
+    this.immuneTimer = 0;
     this.clearMark();
   }
 
@@ -472,6 +529,10 @@ export class BloodVampire extends RobloxCharacter {
     this.zCharges = cfg.zCharges;
     this.zChargeTimer = cfg.duration;
     this.zChargeGap = 0;
+    // Miễn khống chế & bất tử: gỡ luôn khống chế / khoá lướt / làm chậm đang dính
+    this.immuneTimer = cfg.immuneDuration;
+    this.mobilityLockTimer = 0;
+    this.slowTimer = 0;
     this.faceTowards(target.position);
     this.castPoseTimer = 0.2;
     this.spawnTendril(this.position.clone(), target.position.clone());
@@ -704,6 +765,18 @@ export class BloodVampire extends RobloxCharacter {
     }
     if (this.blinkGap > 0) this.blinkGap = Math.max(0, this.blinkGap - dt);
     if (this.zChargeGap > 0) this.zChargeGap = Math.max(0, this.zChargeGap - dt);
+    if (this.immuneTimer > 0) this.immuneTimer = Math.max(0, this.immuneTimer - dt);
+    if (this.immuneFlashCd > 0) this.immuneFlashCd -= dt;
+    if (this.shell) {
+      const on = this.isUnstoppable;
+      this.shell.visible = on;
+      if (on) {
+        // Sắp hết thì nhấp nháy
+        const blink = this.immuneTimer < 0.8 ? 0.4 + 0.6 * Math.abs(Math.sin(this.animTime * 15)) : 1;
+        this.shell.material.opacity = 0.55 * blink;
+        this.shell.rotation.y += dt * 1.5;
+      }
+    }
     if (this.zChargeTimer > 0) {
       this.zChargeTimer = Math.max(0, this.zChargeTimer - dt);
       if (this.zChargeTimer <= 0) this.zCharges = 0;
@@ -761,7 +834,7 @@ export class BloodVampire extends RobloxCharacter {
     const r2 = (v) => Math.round(v * 100) / 100;
     return {
       fr: r2(this.frenzyTimer), bc: this.blinkCharges, bs: this.bloodStacks, bt: r2(this.bloodTimer),
-      zc: this.zCharges, zt: r2(this.zChargeTimer), zg: r2(this.zChargeGap),
+      zc: this.zCharges, zt: r2(this.zChargeTimer), zg: r2(this.zChargeGap), it: r2(this.immuneTimer),
       mk: this.markTarget && this.markTarget === opp ? r2(this.markTimer) : 0
     };
   }
@@ -774,6 +847,7 @@ export class BloodVampire extends RobloxCharacter {
     this.zCharges = ext.zc ?? 0;
     this.zChargeTimer = ext.zt ?? 0;
     this.zChargeGap = ext.zg ?? 0;
+    this.immuneTimer = ext.it ?? 0;
     if (ext.mk > 0 && opp) this.setMark(opp, ext.mk);
     else if (this.markTarget === opp) this.clearMark();
   }
