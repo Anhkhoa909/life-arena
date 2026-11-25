@@ -560,7 +560,7 @@ export const VAMPIRE_SKILLS = {
 
 // Chỉ số riêng của Ma Quân: máu mỏng, chạy hơi nhanh
 export const VAMPIRE_STATS = {
-  maxHp: 1900,
+  maxHp: 1700,            // 1900 -> 1700 (người dùng: giảm sức mạnh sau khi C có bất tử)
   maxMana: 1000,          // 500 -> 1000 (người dùng)
   manaRegen: 20,
   walkSpeed: CHAMPION.walkSpeed * 1.1,

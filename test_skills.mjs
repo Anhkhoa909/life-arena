@@ -1933,7 +1933,7 @@ const runVamp = (world, units, seconds, each = null) => {
 console.log('\n[Ma Quân] Chỉ số');
 {
   const { vp } = vampArena();
-  check(`máu ${VAMPIRE_STATS.maxHp}`, vp.health.max === 1900);
+  check(`máu ${VAMPIRE_STATS.maxHp}`, vp.health.max === 1700);
   check('mọi chiêu hồi ≤ 8s', ['Z', 'X', 'C'].every(k => VAMPIRE_SKILLS[k].cooldown <= 8));
 }
 

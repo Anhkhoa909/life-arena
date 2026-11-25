@@ -312,6 +312,11 @@
 - Bot đấu bot (12 trận/cặp): **Thường 42% → 72%**, **Khó 65% → 100% (60-0)** → **quá mạnh**, chờ người dùng quyết định giảm.
 - `test_skills` **449/449** (8 test mới), `test_online` **45/45**.
 
+### 36. Nút điện thoại to hơn & tránh góc Netlify; Ma Quân 1700 máu
+- Nút cảm ứng to thêm ~20%: đánh thường 112 → **134px**, Z/X 80 → **96px**, C 88 → **106px**, lướt 66 → **78px**; chữ tên chiêu 10 → 11px (đánh thường 13 → 15px).
+- Cả cụm nút lùi khỏi góc phải dưới (biến CSS `--mc-right: 64px`, `--mc-bottom: 18px`) để không đè lên nút Netlify ở góc màn hình trên bản đăng Netlify. Nút Huỷ ngắm dời theo.
+- Ma Quân máu **1900 → 1700** (giảm sức mạnh sau khi C có bất tử).
+
 ### Việc có thể làm tiếp
 - Ma Quân: bot Khó thắng **100%** sau khi thêm bất tử ở C → quá mạnh. Hướng giảm: bất tử ngắn lại (4 → 2s), giảm số lần gặm khi Huyết Cuồng (3 → 2), hoặc C hồi lâu hơn.
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
