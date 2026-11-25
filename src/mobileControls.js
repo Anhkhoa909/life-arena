@@ -126,7 +126,9 @@ export class MobileControls {
 
   // ---------- NÚT CHIÊU: KÉO ĐỂ NGẮM ----------
   skillSpec(key) {
-    return this.champ.skills[key].indicator;
+    const s = this.champ.skills[key];
+    // Chiêu đang ở dạng dùng lại (VD Ma Quân: X thành tốc biến) thì ngắm theo vùng chỉ báo riêng
+    return (this.character.isRecast?.(key) && s.recastIndicator) || s.indicator;
   }
 
   // Tầm chiêu theo mô tả vùng chỉ báo (chiêu quanh người: 0)

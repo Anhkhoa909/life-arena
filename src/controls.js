@@ -167,7 +167,7 @@ export class InputManager {
   startAiming(skillKey) {
     this.aimingSkill = skillKey;
     if (this.indicators) {
-      this.indicators.show(skillKey);
+      this.indicators.show(skillKey, !!this.character.isRecast?.(skillKey));
       this.indicators.update(this.character.position, this.mouseGroundPoint);
     }
   }

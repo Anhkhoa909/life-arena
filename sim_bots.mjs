@@ -22,6 +22,7 @@ const { EraserMage } = await import('./src/mage.js');
 const { SunTyrant } = await import('./src/tyrant.js');
 const { StoneGolem } = await import('./src/golem.js');
 const { WindArcher } = await import('./src/archer.js');
+const { BloodVampire } = await import('./src/vampire.js');
 const { World, Match } = await import('./src/world.js');
 const { CrystalTower } = await import('./src/tower.js');
 const { MinionSpawner } = await import('./src/minion.js');
@@ -33,14 +34,15 @@ const { MAP, MATCH, CHAMPIONS } = await import('./src/skillConfig.js');
 const N = Number(process.argv[2] || 20);
 const DIFF = process.argv[3] || 'hard';
 const MAX_MIN = Number(process.argv[4] || 8);
-const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer'];
-const SHORT = { brawler: 'Đấu Sĩ', mage: 'Pháp Sư', tyrant: 'Bạo Quân', golem: 'Hộ Vệ', archer: 'Tiễn Nữ' };
+const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire'];
+const SHORT = { brawler: 'Đấu Sĩ', mage: 'Pháp Sư', tyrant: 'Bạo Quân', golem: 'Hộ Vệ', archer: 'Tiễn Nữ', vampire: 'Ma Quân' };
 
 function create(scene, id, opts) {
   if (id === 'mage') return new EraserMage(scene, opts);
   if (id === 'tyrant') return new SunTyrant(scene, opts);
   if (id === 'golem') return new StoneGolem(scene, opts);
   if (id === 'archer') return new WindArcher(scene, opts);
+  if (id === 'vampire') return new BloodVampire(scene, opts);
   return new RobloxCharacter(scene, opts);
 }
 

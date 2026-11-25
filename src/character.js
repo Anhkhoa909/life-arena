@@ -741,7 +741,8 @@ export class RobloxCharacter {
     let hit = false;
     if (best) {
       const isFinisher = (this.comboIndex === 3);
-      const dmg = Math.round((isFinisher ? this.kit.M1.finisherDamage : this.kit.M1.damage) * this.damageMultiplier);
+      // damageAgainst: hệ số riêng theo mục tiêu (VD Huyết Ấn của Ma Quân)
+      const dmg = Math.round((isFinisher ? this.kit.M1.finisherDamage : this.kit.M1.damage) * this.damageMultiplier * (this.damageAgainst?.(best) ?? 1));
       best.takeDamage(dmg, isFinisher ? 'crit' : 'basic', this);
       if (!best.isDead && best.knockback && !best.isStructure) {
         best.knockback(forward, isFinisher ? 30.0 : 12.0, isFinisher ? 6.0 : 0);

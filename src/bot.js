@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
+import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 
 // ========================================================
@@ -13,6 +13,8 @@ import { horizontalDistance } from './world.js';
 // - Hộ Vệ: áp sát thì BẮT CÓC đối thủ chạy về trụ nhà rồi Hoá Đá; Pháo Thạch -> Vật
 // - Tiễn Nữ: thả diều bắn cắm tên, Phong Tiễn Trận khi giao tranh, đủ tên thì Câu Hồn Tiễn giật về,
 //   bị áp sát thì Lùi Bước Tiễn Vũ
+// - Ma Quân: đóng Huyết Ấn, áp sát thì Nhiếp Hồn (choáng) rồi Huyết Ảnh Phệ gặm 3 lần,
+//   đối thủ chạy thì Huyết Ảnh Bộ đuổi theo
 // - Không lao vào trụ địch trừ khi đối thủ gần chết (chỉ ở độ khó cho phép)
 // - Không có ai để đánh: dọn lính, hoặc đứng sau lính phe mình
 // Mọi chỉ số phản xạ / ngắm / combo lấy từ BOT_DIFFICULTY trong skillConfig.js.
@@ -169,7 +171,7 @@ export class BotController {
 
   // Chiêu thoát thân khi bị đuổi lúc rút lui (null: không có)
   get escapeKey() {
-    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C' }[this.kind] ?? null;
+    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C', vampire: 'X' }[this.kind] ?? null;
   }
 
   // Chiêu dọn lính tụ đông: { key, radius, range } (null: chỉ đánh thường)
@@ -259,7 +261,9 @@ export class BotController {
       // Hộ Vệ Cõng Chạy (tăng tốc - nếu đối thủ đứng sát thì khiêng luôn về nhà)
       const escapeKey = this.escapeKey;
       if (escapeKey && oppVisible && oppDist < 8 && c.canCast(escapeKey) && this.skillGap <= 0 && this.willCast()) {
-        this.cast(escapeKey, this.aimAt(opp.position), vfx);
+        // Ma Quân đang Huyết Cuồng: X là tốc biến -> tốc biến về phía nhà, không lao vào đối thủ
+        const aim = c.isRecast?.(escapeKey) ? home.clone() : this.aimAt(opp.position);
+        this.cast(escapeKey, aim, vfx);
         this.skillGap = randRange(this.cfg.skillGap);
       }
       return;
@@ -278,6 +282,7 @@ export class BotController {
         else if (this.kind === 'tyrant') this.fightTyrant(opp, oppDist, vfx);
         else if (this.kind === 'golem') this.fightGolem(opp, oppDist, vfx);
         else if (this.kind === 'archer') this.fightArcher(opp, oppDist, vfx);
+        else if (this.kind === 'vampire') this.fightVampire(opp, oppDist, vfx);
         else this.fight(opp, oppDist, vfx);
         return;
       }
@@ -513,6 +518,49 @@ export class BotController {
         if (this.willCast()) cast = this.cast('Z', null, vfx);
       }
       if (cast) this.skillGap = randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // ---------- MA QUÂN ----------
+  // Đóng ấn từ xa -> áp sát thì choáng (X) -> gặm 3 lần (Z) -> đối thủ chạy thì tốc biến (X) đuổi.
+  // Hết X thì vẫn Z cắn hút máu khi máu thấp hoặc đối thủ đứng ngoài tầm đánh.
+  fightVampire(opp, dist, vfx) {
+    const c = this.champ;
+    const cfg = this.cfg;
+    const K = VAMPIRE_SKILLS;
+
+    this.moveGoal = opp.position;
+    this.stopDistance = 2.6;
+    this.sprint = dist > 7;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      const aim = opp.position.clone();
+      const canBlinkX = c.isRecast('X') && c.canCast('X');
+      if (c.inFrenzy && c.canCast('Z') && dist <= K.Z.range) {
+        // Huyết Cuồng: cắn trúng là gặm 3 lần (đối thủ đang choáng thì gần như chắc trúng)
+        if (this.willCast(opp.isControlled ? cfg.comboChance : cfg.skillChance)) cast = this.cast('Z', aim, vfx);
+      } else if (canBlinkX && dist > 4 && dist <= K.X.blinkDistance + 5) {
+        // Đối thủ chạy khỏi tầm: tốc biến đuổi
+        if (this.willCast()) cast = this.cast('X', aim, vfx);
+      } else if (c.canCast('C') && !c.isMarked(opp) && dist <= K.C.range * 0.9 && (c.canCast('Z') || c.canCast('X'))) {
+        // Đóng ấn trước khi lao vào (khoá lướt + tăng sát thương + Z tự khoá)
+        if (this.willCast()) cast = this.cast('C', aim, vfx);
+      } else if (!c.isRecast('X') && c.canCast('X') && dist <= K.X.radius * 0.85) {
+        // Sát người: choáng & vào Huyết Cuồng
+        if (this.willCast(cfg.comboChance + 0.3)) cast = this.cast('X', null, vfx);
+      } else if (c.canCast('Z') && dist <= K.Z.range && dist > 3 &&
+                 (c.getCooldown('X') > 2 || c.health.ratio < 0.5 || opp.health.ratio < 0.25)) {
+        // Không chờ được X: tốc biến cắn hút máu
+        if (this.willCast()) cast = this.cast('Z', this.aimAt(opp.position), vfx);
+      } else if (c.canCast('Z') && !c.inFrenzy && dist > K.X.radius && dist <= K.Z.range && c.canCast('X')) {
+        // Áp sát bằng Z để X ngay sau đó
+        if (this.willCast()) cast = this.cast('Z', this.aimAt(opp.position), vfx);
+      }
+      // Chuỗi tốc biến / gặm trong Huyết Cuồng nối nhanh hơn
+      if (cast) this.skillGap = c.inFrenzy ? Math.min(0.35, randRange(cfg.skillGap)) : randRange(cfg.skillGap);
     }
 
     if (dist <= this.attackRange(opp)) this.wantPunch = opp;

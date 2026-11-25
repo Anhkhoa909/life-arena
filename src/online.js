@@ -36,6 +36,7 @@ function extState(c, opp) {
   if (c.championId === 'tyrant') return { ra: r2(c.radiance), zr: r2(c.zRecastTimer), g: c.isGathering ? 1 : 0 };
   if (c.championId === 'golem') return { run: r2(c.runTimer), sl: r2(c.slapTimer) };
   if (c.championId === 'archer') return { m: c.marksOn(opp) };
+  if (c.netExt) return c.netExt(opp); // tướng tự khai báo trạng thái riêng (Ma Quân)
   return null;
 }
 
@@ -44,6 +45,7 @@ function applyExt(c, ext, opp) {
   if (c.championId === 'tyrant') { c.radiance = ext.ra; c.zRecastTimer = ext.zr; c.gathering = !!ext.g; }
   else if (c.championId === 'golem') { c.runTimer = ext.run; c.slapTimer = ext.sl; }
   else if (c.championId === 'archer') c.setMarks(opp, ext.m);
+  else c.applyNetExt?.(ext, opp);
 }
 
 function champState(c, opp) {
@@ -100,10 +102,10 @@ export class HostSync {
     const origin = () => [r2(c.position.x), r2(c.position.z)];
     const castSkill = c.castSkill.bind(c);
     c.castSkill = (key, aim, ...rest) => {
-      const pre = { f: r3(c.facingAngle), o: origin(), zr: (c.zRecastTimer ?? 0) > 0, sl: (c.slapTimer ?? 0) > 0 };
+      const pre = { f: r3(c.facingAngle), o: origin(), zr: (c.zRecastTimer ?? 0) > 0, sl: (c.slapTimer ?? 0) > 0, ext: c.netCastState?.() };
       const ok = castSkill(key, aim, ...rest);
       if (ok) {
-        this.emit({ e: 'fx', w: c.team, a: 'cast', k: key, p: aim ? [r2(aim.x), r2(aim.z)] : null, f: pre.f, o: pre.o, v: { zr: pre.zr, sl: pre.sl } });
+        this.emit({ e: 'fx', w: c.team, a: 'cast', k: key, p: aim ? [r2(aim.x), r2(aim.z)] : null, f: pre.f, o: pre.o, v: { zr: pre.zr, sl: pre.sl, ...pre.ext } });
       }
       return ok;
     };
@@ -375,6 +377,7 @@ export class GuestSync {
       if (ev.a === 'cast') {
         if ('zRecastTimer' in c) c.zRecastTimer = ev.v?.zr ? Math.max(c.zRecastTimer, 1) : 0;
         if ('slapTimer' in c) c.slapTimer = ev.v?.sl ? Math.max(c.slapTimer, 0.5) : 0;
+        c.applyNetCastState?.(ev.v, ev.k); // Ma Quân: X thường hay tốc biến, Z gặm 1 hay 3 lần
         orig.castSkill(ev.k, ev.p ? new THREE.Vector3(ev.p[0], 0, ev.p[1]) : null, this.vfx, this.world, cam);
       } else if (ev.a === 'punch') {
         c.attackCooldown = 0;

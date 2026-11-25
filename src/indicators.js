@@ -52,8 +52,14 @@ export class SkillIndicatorManager {
     while (this.group.children.length) this.group.remove(this.group.children[0]);
     this.parts = {};
     for (const key of ['Z', 'X', 'C']) {
-      this.parts[key] = this.build(key, this.champ.skills[key].indicator);
+      const skill = this.champ.skills[key];
+      this.parts[key] = this.build(key, skill.indicator);
       this.group.add(this.parts[key].root);
+      // Chiêu đổi dạng khi dùng lại (VD Ma Quân: X thành tốc biến) có vùng chỉ báo riêng
+      if (skill.recastIndicator) {
+        this.parts[`${key}+`] = this.build(key, skill.recastIndicator);
+        this.group.add(this.parts[`${key}+`].root);
+      }
     }
   }
 
@@ -153,10 +159,12 @@ export class SkillIndicatorManager {
     return part;
   }
 
-  show(skillName) {
+  // recast: chiêu đang ở dạng dùng lại -> hiện vùng chỉ báo riêng nếu có
+  show(skillName, recast = false) {
     this.currentSkill = skillName;
+    this.currentPart = recast && this.parts[`${skillName}+`] ? `${skillName}+` : skillName;
     this.group.visible = true;
-    for (const key of ['Z', 'X', 'C']) this.parts[key].root.visible = key === skillName;
+    for (const [key, part] of Object.entries(this.parts)) part.root.visible = key === this.currentPart;
   }
 
   hide() {
@@ -173,7 +181,7 @@ export class SkillIndicatorManager {
 
   update(playerPos, mouseGroundPos) {
     if (!this.group.visible || !this.currentSkill || !mouseGroundPos) return;
-    const part = this.parts[this.currentSkill];
+    const part = this.parts[this.currentPart] || this.parts[this.currentSkill];
     const spec = part.spec;
 
     const toMouse = new THREE.Vector3(mouseGroundPos.x - playerPos.x, 0, mouseGroundPos.z - playerPos.z);

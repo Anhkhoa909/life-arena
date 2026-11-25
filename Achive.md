@@ -283,7 +283,22 @@
 - Nút cảm ứng (`body.device-mobile`) to hơn ~20%: đánh thường 100 → **112px**, Z/X 66 → **80px**, C 74 → **88px**, lướt 58 → **66px**; xếp lại vị trí để các nút cách nhau ≥ 12px, khung nút 330×280 → 350×270; chữ tên chiêu 9 → 10px.
 - Máy tính: ô chiêu rộng 66 → **82px** (tên chiêu Hán Việt dài như "Thiên Vương Phán Quyết").
 
+## Ngày 25/11/2026
+
+### 33. Tướng 6: Huyết Dạ · Hấp Huyết Ma Quân (ma cà rồng, ý tưởng người dùng)
+- Sát thủ cận chiến, **1900 máu**, chạy nhanh x1.1, đánh thường **Huyết Trảo** (cào 180 / đòn 4: 270). File mới `src/vampire.js` (`BloodVampire`), số liệu `VAMPIRE_SKILLS` / `VAMPIRE_STATS`.
+- **Z – Huyết Ảnh Phệ** (5s): tốc biến 9m, kẻ địch gần chỗ đáp thì cắn **350**, hồi đúng lượng máu cắn được. Đang Huyết Cuồng: cắn trúng thì **gặm 3 lần** (mỗi lần sát thương + hồi máu). Bị choáng giữa lúc gặm thì buông.
+- **X – Nhiếp Hồn Huyết Đồng** (8s): 200 sát thương + **choáng 0.75s** quanh người 5.5m, vào **Huyết Cuồng 5s**: X thành **Huyết Ảnh Bộ** – tốc biến 6m, **3 lần**, không tốn năng lượng (ô X đổi tên, vùng ngắm đổi thành vệt thẳng).
+- **C – Huyết Ấn Toả Hồn** (8s): đóng ấn kẻ địch gần điểm ngắm (tầm 14m) 4s: **+35% sát thương** từ Ma Quân, mục tiêu **khoá lướt 2s**, Z **tự khoá** vào mục tiêu mang ấn.
+- **Nội tại Huyết Khát**: mỗi lần gặm +1 tầng, mỗi tầng **+7% mọi sát thương**, tối đa 6 tầng (+42%), 5s không gặm thì mất (số tầng hiện góc ô Z, mắt đỏ rực dần).
+- Cách hiểu đã chọn: "hồi 350" = hồi đúng lượng máu đã cắn; X thành tốc biến ngay khi bật X (không cần Z trúng).
+- Hạ tầng dùng chung: `recastIndicator` (vùng ngắm riêng khi chiêu ở dạng dùng lại, `indicators.show(key, recast)`), `damageAgainst(target)` trong đánh thường, `netCastState` / `netExt` để đồng bộ trạng thái riêng của tướng qua mạng, số hồi máu qua `onHeal`.
+- Bot Ma Quân: C đóng ấn → X choáng → Z gặm 3 lần → X tốc biến đuổi; rút lui thì tốc biến về nhà.
+- Bot đấu bot: **Khó 45%** (8 trận/cặp: thua hẳn Pháp Sư, Hộ Vệ; thắng hẳn Bạo Quân, Tiễn Nữ), **Thường 0%** (12 trận/cặp) → bot Thường (phản xạ chậm, hay bỏ combo) chơi Ma Quân rất kém; máu mỏng nên thiếu combo X→Z là chết. Cần xem lại AI hoặc chơi thử thật.
+- `test_skills` **434/434** (42 test mới), `test_online` **45/45** (6 test mới), build OK, chụp màn hình trình duyệt không lỗi.
+
 ### Việc có thể làm tiếp
+- Ma Quân: chơi thử thật; bot mức Thường thắng 0% → xem lại AI (nối X → Z) hoặc tăng máu / giảm hồi chiêu X.
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
 - Chủ phòng rớt mạng / chuyển tab → trận dừng cho cả hai (trận chạy trên máy chủ phòng). Mạng chặn kết nối trực tiếp → cần máy chủ trung chuyển (TURN).
 - Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.

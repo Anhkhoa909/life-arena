@@ -19,6 +19,7 @@ import { EraserMage } from './mage.js';
 import { SunTyrant } from './tyrant.js';
 import { StoneGolem } from './golem.js';
 import { WindArcher } from './archer.js';
+import { BloodVampire } from './vampire.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
@@ -95,6 +96,7 @@ function createChampion(id, opts) {
   if (id === 'tyrant') return new SunTyrant(scene, opts);
   if (id === 'golem') return new StoneGolem(scene, opts);
   if (id === 'archer') return new WindArcher(scene, opts);
+  if (id === 'vampire') return new BloodVampire(scene, opts);
   return new RobloxCharacter(scene, { ...opts, name: opts.name || CHAMPIONS.brawler.name });
 }
 
@@ -565,6 +567,17 @@ function hookJudgement(champ) {
 hookJudgement(character);
 if (enemy) hookJudgement(enemy);
 
+// Ma Quân hút máu: hiện số hồi máu (của mình) + báo máy khách khi chơi qua mạng
+function hookHeal(champ) {
+  if (!('onHeal' in champ)) return;
+  champ.onHeal = (amount) => {
+    showHeal(champ, amount);
+    hostSync?.onHeal(champ, amount);
+  };
+}
+hookHeal(character);
+if (enemy) hookHeal(enemy);
+
 // Lời khuyên trong bảng hướng dẫn theo chế độ
 const tip = $('guide-tip');
 if (tip) {
@@ -799,13 +812,15 @@ const dashCdOverlay = $('dash-cd');
 const slotM1 = $('slot-m1');
 const fpsCounter = $('fps-counter');
 
-// Huy hiệu đếm tên cắm trên ô X (chỉ tướng có nội tại Tên Cắm)
+// Huy hiệu đếm tầng trên ô chiêu: Tiễn Nữ đếm tên cắm (ô X), Ma Quân đếm tầng Huyết Khát (ô Z)
 let stackBadge = null;
-if (character.totalMarks !== undefined && slots.X.slot) {
+const stackCount = () => character.totalMarks ?? character.stackCount ?? 0;
+const stackSlot = slots[character.stackSlot ?? 'X']?.slot;
+if ((character.totalMarks !== undefined || character.stackCount !== undefined) && stackSlot) {
   stackBadge = document.createElement('span');
   stackBadge.className = 'stack-badge';
   stackBadge.style.display = 'none';
-  slots.X.slot.appendChild(stackBadge);
+  stackSlot.appendChild(stackBadge);
 }
 
 function updateHotbar() {
@@ -829,16 +844,19 @@ function updateHotbar() {
   }
   // Tiễn Nữ: số tên đang cắm trên kẻ địch hiện ở góc ô X
   if (stackBadge) {
-    const n = character.totalMarks;
+    const n = stackCount();
     setText(stackBadge, n > 0 ? `${n}` : '');
     stackBadge.style.display = n > 0 ? 'flex' : 'none';
   }
-  // Bạo Quân: ô Z sáng vàng khi đang được phi giáo lần 2
-  slots.Z.slot?.classList.toggle('recast', (character.zRecastTimer ?? 0) > 0);
-  // Hộ Vệ: ô X sáng & đổi tên thành Thạch Thủ Quật khi được dùng lại X
-  const canThrow = (character.slapTimer ?? 0) > 0;
+  // Bạo Quân: ô Z sáng vàng khi đang được phi giáo lần 2; Ma Quân: khi Huyết Cuồng (gặm 3 lần)
+  slots.Z.slot?.classList.toggle('recast', (character.zRecastTimer ?? 0) > 0 || !!character.zEmpowered);
+  // Hộ Vệ / Ma Quân: ô X sáng & đổi tên (Thạch Thủ Quật / Huyết Ảnh Bộ) khi được dùng lại X
+  const canThrow = (character.slapTimer ?? 0) > 0 || !!character.isRecast?.('X');
   slots.X.slot?.classList.toggle('recast', canThrow);
-  if (CHAMP.skills.X.recastName) setText($('name-x'), canThrow ? CHAMP.skills.X.recastName : CHAMP.skills.X.name);
+  if (CHAMP.skills.X.recastName) {
+    setText($('name-x'), canThrow ? CHAMP.skills.X.recastName : CHAMP.skills.X.name);
+    setText($('cost-x'), canThrow ? '0' : `${character.kit.X.manaCost}`); // dùng lại X không tốn năng lượng
+  }
   // Bạo Quân: ô C rực cam & đổi tên thành Thiên Vương Phán Quyết khi Thiên Quang đủ bậc
   slots.C.slot?.classList.toggle('empowered', !!character.isEmpowered);
   if (CHAMP.skills.C.empoweredName) setText($('name-c'), character.isEmpowered ? CHAMP.skills.C.empoweredName : CHAMP.skills.C.name);

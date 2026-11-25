@@ -18,6 +18,7 @@ const { EraserMage } = await import('./src/mage.js');
 const { SunTyrant } = await import('./src/tyrant.js');
 const { StoneGolem } = await import('./src/golem.js');
 const { WindArcher } = await import('./src/archer.js');
+const { BloodVampire } = await import('./src/vampire.js');
 const { World, Match } = await import('./src/world.js');
 const { CrystalTower } = await import('./src/tower.js');
 const { MinionSpawner } = await import('./src/minion.js');
@@ -35,12 +36,13 @@ function check(name, cond, detail = '') {
   else { failed++; console.log(`  ❌ ${name} ${detail}`); }
 }
 
-const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer'];
+const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire'];
 function create(scene, id, opts) {
   if (id === 'mage') return new EraserMage(scene, opts);
   if (id === 'tyrant') return new SunTyrant(scene, opts);
   if (id === 'golem') return new StoneGolem(scene, opts);
   if (id === 'archer') return new WindArcher(scene, opts);
+  if (id === 'vampire') return new BloodVampire(scene, opts);
   return new RobloxCharacter(scene, opts);
 }
 
@@ -200,7 +202,8 @@ function visuals(c) {
     spears: c.spears?.length || 0, sanctuary: !!c.sanctuary, sun: !!c.sun,
     run: (c.runTimer || 0) > 0, boulders: c.boulders?.length || 0, shells: c.shells?.length || 0,
     zone: !!c.zone, rains: c.rains?.length || 0, arrows: c.arrows?.length || 0,
-    marks: c.totalMarks ?? 0, effects: c.effects?.length || 0
+    marks: c.totalMarks ?? 0, effects: c.effects?.length || 0,
+    frenzy: !!c.inFrenzy, mark: !!c.markTarget
   };
 }
 // Chiêu -> dấu hiệu phải thấy trên con rối phía khách (v: lúc sau, b: ngay trước khi tung)
@@ -210,7 +213,9 @@ const EXPECT = {
   tyrant: { Z: v => v.spears > 0, X: v => v.sanctuary, C: v => v.sun },
   golem: { Z: v => v.run, X: v => v.boulders === 3, C: v => v.shells > 0 },
   // Câu Hồn Tiễn: tên đang cắm biến mất + có hiệu ứng tên bay ngược về
-  archer: { Z: v => v.zone, X: (v, b) => b.marks > 0 && v.marks === 0 && v.effects > b.effects, C: v => v.rains > 0 }
+  archer: { Z: v => v.zone, X: (v, b) => b.marks > 0 && v.marks === 0 && v.effects > b.effects, C: v => v.rains > 0 },
+  // Ma Quân: Z có khói tốc biến / dấu nanh, X vào Huyết Cuồng, C có Huyết Ấn
+  vampire: { Z: (v, b) => v.effects > b.effects, X: v => v.frenzy, C: v => v.mark }
 };
 // Bước từng khung hình, đạt nếu thấy dấu hiệu ở bất kỳ khung nào trong `frames` khung
 function seen(L, c, test, before, frames = 12) {
@@ -332,6 +337,27 @@ console.log('\n[Mạng] Sửa lỗi rà soát');
   L.G.red.castSkill('Z', L.G.blue.position.clone());
   for (let i = 0; i < 10 && !spear; i++) { L.step(1); spear = L.G.red.spears.length > 0; }
   check('Bạo Quân của khách: phi giáo lần 2, khách thấy giáo bay', recast && spear, `(được phi lại: ${recast}, khách thấy giáo: ${spear})`);
+}
+{
+  // Ma Quân của khách: X lần 2 trong Huyết Cuồng là tốc biến (không choáng lại), Z gặm 3 lần, khách thấy hồi máu
+  const L = link('brawler', 'vampire');
+  L.place(0, -4);
+  L.G.red.castSkill('X', null);
+  L.step(12);
+  const frenzyHost = L.H.red.inFrenzy, frenzyGuest = L.G.red.inFrenzy && L.G.red.isRecast('X');
+  L.H.red.health.current = 1000;
+  L.step(2);
+  L.G.red.castSkill('Z', L.G.blue.position.clone());
+  L.step(30);
+  const triple = L.H.blue.health.current <= L.H.blue.health.max - 3 * 350 + 20;
+  const zBefore = L.H.red.position.z;
+  L.G.red.castSkill('X', new THREE.Vector3(L.G.red.position.x, 0, L.G.red.position.z - 20));
+  L.step(6);
+  const moved = Math.abs(L.H.red.position.z - zBefore);
+  check('Ma Quân của khách: X vào Huyết Cuồng (2 máy)', frenzyHost && frenzyGuest);
+  check('Ma Quân của khách: Z gặm 3 lần, hút máu', triple && L.H.red.health.current > 1500, `(máu đối thủ ${L.H.blue.health.current.toFixed(0)}, máu mình ${L.H.red.health.current.toFixed(0)})`);
+  check('Ma Quân của khách: X lần 2 là tốc biến', moved > 4 && L.H.red.blinkCharges === 2, `(dời ${moved.toFixed(1)}m, còn ${L.H.red.blinkCharges} lượt)`);
+  check('khách thấy máu mình theo chủ phòng', Math.abs(L.G.red.health.current - L.H.red.health.current) < 60);
 }
 {
   // Lỗi 3: cục máu bên khách không nhấp nháy khi chủ phòng chưa cho hiện lại

@@ -86,8 +86,8 @@ export const BOT_DIFFICULTY = {
 };
 export const DEFAULT_BOT_DIFFICULTY = 'normal';
 
-// Tướng bot được chọn ngẫu nhiên mỗi trận (cả 5 tướng đều có AI)
-export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer'];
+// Tướng bot được chọn ngẫu nhiên mỗi trận (cả 6 tướng đều có AI)
+export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire'];
 
 // --- BẢN ĐỒ 1 ĐƯỜNG (đường chạy dọc trục Z) ---
 // Phe Xanh (người chơi) ở +Z, phe Đỏ (bot) ở -Z
@@ -491,6 +491,79 @@ export const ARCHER_STATS = {
 };
 
 // ========================================================
+// TƯỚNG 6: HẤP HUYẾT MA QUÂN - ma cà rồng (ý tưởng của người dùng)
+// Hồi chiêu tối đa 8s. Máu mỏng (1900), sống nhờ hút máu.
+// ========================================================
+export const VAMPIRE_SKILLS = {
+  // CHIÊU 1: HUYẾT ẢNH PHỆ - tốc biến tới chỗ ngắm, có kẻ địch ở đó thì cắn:
+  // gây sát thương & hồi cho bản thân đúng lượng máu đã cắn.
+  // Đang Huyết Cuồng (sau X): cắn trúng thì gặm liền 3 lần.
+  // Có mục tiêu bị Huyết Ấn (C) trong tầm thì tự khoá tốc biến vào nó.
+  Z: {
+    cooldown: 5.0,
+    manaCost: 45,
+    range: 9.0,           // tầm tốc biến
+    biteRadius: 2.8,      // kẻ địch cách điểm tốc biến trong khoảng này thì bị cắn
+    blinkOffset: 1.8,     // tốc biến tới đứng cách tâm mục tiêu bao xa (phía mình)
+    damage: 350,          // mỗi lần gặm; hồi máu = lượng máu thực sự cắn được
+    frenzyBites: 3,       // số lần gặm khi đang Huyết Cuồng
+    biteInterval: 0.3     // giãn cách giữa các lần gặm
+  },
+
+  // CHIÊU 2: NHIẾP HỒN HUYẾT ĐỒNG - mắt đỏ rực: sát thương + choáng kẻ địch quanh người,
+  // rồi vào trạng thái HUYẾT CUỒNG: Z cắn trúng thì gặm 3 lần, X biến thành tốc biến (3 lần).
+  X: {
+    cooldown: 8.0,
+    manaCost: 60,
+    radius: 5.5,
+    damage: 200,
+    stun: 0.75,
+    frenzyDuration: 5.0,  // Huyết Cuồng kéo dài bao lâu
+    blinkCharges: 3,      // số lần tốc biến (X lần 2, 3, 4)
+    blinkDistance: 6.0,
+    blinkGap: 0.25        // nghỉ giữa 2 lần tốc biến
+  },
+
+  // CHIÊU CUỐI: HUYẾT ẤN TOẢ HỒN - đóng ấn máu lên 1 kẻ địch gần điểm ngắm:
+  // bản thân gây thêm sát thương lên nó, nó bị khoá chiêu di chuyển một lúc,
+  // Z tự khoá mục tiêu vào nó.
+  C: {
+    cooldown: 8.0,
+    manaCost: 90,
+    range: 14.0,          // tầm đóng ấn
+    pickRadius: 4.0,      // kẻ địch cách điểm ngắm trong khoảng này thì nhận ấn
+    duration: 4.0,        // ấn tồn tại bao lâu
+    damageBonus: 0.35,    // +35% sát thương lên mục tiêu mang ấn
+    lockDuration: 2.0     // mục tiêu không lướt / nhảy / tốc biến được trong bấy lâu
+  },
+
+  // ĐÁNH THƯỜNG (M1): cào móng vuốt
+  M1: {
+    reach: 4.5,
+    interval: 0.45,
+    damage: 180,
+    finisherDamage: 270
+  },
+
+  // NỘI TẠI: HUYẾT KHÁT - mỗi lần gặm +1 tầng, mỗi tầng +7% sát thương (mọi đòn).
+  // Không gặm thêm trong bấy lâu thì mất hết tầng.
+  PASSIVE: {
+    damagePerStack: 0.07,
+    maxStacks: 6,         // tối đa +42%
+    duration: 5.0
+  }
+};
+
+// Chỉ số riêng của Ma Quân: máu mỏng, chạy hơi nhanh
+export const VAMPIRE_STATS = {
+  maxHp: 1900,
+  maxMana: 500,
+  manaRegen: 20,
+  walkSpeed: CHAMPION.walkSpeed * 1.1,
+  sprintSpeed: CHAMPION.sprintSpeed * 1.1
+};
+
+// ========================================================
 // DANH SÁCH TƯỚNG: tên, mô tả chiêu & kiểu vùng chỉ báo
 // indicator.type:
 //   'leap'     : vòng tầm + vùng tiếp đất tại chuột (bị giới hạn tầm)
@@ -575,6 +648,26 @@ export const CHAMPIONS = {
       Z: { name: 'Phong Tiễn Trận', desc: `Vùng gió ${ARCHER_SKILLS.Z.duration}s: đứng trong vùng +${Math.round(ARCHER_SKILLS.Z.attackSpeedBonus * 100)}% tốc đánh, +${Math.round(ARCHER_SKILLS.Z.damageBonus * 100)}% sát thương`, indicator: { type: 'circle', radius: ARCHER_SKILLS.Z.radius } },
       X: { name: 'Câu Hồn Tiễn', desc: `Giật tên đang cắm: mỗi mũi kéo đối thủ ${ARCHER_SKILLS.X.pullPerArrow}m về phía mình, rồi làm chậm ${Math.round(ARCHER_SKILLS.X.slow * 100)}%`, indicator: { type: 'circle', radius: ARCHER_SKILLS.X.range } },
       C: { name: 'Thoái Bộ Tiễn Vũ', desc: `Tốc biến lùi ${ARCHER_SKILLS.C.blinkDistance}m, mưa tên ${ARCHER_SKILLS.C.waves} đợt phủ phía trước (trúng thì cắm thêm tên)`, indicator: { type: 'line', length: ARCHER_SKILLS.C.rainLength, width: ARCHER_SKILLS.C.rainWidth, offset: ARCHER_SKILLS.C.rainOffset - ARCHER_SKILLS.C.blinkDistance, range: ARCHER_SKILLS.C.rainLength } }
+    }
+  },
+  vampire: {
+    id: 'vampire',
+    name: 'Huyết Dạ',
+    title: 'Hấp Huyết Ma Quân',
+    role: 'Sát thủ cận chiến · tốc biến, hút máu',
+    color: '#ff3d5a',
+    kit: VAMPIRE_SKILLS,
+    basic: { name: 'Huyết Trảo', desc: `Cào móng vuốt. Nội tại Huyết Khát: mỗi lần gặm +${Math.round(VAMPIRE_SKILLS.PASSIVE.damagePerStack * 100)}% sát thương (tối đa ${VAMPIRE_SKILLS.PASSIVE.maxStacks} tầng), ${VAMPIRE_SKILLS.PASSIVE.duration}s không gặm thì mất` },
+    skills: {
+      Z: { name: 'Huyết Ảnh Phệ', desc: `Tốc biến ${VAMPIRE_SKILLS.Z.range}m, cắn kẻ địch ở đó ${VAMPIRE_SKILLS.Z.damage} sát thương & hồi đúng lượng máu đã cắn. Huyết Cuồng: gặm ${VAMPIRE_SKILLS.Z.frenzyBites} lần`, indicator: { type: 'leap', range: VAMPIRE_SKILLS.Z.range, radius: VAMPIRE_SKILLS.Z.biteRadius } },
+      X: {
+        name: 'Nhiếp Hồn Huyết Đồng',
+        recastName: 'Huyết Ảnh Bộ', // đang Huyết Cuồng: X thành tốc biến
+        desc: `Choáng kẻ địch quanh người ${VAMPIRE_SKILLS.X.stun}s, vào Huyết Cuồng ${VAMPIRE_SKILLS.X.frenzyDuration}s: Z cắn trúng gặm ${VAMPIRE_SKILLS.Z.frenzyBites} lần, X thành Huyết Ảnh Bộ - tốc biến ${VAMPIRE_SKILLS.X.blinkCharges} lần`,
+        indicator: { type: 'circle', radius: VAMPIRE_SKILLS.X.radius },
+        recastIndicator: { type: 'line', length: VAMPIRE_SKILLS.X.blinkDistance, width: CHAMPION.hitRadius * 2 }
+      },
+      C: { name: 'Huyết Ấn Toả Hồn', desc: `Đóng ấn máu lên kẻ địch ${VAMPIRE_SKILLS.C.duration}s: nhận thêm ${Math.round(VAMPIRE_SKILLS.C.damageBonus * 100)}% sát thương từ bạn, khoá lướt ${VAMPIRE_SKILLS.C.lockDuration}s, Z tự khoá mục tiêu vào nó`, indicator: { type: 'point', range: VAMPIRE_SKILLS.C.range, radius: VAMPIRE_SKILLS.C.pickRadius } }
     }
   }
 };

@@ -37,6 +37,8 @@ const { StoneGolem } = await import('./src/golem.js');
 const { GOLEM_SKILLS, GOLEM_STATS } = await import('./src/skillConfig.js');
 const { WindArcher } = await import('./src/archer.js');
 const { ARCHER_SKILLS, ARCHER_STATS } = await import('./src/skillConfig.js');
+const { BloodVampire } = await import('./src/vampire.js');
+const { VAMPIRE_SKILLS, VAMPIRE_STATS } = await import('./src/skillConfig.js');
 const { horizontalDistance } = await import('./src/world.js');
 
 let passed = 0;
@@ -1907,20 +1909,205 @@ console.log('\n[Trận] Bot Tiễn Nữ');
 }
 {
   const { BOT_CHAMPION_POOL } = await import('./src/skillConfig.js');
-  check('bot chọn ngẫu nhiên cả 5 tướng', ['brawler', 'mage', 'tyrant', 'golem', 'archer'].every(id => BOT_CHAMPION_POOL.includes(id)));
+  check('bot chọn ngẫu nhiên cả 6 tướng', ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire'].every(id => BOT_CHAMPION_POOL.includes(id)));
 }
 
-console.log('\n[Chỉ báo] Dựng được vùng ngắm cho cả 5 tướng');
+// ================= TƯỚNG 6: HẤP HUYẾT MA QUÂN =================
+function vampArena() {
+  const scene = new THREE.Scene();
+  const world = new World();
+  const vp = world.add(new BloodVampire(scene, { team: 'blue', spawnPoint: new THREE.Vector3(0, 0, 0) }));
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red', spawnPoint: new THREE.Vector3(0, 0, -50) }));
+  vp.position.set(0, 0, 0);
+  return { scene, world, vp, foe };
+}
+const runVamp = (world, units, seconds, each = null) => {
+  const dt = 1 / 60;
+  for (let t = 0; t < seconds; t += dt) {
+    for (const u of units) u.update(dt, null, world, null);
+    if (each) each(dt);
+    world.update(dt);
+  }
+};
+
+console.log('\n[Ma Quân] Chỉ số');
+{
+  const { vp } = vampArena();
+  check(`máu ${VAMPIRE_STATS.maxHp}`, vp.health.max === 1900);
+  check('mọi chiêu hồi ≤ 8s', ['Z', 'X', 'C'].every(k => VAMPIRE_SKILLS[k].cooldown <= 8));
+}
+
+console.log('\n[Ma Quân] Z - Huyết Ảnh Phệ: tốc biến, cắn, hút máu');
+{
+  const { world, vp, foe } = vampArena();
+  foe.position.set(0, 0, -8);
+  vp.health.current = 1000;
+  const healed = [];
+  vp.onHeal = (a) => healed.push(a);
+  const ok = vp.castSkill('Z', foe.position.clone(), null, world, null);
+  check('tung được', ok);
+  check(`cắn ${VAMPIRE_SKILLS.Z.damage} sát thương`, foe.health.current === CHAMPION.maxHp - VAMPIRE_SKILLS.Z.damage, `(hp: ${foe.health.current})`);
+  check(`hồi đúng ${VAMPIRE_SKILLS.Z.damage} máu đã cắn`, vp.health.current === 1000 + VAMPIRE_SKILLS.Z.damage && healed[0] === VAMPIRE_SKILLS.Z.damage, `(hp: ${vp.health.current})`);
+  check('tốc biến tới sát con mồi', horizontalDistance(vp.position, foe.position) < 2.5, `(cách ${horizontalDistance(vp.position, foe.position).toFixed(2)}m)`);
+  check('+1 tầng Huyết Khát', vp.bloodStacks === 1);
+  check('ngoài Huyết Cuồng chỉ gặm 1 lần', !vp.latch);
+}
+{
+  // Cắn hụt: vẫn tốc biến tới điểm ngắm (giới hạn tầm)
+  const { world, vp } = vampArena();
+  vp.castSkill('Z', new THREE.Vector3(0, 0, -30), null, world, null);
+  check(`không có ai: tốc biến tối đa ${VAMPIRE_SKILLS.Z.range}m`, Math.abs(vp.position.z + VAMPIRE_SKILLS.Z.range) < 0.01, `(z: ${vp.position.z.toFixed(2)})`);
+  check('không hồi máu, không lên tầng', vp.bloodStacks === 0);
+}
+{
+  // Mục tiêu ít máu: chỉ hồi đúng phần máu cắn được
+  const { world, vp, foe } = vampArena();
+  foe.position.set(0, 0, -6);
+  foe.health.current = 100;
+  vp.health.current = 1000;
+  vp.castSkill('Z', foe.position.clone(), null, world, null);
+  check('kết liễu, chỉ hồi 100 máu cắn được', foe.isDead && vp.health.current === 1100, `(hp: ${vp.health.current})`);
+}
+
+console.log('\n[Ma Quân] X - Nhiếp Hồn Huyết Đồng + Huyết Cuồng');
+{
+  const { world, vp, foe } = vampArena();
+  foe.position.set(0, 0, -4);
+  vp.castSkill('X', null, null, world, null);
+  check('choáng kẻ địch quanh người', foe.status.isStunned);
+  check(`gây ${VAMPIRE_SKILLS.X.damage} sát thương`, foe.health.current === CHAMPION.maxHp - VAMPIRE_SKILLS.X.damage);
+  check('vào Huyết Cuồng, X thành tốc biến 3 lần', vp.inFrenzy && vp.isRecast('X') && vp.blinkCharges === 3);
+  check('X đã vào hồi chiêu gốc', vp.cdX === VAMPIRE_SKILLS.X.cooldown);
+
+  // Z trong Huyết Cuồng: gặm 3 lần, hồi máu 3 lần
+  runVamp(world, [vp], 0.25); // hết tư thế niệm X
+  vp.health.current = 500;
+  const hp0 = foe.health.current;
+  vp.castSkill('Z', foe.position.clone(), null, world, null);
+  runVamp(world, [vp, foe], 1.0);
+  const bites = (hp0 - foe.health.current);
+  // Tầng Huyết Khát tăng dần: 350 · 375 (+7%) · 399 (+14%)
+  const expect = [0, 1, 2].reduce((s, i) => s + Math.round(VAMPIRE_SKILLS.Z.damage * (1 + i * VAMPIRE_SKILLS.PASSIVE.damagePerStack)), 0);
+  // (đối thủ tự hồi ~5 máu/giây trong lúc chạy)
+  check(`Huyết Cuồng: Z gặm ${VAMPIRE_SKILLS.Z.frenzyBites} lần, càng gặm càng đau (${expect})`, Math.abs(bites - expect) <= 6, `(mất ${bites})`);
+  check('hút máu cả 3 lần', vp.health.current >= 500 + expect - 1, `(hp: ${vp.health.current.toFixed(0)})`);
+  check('3 tầng Huyết Khát', vp.bloodStacks === 3);
+}
+{
+  // Huyết Ảnh Bộ: tốc biến 3 lần rồi hết
+  const { world, vp } = vampArena();
+  vp.castSkill('X', null, null, world, null);
+  const dt = 1 / 60;
+  let blinks = 0;
+  for (let i = 0; i < 5; i++) {
+    for (let t = 0; t < VAMPIRE_SKILLS.X.blinkGap + 0.05; t += dt) vp.update(dt, null, world, null);
+    const z0 = vp.position.z;
+    if (vp.castSkill('X', vp.position.clone().add(new THREE.Vector3(0, 0, -20)), null, world, null)) {
+      blinks++;
+      check(`tốc biến lần ${blinks}: ${VAMPIRE_SKILLS.X.blinkDistance}m`, Math.abs(z0 - vp.position.z - VAMPIRE_SKILLS.X.blinkDistance) < 0.01);
+    }
+  }
+  check(`chỉ tốc biến được ${VAMPIRE_SKILLS.X.blinkCharges} lần`, blinks === VAMPIRE_SKILLS.X.blinkCharges, `(${blinks})`);
+  check('hết lượt thì X về hồi chiêu', !vp.isRecast('X') && vp.getCooldown('X') > 0);
+}
+{
+  // Hết Huyết Cuồng: X trở lại hồi chiêu, Z chỉ gặm 1 lần
+  const { world, vp, foe } = vampArena();
+  vp.castSkill('X', null, null, world, null);
+  runVamp(world, [vp], VAMPIRE_SKILLS.X.frenzyDuration + 0.1);
+  check('Huyết Cuồng hết sau thời gian', !vp.inFrenzy && !vp.isRecast('X'));
+  foe.position.set(0, 0, -6);
+  vp.castSkill('Z', foe.position.clone(), null, world, null);
+  check('hết Huyết Cuồng: gặm 1 lần', !vp.latch);
+}
+{
+  // Bị choáng giữa lúc gặm: buông con mồi
+  const { world, vp, foe } = vampArena();
+  foe.position.set(0, 0, -4);
+  vp.castSkill('X', null, null, world, null);
+  runVamp(world, [vp], 0.25);
+  vp.castSkill('Z', foe.position.clone(), null, world, null);
+  check('đang bám gặm', !!vp.latch);
+  vp.applyStun(1.0, null);
+  const hp1 = foe.health.current;
+  runVamp(world, [vp, foe], 0.8);
+  check('bị choáng thì ngừng gặm', !vp.latch && foe.health.current >= hp1, `(hp ${hp1} -> ${foe.health.current})`);
+}
+
+console.log('\n[Ma Quân] C - Huyết Ấn Toả Hồn');
+{
+  const { world, vp, foe } = vampArena();
+  foe.position.set(3, 0, -12);
+  check('không ai trong tầm: ô C bị khoá', (() => { foe.position.set(0, 0, -40); const b = vp.isSkillBlocked('C'); foe.position.set(3, 0, -12); return b; })());
+  check('ngắm ra chỗ trống xa mục tiêu: không tung', !vp.castSkill('C', new THREE.Vector3(-10, 0, 0), null, world, null) && vp.cdC === 0);
+  check('đóng ấn được', vp.castSkill('C', new THREE.Vector3(0, 0, -12), null, world, null) && vp.markTarget === foe);
+  check('mục tiêu bị khoá lướt', foe.isMobilityLocked);
+  // Đánh thường lên mục tiêu mang ấn: +35%
+  foe.position.set(0, 0, -3);
+  vp.faceTowards(foe.position);
+  const hp0 = foe.health.current;
+  vp.punch(null, world);
+  check(`đánh thường lên mục tiêu mang ấn +${Math.round(VAMPIRE_SKILLS.C.damageBonus * 100)}%`, hp0 - foe.health.current === Math.round(VAMPIRE_SKILLS.M1.damage * (1 + VAMPIRE_SKILLS.C.damageBonus)), `(mất ${hp0 - foe.health.current})`);
+  // Z tự khoá vào mục tiêu mang ấn dù ngắm lệch
+  foe.position.set(5, 0, -6);
+  vp.cdZ = 0;
+  runVamp(world, [vp], 0.25);
+  vp.castSkill('Z', new THREE.Vector3(-8, 0, 0), null, world, null);
+  check('Z tự khoá vào mục tiêu mang ấn', horizontalDistance(vp.position, foe.position) < 2.5, `(cách ${horizontalDistance(vp.position, foe.position).toFixed(1)}m)`);
+  runVamp(world, [vp, foe], VAMPIRE_SKILLS.C.duration + 0.1);
+  check('ấn hết hạn', !vp.markTarget && !vp.markFx);
+}
+
+console.log('\n[Ma Quân] Nội tại Huyết Khát');
+{
+  const { world, vp } = vampArena();
+  for (let i = 0; i < 10; i++) vp.addBloodStack();
+  check(`tối đa ${VAMPIRE_SKILLS.PASSIVE.maxStacks} tầng`, vp.bloodStacks === VAMPIRE_SKILLS.PASSIVE.maxStacks);
+  check('tăng sát thương mọi đòn', Math.abs(vp.damageMultiplier - (1 + 6 * VAMPIRE_SKILLS.PASSIVE.damagePerStack)) < 1e-9);
+  runVamp(world, [vp], VAMPIRE_SKILLS.PASSIVE.duration + 0.1);
+  check('không gặm một lúc thì mất hết tầng', vp.bloodStacks === 0);
+  vp.addBloodStack();
+  vp.takeDamage(99999, 'basic', null);
+  check('chết thì mất tầng', vp.bloodStacks === 0);
+}
+
+console.log('\n[Trận] Bot Ma Quân');
+{
+  const { scene, world, blue } = arena();
+  const red = world.add(new BloodVampire(scene, { team: 'red' }));
+  const bot = new BotController(red, world, 'hard');
+  blue.position.set(0, 0, 0);
+  red.position.set(0, 0, -10);
+  const p = new ProjectileManager(new THREE.Scene());
+  let usedZ = false, usedX = false, usedC = false, bitTriple = false;
+  tick(world, [blue, red], p, 8, (dt) => {
+    bot.update(dt, null);
+    if (red.cdZ > 0) usedZ = true;
+    if (red.cdX > 0) usedX = true;
+    if (red.cdC > 0) usedC = true;
+    if (red.latch) bitTriple = true;
+  });
+  check('bot Ma Quân gây sát thương', blue.health.current < CHAMPION.maxHp - 1000, `(hp: ${blue.health.current.toFixed(0)})`);
+  check('bot dùng đủ Z, X, C', usedZ && usedX && usedC, `(Z ${usedZ} X ${usedX} C ${usedC})`);
+  check('bot nối X -> Z gặm 3 lần', bitTriple);
+}
+
+console.log('\n[Chỉ báo] Dựng được vùng ngắm cho cả 6 tướng');
 {
   let ok = true;
   try {
-    for (const id of ['brawler', 'mage', 'tyrant', 'golem', 'archer']) {
+    for (const id of ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire']) {
       const ind = new SkillIndicatorManager(new THREE.Scene(), id);
       for (const k of ['Z', 'X', 'C']) {
-        ind.show(k);
-        ind.update(new THREE.Vector3(0, 0, 0), new THREE.Vector3(5, 0, -30));
+        for (const recast of [false, true]) {
+          ind.show(k, recast);
+          ind.update(new THREE.Vector3(0, 0, 0), new THREE.Vector3(5, 0, -30));
+        }
       }
     }
+    const ind = new SkillIndicatorManager(new THREE.Scene(), 'vampire');
+    ind.show('X', true);
+    check('Ma Quân Huyết Cuồng: X hiện vệt tốc biến', ind.currentPart === 'X+' && ind.parts['X+'].root.visible && !ind.parts.X.root.visible);
   } catch (e) { ok = false; console.log(e); }
   check('không lỗi', ok);
 }
