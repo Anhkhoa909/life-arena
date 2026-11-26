@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RobloxCharacter } from './character.js';
-import { MAGE_SKILLS, MAGE_STATS, CHAMPION } from './skillConfig.js';
+import { MAGE_SKILLS, MAGE_STATS, CHAMPION, TOWER } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
 import { box, stdMat, addFace } from './modelParts.js';
@@ -203,6 +203,7 @@ export class EraserMage extends RobloxCharacter {
     o.traveled += step;
 
     for (const t of this.getAttackTargets(targets)) {
+      if (t.isStructure && o.traveled > TOWER.siegeReach) continue; // không bắn trụ từ ngoài tầm trụ
       const r = t.hitRadius ?? CHAMPION.hitRadius;
       if (horizontalDistance(o.mesh.position, t.position) > cfg.hitRadius + r) continue;
       t.takeDamage(o.damage, o.kind, this);

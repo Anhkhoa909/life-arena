@@ -379,7 +379,7 @@ export class BotController {
     const c = this.champ;
     const cfg = this.cfg;
     const K = MAGE_SKILLS;
-    const keepDist = 8.5;
+    const keepDist = K.M1.range - 2.5; // theo tầm bắn (11 -> 13m thì đứng xa hơn)
 
     // Đứng ở điểm cách đối thủ keepDist trên đường nối (xa thì tiến, gần thì lùi)
     const away = new THREE.Vector3(c.position.x - opp.position.x, 0, c.position.z - opp.position.z);

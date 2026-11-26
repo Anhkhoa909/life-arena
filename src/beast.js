@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RobloxCharacter } from './character.js';
-import { BEAST_SKILLS, BEAST_STATS, CHAMPION } from './skillConfig.js';
+import { BEAST_SKILLS, BEAST_STATS, CHAMPION, TOWER } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
 import { box, stdMat, addFace, addBoots } from './modelParts.js';
@@ -315,6 +315,7 @@ export class BeastMage extends RobloxCharacter {
       f.traveled += step;
       let done = f.traveled >= cfg.range - 1.2; // bắn ra từ trước mặt 1.2m: tầm tính từ người
       for (const t of this.getAttackTargets(targets)) {
+        if (t.isStructure && f.traveled > TOWER.siegeReach) continue; // không bắn trụ từ ngoài tầm trụ
         const r = t.hitRadius ?? CHAMPION.hitRadius;
         if (horizontalDistance(f.mesh.position, t.position) > cfg.hitRadius + r) continue;
         this.strike(t, f.damage, f.kind);

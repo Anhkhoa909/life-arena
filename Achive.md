@@ -403,7 +403,15 @@
 - Bot đấu bot (8 trận/cặp): Thường - trận 7.1 phút; Khó - trận 5.7 phút; thứ hạng gần như cũ (Ma Quân, Hộ Vệ đầu; Pháp Sư, Vạn Thú cuối ở mức Thường).
 - `test_skills` **545/545** (4 test mới: giới hạn dồn đồ; bỏ số cứng trong test đồ), `test_online` 63/63.
 
+### 50. Pháp sư bắn xa hơn
+- Người dùng: "pháp sư mà tầm ngắn". Trước: Hư Thanh 11m, Vạn Thú 10m, Tiễn Nữ 11m.
+- **Hư Thanh** đánh thường 11 -> **13m** (Truy Hồn Ngũ Cầu theo tầm đánh thường cũng 13m); **Vạn Thú** 10 -> **12.5m**, sói Lang Nha Táp 9 -> **11m** (bot thả diều ở 10.5m vẫn thả sói được). Tiễn Nữ giữ 11m. Bot Hư Thanh đứng cách theo tầm bắn (8.5 -> 10.5m).
+- Chặn phá trụ từ xa: `TOWER.siegeReach = 9.5` - đạn thường bay quá 9.5m thì không trúng trụ -> chỉ trúng trụ khi người bắn đứng trong tầm trụ bắn (13m + thân tướng). Phát hiện kèm: trước đây (tầm 11m) pháp sư đã chạm được trụ từ ~15m, ngoài tầm trụ (~14.1m) một chút - giờ hết.
+- Bot đấu bot (8 trận/cặp): Thường - Pháp Sư 13% -> **38%**, Vạn Thú 19% -> **42%**; Khó - Pháp Sư 27% -> **44%**, Vạn Thú 40% -> **50%**. Bạo Quân tụt (Thường 19%, Khó **4%**) -> cần xem lại.
+- `test_skills` **547/547** (2 test mới: không bắn trụ từ ngoài tầm trụ, trúng tướng / lính tới 13m), `test_online` 63/63.
+
 ### Việc có thể làm tiếp
+- Bạo Quân: bot đấu bot Khó chỉ 4% sau khi pháp sư bắn xa hơn.
 - Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).
 - **CHẾ ĐỘ 2v2 (đã bàn 26/11/2026, để làm sau)**. Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi).
   - Bản đồ: giữ đường hiện tại (rộng 42m, dài ~180m), nới rộng một chút + thêm bụi cỏ đánh úp; không cần bản đồ mới.

@@ -1072,6 +1072,23 @@ console.log('\n[Pháp Sư] Đánh thường gây sát thương lên trụ');
   runMage(mage, world, 0.5);
   check(`trụ mất ${MAGE_SKILLS.M1.damage}`, tower.health.current === TOWER.maxHp - MAGE_SKILLS.M1.damage);
 }
+{
+  // Tầm bắn pháp sư dài hơn tầm trụ: đứng ngoài tầm trụ thì đạn thường không trúng trụ
+  const { scene, world, mage } = mageArena();
+  const outside = TOWER.range + CHAMPION.hitRadius + 0.3; // trụ không bắn tới mình ở khoảng cách này
+  const tower = world.add(new CrystalTower(scene, 'red', new THREE.Vector3(0, 0, -outside)));
+  mage.faceTowards(tower.position);
+  mage.punch(null, world);
+  runMage(mage, world, 0.8);
+  check(`ngoài tầm trụ (${outside.toFixed(1)}m): đạn thường không trúng trụ`, tower.health.current === TOWER.maxHp);
+  const m = world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(0, 0, -(MAGE_SKILLS.M1.range))));
+  tower.position.set(30, 0, 0);
+  mage.attackCooldown = 0; mage.isPunching = false;
+  mage.faceTowards(m.position);
+  mage.punch(null, world);
+  runMage(mage, world, 0.8);
+  check(`tướng / lính thì trúng tới ${MAGE_SKILLS.M1.range}m`, m.health.current < m.health.max);
+}
 
 console.log('\n[Pháp Sư] Bị choáng thì ngắt cú giật lùi');
 {
@@ -2164,7 +2181,7 @@ console.log('\n[Vạn Thú] Chỉ số');
   const { bm } = beastArena();
   check(`máu ${BEAST_STATS.maxHp}, năng lượng ${BEAST_STATS.maxMana}`, bm.health.max === BEAST_STATS.maxHp && bm.mana.max === BEAST_STATS.maxMana);
   check('mọi chiêu hồi ≤ 8s', ['Z', 'X', 'C'].every(k => BEAST_SKILLS[k].cooldown <= 8));
-  check('đánh thường tầm xa, ngắn hơn Tiễn Nữ', BM.range < ARCHER_SKILLS.M1.range);
+  check('đánh thường tầm xa hơn Tiễn Nữ, không quá Hư Thanh', BM.range > ARCHER_SKILLS.M1.range && BM.range <= MAGE_SKILLS.M1.range);
 }
 
 console.log('\n[Vạn Thú] Đánh thường - Linh Vũ');
@@ -2176,7 +2193,7 @@ console.log('\n[Vạn Thú] Đánh thường - Linh Vũ');
   runVamp(world, [bm, foe], 0.6);
   check(`trúng ở 8m -${BM.damage}`, lostIs(foe, BM.damage), `(hp: ${foe.health.current})`);
   check('trúng tướng: +1 bậc Thú Hồn', bm.soulStacks === 1);
-  const far = addFoe(bm.scene, world, 0, -13);
+  const far = addFoe(bm.scene, world, 0, -(BM.range + 3));
   foe.position.set(30, 0, 0);
   runVamp(world, [bm], 1);
   bm.faceTowards(far.position);

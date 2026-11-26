@@ -134,6 +134,10 @@ export const TOWER = {
   maxHp: 6000,
   range: 13,
   hitRadius: 2.2,
+  // Đạn đánh thường bay quá chừng này mét thì không trúng trụ: pháp sư bắn xa hơn tầm trụ
+  // không được đứng ngoài tầm trụ mà phá trụ miễn phí. 9.5 = đạn xuất phát cách người 1.2m + thân trụ 2.2 + đạn ~0.9
+  // -> chỉ trúng trụ khi người bắn đứng trong tầm trụ bắn (13m + thân tướng 1.1)
+  siegeReach: 9.5,
   damageToChampion: 300,
   damageToMinion: 180,
   interval: 1.2,
@@ -234,7 +238,7 @@ export const MAGE_SKILLS = {
   X: {
     cooldown: 3.5,
     manaCost: 50,
-    range: 11.0,        // = tầm đánh thường (M1.range)
+    range: 13.0,        // = tầm đánh thường (M1.range)
     count: 5,           // số cầu
     damage: 100,        // mỗi cầu
     speed: 20.0,        // nhanh hơn tốc chạy nước rút (14.5) -> chạy không thoát
@@ -261,7 +265,7 @@ export const MAGE_SKILLS = {
 
   // ĐÁNH THƯỜNG (M1): bắn cầu phép tầm xa theo hướng chuột, trúng kẻ địch đầu tiên
   M1: {
-    range: 11.0,
+    range: 13.0,          // 11 -> 13 (người dùng: pháp sư mà tầm ngắn); đánh trụ vẫn chỉ tới TOWER.siegeReach
     speed: 34.0,
     hitRadius: 0.9,       // bán kính va chạm của viên cầu
     interval: 0.55,       // giãn cách giữa 2 phát bắn
@@ -467,7 +471,7 @@ export const ARCHER_SKILLS = {
 
   // ĐÁNH THƯỜNG (M1): bắn tên tầm xa, phát thứ 4 chí mạng
   M1: {
-    range: 11.0,            // 12 -> 11: bằng Pháp Sư (trước đây bắn xa hơn lại đau hơn -> Pháp Sư thua 75-100%)
+    range: 11.0,            // 12 -> 11 (trước đây bắn xa hơn lại đau hơn Pháp Sư). Pháp sư giờ bắn xa hơn (13 / 12.5m)
     speed: 46.0,
     hitRadius: 0.8,
     interval: 0.55,
@@ -591,7 +595,7 @@ export const BEAST_SKILLS = {
   X: {
     cooldown: 7.0,
     manaCost: 60,
-    range: 9.0,           // sói chạy bao xa tính từ người
+    range: 11.0,          // sói chạy bao xa tính từ người (9 -> 11: khớp tầm bắn 12.5m, bot thả diều vẫn thả sói được)
     startBehind: 2.5,     // sói xuất hiện sau lưng bao xa
     speed: 36.0,
     hitRadius: 1.4,
@@ -616,7 +620,7 @@ export const BEAST_SKILLS = {
 
   // ĐÁNH THƯỜNG (M1): phóng lông vũ tầm xa (ngắn hơn Tiễn Nữ 12m)
   M1: {
-    range: 10.0,
+    range: 12.5,          // 10 -> 12.5 (người dùng: pháp sư mà tầm ngắn); đánh trụ vẫn chỉ tới TOWER.siegeReach
     speed: 32.0,
     hitRadius: 0.8,
     interval: 0.55,       // 0.6 -> 0.55, sát thương 170 -> 190: ngang Hư Thanh
