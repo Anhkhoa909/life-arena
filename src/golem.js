@@ -23,6 +23,10 @@ const STONE = 0x8d8a86;
 const rockGeo = new THREE.DodecahedronGeometry(1, 0);
 const ringGeo = new THREE.RingGeometry(0.94, 1, 64);
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const puffGeo = new THREE.SphereGeometry(1, 10, 8);
+const spikeGeo = new THREE.ConeGeometry(1, 1, 5);
+const LAVA = 0xff9a3c;   // vân cam phát sáng (giống đèn trên người Bàn Thạch)
+const DUST = 0xb8a890;
 
 function glowMat(color, opacity) {
   return new THREE.MeshBasicMaterial({
@@ -211,6 +215,8 @@ export class StoneGolem extends RobloxCharacter {
     }
 
     this.spawnRing(this.position.clone(), 3.5, 0.35, 0xd8c9b0);
+    vfx?.spawnDustRing?.(this.position, 3.5, DUST, 0.5);
+    vfx?.spawnRocks?.(this.position, 6, { speedMin: 2, speedMax: 6, upMin: 4, upMax: 8, sizeMin: 0.15, sizeMax: 0.35, life: 0.6 });
     soundFX.playDash();
     soundFX.playEarthStomp();
     camera?.addShake?.(0.15);
@@ -274,6 +280,15 @@ export class StoneGolem extends RobloxCharacter {
       const rock = new THREE.Mesh(rockGeo, new THREE.MeshStandardMaterial({ color: STONE, roughness: 0.9, flatShading: true }));
       rock.scale.setScalar(cfg.hitRadius);
       rock.castShadow = true;
+      // Vân cam phát sáng trên mặt đá (xoay theo đá khi lăn)
+      for (let v = 0; v < 4; v++) {
+        const vein = new THREE.Mesh(boxGeo, new THREE.MeshBasicMaterial({ color: LAVA }));
+        const a2 = (v / 4) * Math.PI * 2;
+        vein.scale.set(0.08, 0.9, 0.08);
+        vein.position.set(Math.sin(a2) * 0.86, 0, Math.cos(a2) * 0.86);
+        vein.rotation.set(0.4 * v, a2, 0.7);
+        rock.add(vein);
+      }
       holder.add(rock);
       this.scene.add(holder);
       this.boulders.push({ holder, rock, dir: d, traveled: 0, phase: 'roll', hitOut, wall: null, wallTimer: 0 });
@@ -299,6 +314,11 @@ export class StoneGolem extends RobloxCharacter {
     b.holder.position.addScaledVector(b.dir, step);
     b.traveled += step;
     b.rock.rotation.x += step / cfg.hitRadius; // lăn
+    b.dustCd = (b.dustCd ?? 0) - dt;
+    if (b.dustCd <= 0) {
+      b.dustCd = 0.05;
+      this.spawnPuff(b.holder.position.clone().addScaledVector(b.dir, -cfg.hitRadius).setY(0.4), 0.5, 0.35);
+    }
 
     // Trúng kẻ địch: sát thương (mỗi mục tiêu 1 lần dù 3 viên), đá lăn xuyên qua
     for (const t of this.getSkillTargets(targets)) {
@@ -310,6 +330,7 @@ export class StoneGolem extends RobloxCharacter {
       t.takeDamage(cfg.damage, 'skill', this);
       soundFX.playHitImpact(false);
       if (vfx) vfx.spawnHitSparks(b.holder.position.clone());
+      vfx?.spawnRocks?.(t.position, 5, { speedMin: 2, speedMax: 6, upMin: 4, upMax: 8, sizeMin: 0.15, sizeMax: 0.3, life: 0.55 });
       if (!this.isDead) this.slapTimer = cfg.slapWindow; // trúng -> được VẬT
     }
 
@@ -317,11 +338,11 @@ export class StoneGolem extends RobloxCharacter {
     const p = b.holder.position;
     const edge = this.world && (Math.abs(p.x) > this.world.bounds.halfWidth - cfg.wallRadius ||
       Math.abs(p.z) > this.world.bounds.halfLength - cfg.wallRadius);
-    if (edge || b.traveled >= cfg.range) this.settleBoulder(b);
+    if (edge || b.traveled >= cfg.range) this.settleBoulder(b, vfx);
   }
 
   // Viên đá dừng lại, phình to thành vật cản chặn đường (cả 2 phe) trong wallDuration giây
-  settleBoulder(b) {
+  settleBoulder(b, vfx = null) {
     const cfg = GOLEM_SKILLS.X;
     b.phase = 'wall';
     b.wallTimer = cfg.wallDuration;
@@ -331,6 +352,11 @@ export class StoneGolem extends RobloxCharacter {
     b.wall = { x: b.holder.position.x, z: b.holder.position.z, radius: cfg.wallRadius };
     this.world?.obstacles.push(b.wall);
     this.spawnRing(b.holder.position.clone(), cfg.wallRadius + 0.8, 0.3, 0xd8c9b0);
+    // Tảng đá cắm xuống đất: nứt, bụi, đá vụn
+    const at = b.holder.position.clone().setY(0);
+    vfx?.spawnCracks?.(at, cfg.wallRadius * 2.2, LAVA, 7, 0.9);
+    vfx?.spawnDustRing?.(at, cfg.wallRadius * 2, DUST, 0.6);
+    vfx?.spawnRocks?.(at, 6, { speedMin: 2, speedMax: 6, upMin: 4, upMax: 9, sizeMin: 0.15, sizeMax: 0.35, life: 0.6 });
   }
 
   // Chiêu né được: các viên đá Pháo Thạch đang lăn (đá đã dừng là tường, không phải đòn đánh)
@@ -384,7 +410,12 @@ export class StoneGolem extends RobloxCharacter {
         // Bay qua đầu (bị kéo = bị khống chế) rồi choáng thêm throwStun sau khi tiếp đất
         grab.pullTowards?.(dest, cfg.throwTime, cfg.throwTime + cfg.throwStun, vfx);
         const target = grab;
-        this.addEffect(cfg.throwTime, () => {}, () => this.spawnRing(target.position.clone().setY(0), 2.6, 0.3, 0xd8c9b0));
+        this.addEffect(cfg.throwTime, () => {}, () => {
+          const at = target.position.clone().setY(0);
+          this.spawnRing(at, 2.6, 0.3, 0xd8c9b0);
+          vfx?.spawnCracks?.(at, 3, LAVA, 6, 0.7);
+          vfx?.spawnDustRing?.(at, 2.6, DUST, 0.5);
+        });
       }
     }
 
@@ -445,6 +476,9 @@ export class StoneGolem extends RobloxCharacter {
 
     // Sóng hoá đá loang ra mặt đất
     this.spawnRing(center, cfg.radius, 0.5, 0xc9c3b8);
+    vfx?.spawnCracks?.(center, cfg.radius, 0xe8e0d0, 14, 1.2);
+    vfx?.spawnDustRing?.(center, cfg.radius, 0xc0b8a8, 0.8);
+    this.spawnStoneRing(center, cfg.radius, cfg.duration);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(cfg.radius, 64), new THREE.MeshBasicMaterial({ color: 0x9c968c, transparent: true, opacity: 0.45, depthWrite: false }));
     disc.rotation.x = -Math.PI / 2;
     disc.position.set(center.x, 0.05, center.z);
@@ -485,6 +519,8 @@ export class StoneGolem extends RobloxCharacter {
       const stunned = this.world?.puppet ? true : (u.isControlled || u.isStunned || u.status?.isStunned);
       const done = s.timer <= 0 || u.isDead || !stunned;
       if (done) {
+        // Vỏ đá vỡ vụn
+        if (!u.isDead) this.lastVfx?.spawnRocks?.(u.position, 8, { speedMin: 2, speedMax: 6, upMin: 3, upMax: 8, sizeMin: 0.2, sizeMax: 0.45, life: 0.7, colors: [0xa29d94, 0x8d8a86, 0xc0b8a8] });
         this.scene.remove(s.shell);
         s.shell.material.dispose();
         this.shells.splice(i, 1);
@@ -499,6 +535,44 @@ export class StoneGolem extends RobloxCharacter {
   // ---------- HIỆU ỨNG ----------
   addEffect(duration, tick, dispose) {
     this.effects.push({ timer: 0, duration, tick, dispose });
+  }
+
+  // Bụi tung (1 cục, nhẹ) - dưới chân khi chạy, sau đá lăn
+  spawnPuff(pos, size = 0.6, duration = 0.4) {
+    const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: DUST, transparent: true, opacity: 0.45, depthWrite: false }));
+    m.position.copy(pos);
+    m.scale.setScalar(size);
+    this.scene.add(m);
+    this.addEffect(duration, (k) => {
+      m.scale.setScalar(size * (1 + 1.2 * k));
+      m.position.y += 0.02;
+      m.material.opacity = 0.45 * (1 - k);
+    }, () => { this.scene.remove(m); m.material.dispose(); });
+  }
+
+  // Vòng gai đá trồi lên quanh mép vùng hoá đá, đứng tới hết hoá đá rồi lún xuống
+  spawnStoneRing(center, radius, duration) {
+    const g = new THREE.Group();
+    g.position.set(center.x, 0, center.z);
+    const n = 18;
+    const spikes = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.15;
+      const h = 1.6 + Math.random() * 1.4;
+      const sp = new THREE.Mesh(spikeGeo, new THREE.MeshStandardMaterial({ color: i % 3 ? 0x9c968c : 0x7d786f, roughness: 1, flatShading: true }));
+      sp.scale.set(0.6, h, 0.6);
+      sp.position.set(Math.sin(a) * radius, -h, Math.cos(a) * radius);
+      sp.rotation.set((Math.random() - 0.5) * 0.3, Math.random() * 3, (Math.random() - 0.5) * 0.3);
+      sp.userData.h = h;
+      g.add(sp);
+      spikes.push(sp);
+    }
+    this.scene.add(g);
+    this.addEffect(duration, (k) => {
+      const up = Math.min(1, k * duration * 8);          // trồi lên trong ~0.12s
+      const down = k > 0.85 ? (k - 0.85) / 0.15 : 0;     // cuối thì lún
+      for (const sp of spikes) sp.position.y = sp.userData.h * (0.5 * up - 1 * (1 - up) - down);
+    }, () => { this.scene.remove(g); g.traverse(o => o.material?.dispose()); });
   }
 
   spawnRing(pos, radius, duration, color) {
@@ -525,9 +599,16 @@ export class StoneGolem extends RobloxCharacter {
 
   // ---------- CẬP NHẬT MỖI KHUNG HÌNH ----------
   updateSkills(dt, vfx, targets, camera) {
+    if (vfx) this.lastVfx = vfx;
     if (this.runTimer > 0) {
       this.runTimer = Math.max(0, this.runTimer - dt);
       if (vfx && this.isMoving && Math.random() < 0.25) vfx.spawnDashGhost(this.root);
+      this.runDustCd = (this.runDustCd ?? 0) - dt;
+      if (this.isMoving && this.runDustCd <= 0) {
+        this.runDustCd = 0.07;
+        const back = new THREE.Vector3(-Math.sin(this.facingAngle), 0, -Math.cos(this.facingAngle));
+        this.spawnPuff(this.position.clone().addScaledVector(back, 1.2).setY(0.4), 0.55, 0.4);
+      }
     }
     if (this.slapTimer > 0) this.slapTimer = Math.max(0, this.slapTimer - dt);
     this.updateCarry();
