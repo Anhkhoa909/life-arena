@@ -446,7 +446,17 @@
 - Người dùng chơi thử: "chiêu yếu mà mất nhiều máu quá". Quá nhiệt tự mất máu **3% -> 1%/giây**; Hỏa Long Xung 300 -> **380**; Xả Nhiệt 200 + 4/nhiệt -> **250 + 5/nhiệt** (đầy 750, quá nhiệt 1500); đốt cháy 40 -> **60/giây**.
 - Bot đấu bot Khó: Hỏa Quyền 29% -> **54%** (thứ 4/8). `test_skills` 594/594, `test_online` 65/65.
 
+### 56. Nâng cấp hiệu ứng chiêu - Hùng Chấn (1/6 tướng cũ)
+- Người dùng: nâng cấp đồ họa cho các tướng chưa được làm (6 tướng cũ: Hùng Chấn, Hư Thanh, Bạo Quân, Bàn Thạch, Phong Linh, Huyết Dạ). Làm lần lượt, không đổi chỉ số / cách chơi.
+- Hùng Chấn (`vfx.js`, chủ đề đất đá + hổ gầm):
+  - **Z Thiên Chùy Giáng** tiếp đất: hố lún tối, vết nứt dung nham toả ra (gấp khúc), vòng bụi cuộn, cột bụi bốc lên, đá văng (khối đa diện, có ánh sáng) + sóng xung kích.
+  - **X Địa Long Cuốn**: rãnh nứt phát sáng xanh dọc đường, hàng cột đá trồi lên lần lượt từ xa về phía người (so le như thân rồng, đỉnh đá xanh), lún xuống khi tan; đá vụn văng ở chân cột.
+  - **C Hổ Khiếu Sơn Lâm**: đầu hổ khối vuông (vằn, nanh, mắt vàng, há hàm) hiện trên đầu, luôn quay mặt về camera; 3 vòm sóng âm cam -> vàng toả ra; nứt đất, vòng bụi, đá bay. Bỏ `setTimeout` (dùng `addFx(delay)`).
+- Hạ tầng: `VFXManager.addFx(duration, tick, dispose, delay)`, hình dùng chung (đá, gai, cầu, hộp, tròn) không tạo / huỷ mỗi lần.
+- `test_skills` 594/594, `test_online` 65/65, build OK, Edge headless 3 chiêu không lỗi JS.
+
 ### Việc có thể làm tiếp
+- Nâng hiệu ứng 5 tướng cũ còn lại: Hư Thanh, Bạo Quân, Bàn Thạch, Phong Linh, Huyết Dạ.
 - Hỏa Quyền: chơi thử lại sau buff.
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).
 - Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).
