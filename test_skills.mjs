@@ -1173,11 +1173,28 @@ console.log('\n[Bạo Quân] Z - Phi Giáo trúng: tốc biến tới & được
   check('được phi lần 2 (ô Z sẵn sàng)', ty.zRecastTimer > 0 && ty.getCooldown('Z') === 0 && ty.canCast('Z'));
 
   const manaBefore = ty.mana.current;
+  const posBefore = ty.position.clone();
   check('phi lần 2', ty.castSkill('Z', foe.position.clone(), null, world, null));
   check('lần 2 không tốn năng lượng', ty.mana.current === manaBefore - TZ.recastManaCost);
   runTy(ty, world, 0.3);
-  check('lần 2 trúng thêm', foe.health.current === CHAMPION.maxHp - TZ.damage * 2, `(hp: ${foe.health.current})`);
+  check(`lần 2 = giáo siêu xa: trúng -${TZ.superDamage}`, Math.abs(foe.health.current - (CHAMPION.maxHp - TZ.damage - TZ.superDamage)) < 3, `(hp: ${foe.health.current})`);
+  check('giáo siêu xa không tốc biến', ty.position.distanceTo(posBefore) < 0.01);
   check('không được phi lần 3', ty.zRecastTimer === 0 && ty.getCooldown('Z') > 0 && !ty.canCast('Z'));
+}
+{
+  // Giáo siêu xa bay tới ~40m (giáo thường chỉ 15m)
+  const { scene, world, ty } = tyrantArena();
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  const far = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  far.position.set(40, 0, 0); // chưa vào đường giáo đầu
+  foe.position.set(0, 0, -6);
+  ty.castSkill('Z', new THREE.Vector3(0, 0, -20), null, world, null);
+  runTy(ty, world, 0.3);
+  foe.position.set(30, 0, 0);
+  far.position.set(0, 0, ty.position.z - (TZ.superRange - 4));
+  ty.castSkill('Z', far.position.clone(), null, world, null);
+  runTy(ty, world, 1.0);
+  check(`giáo siêu xa trúng mục tiêu cách ${TZ.superRange - 4}m`, Math.abs(far.health.current - (CHAMPION.maxHp - TZ.superDamage)) < 3, `(hp: ${far.health.current})`);
 }
 
 console.log('\n[Bạo Quân] Z - Phi Giáo trượt');

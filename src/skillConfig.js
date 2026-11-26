@@ -297,7 +297,12 @@ export const TYRANT_SKILLS = {
     damage: 320,
     recastWindow: 3.0,    // thời gian được phi lần 2 sau khi trúng
     recastManaCost: 0,    // lần phi thứ 2 không tốn năng lượng
-    blinkOffset: 2.2      // tốc biến tới cách tâm mục tiêu bao xa (phía mình)
+    blinkOffset: 2.2,     // tốc biến tới cách tâm mục tiêu bao xa (phía mình)
+    // LẦN PHI 2 = GIÁO SIÊU XA (người dùng, 27/11/2026): bay rất xa, nhanh, giáo to, KHÔNG tốc biến theo
+    superRange: 40.0,
+    superSpeed: 60.0,
+    superHitRadius: 1.4,
+    superDamage: 1000
   },
 
   // CHIÊU 2: THÁNH VỰC - vòng sáng lớn tại chỗ.
@@ -318,7 +323,7 @@ export const TYRANT_SKILLS = {
   // Tia hình LOA: hẹp ở gần, toả rộng dần ra xa (ý tưởng người dùng: "bắn xa, siêu to").
   // Trong lúc nạp, kẻ địch đứng trong vệt báo bị chậm & không lướt được (người chơi thật né quá dễ).
   C: {
-    cooldown: 8.0,        // 14 -> 8 -> 10 -> 8 (pháp sư bắn xa hơn, Bạo Quân bot Khó còn 4%)
+    cooldown: 6.0,        // 14 -> 8 -> 10 -> 8 -> 6 (người dùng: giúp Bạo Quân)
     manaCost: 120,
     chargeTime: 1.0,      // thời gian nạp trước khi bắn
     length: 34.0,         // chiều dài tia (26 -> 34)
@@ -775,7 +780,7 @@ export const CHAMPIONS = {
     kit: TYRANT_SKILLS,
     basic: { name: 'Thiên Thương', desc: `Bấm: đâm giáo. Giữ: đứng yên tụ Thiên Quang (trúng đòn mất 1 bậc), giữ ${(TYRANT_SKILLS.PASSIVE.secondsPerLevel * TYRANT_SKILLS.PASSIVE.maxLevel).toFixed(1)}s đủ bậc ${TYRANT_SKILLS.PASSIVE.maxLevel} thì chiêu C kế tiếp thành Thiên Vương Phán Quyết x${TYRANT_SKILLS.PASSIVE.ultMultiplier} sát thương` },
     skills: {
-      Z: { name: 'Phi Thương Truy Ảnh', desc: 'Phi giáo, trúng thì tốc biến tới & phi thêm 1 lần', indicator: { type: 'line', length: TYRANT_SKILLS.Z.range, width: TYRANT_SKILLS.Z.hitRadius * 2 } },
+      Z: { name: 'Phi Thương Truy Ảnh', desc: `Phi giáo, trúng thì tốc biến tới. Trong ${TYRANT_SKILLS.Z.recastWindow}s được phi lần 2: giáo siêu xa ${TYRANT_SKILLS.Z.superRange}m, ${TYRANT_SKILLS.Z.superDamage} sát thương, không tốc biến`, indicator: { type: 'line', length: TYRANT_SKILLS.Z.range, width: TYRANT_SKILLS.Z.hitRadius * 2 } },
       X: { name: 'Thánh Vực', desc: `Vòng sáng lớn: giam địch trong vòng (vô hiệu chiêu di chuyển); bản thân miễn khống chế, +${Math.round(TYRANT_SKILLS.X.damageBonus * 100)}% sát thương`, indicator: { type: 'circle', radius: TYRANT_SKILLS.X.radius } },
       C: {
         name: 'Liệt Nhật Thiên Phạt',

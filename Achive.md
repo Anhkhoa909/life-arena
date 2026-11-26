@@ -413,8 +413,13 @@
 ### 51. Bạo Quân: buff sau khi pháp sư bắn xa hơn
 - Hồi chiêu C 10 -> **8s** (siêu buff giữ 2700), máu 2500 -> **2700**, Phi Giáo (Z) hồi chiêu 6 -> **5s**. Bot đấu bot Khó: 4% -> **13%** (vẫn cuối). `test_skills` 547/547, `test_online` 63/63.
 
+### 52. Bạo Quân: giáo siêu xa + C hồi 6s
+- Người dùng: C hồi chiêu 8 -> **6s**; Phi Giáo trúng thì **lần phi 2 = giáo siêu xa**: bay **40m**, nhanh (60 m/s), giáo to x1.8, **1000 sát thương**, **không tốc biến** (lần phi đầu vẫn trúng là tốc biến tới như cũ). Mỗi giáo mang chỉ số riêng (`range/speed/hitRadius/damage`), bot né theo đúng giáo.
+- Bot: phi giáo siêu xa ngay khi có (trước đây chỉ phi lần 2 khi đối thủ cách > 3m, mà vừa tốc biến tới thì đứng sát -> bỏ phí).
+- Bot đấu bot Khó: 13% -> **19%**. `test_skills` **549/549** (2 test mới), `test_online` 63/63.
+
 ### Việc có thể làm tiếp
-- Bạo Quân: bot Khó vẫn 13% sau buff - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).
+- Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).
 - Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).
 - **CHẾ ĐỘ 2v2 (đã bàn 26/11/2026, để làm sau)**. Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi).
   - Bản đồ: giữ đường hiện tại (rộng 42m, dài ~180m), nới rộng một chút + thêm bụi cỏ đánh úp; không cần bản đồ mới.

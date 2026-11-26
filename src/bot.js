@@ -438,8 +438,8 @@ export class BotController {
         // Mặt Trời Phán Xét: đối thủ bị giam / bị khống chế thì gần như chắc trúng
         const chance = trapped || opp.isControlled ? cfg.comboChance : cfg.skillChance;
         if (this.willCast(chance)) cast = this.cast('C', opp.position.clone(), vfx);
-      } else if (c.zRecastTimer > 0 && c.canCast('Z') && dist > 3) {
-        // Phi giáo lần 2: bám theo
+      } else if (c.zRecastTimer > 0 && c.canCast('Z')) {
+        // Phi giáo lần 2 = giáo siêu xa 1000 sát thương (không tốc biến): phi ngay, gần cũng trúng
         if (this.willCast()) cast = this.cast('Z', this.aimAt(opp.position), vfx);
       } else if (c.canCast('X') && dist <= 7 && (c.canCast('C') || opp.health.ratio < 0.5)) {
         // Thánh Vực: giam đối thủ để chuẩn bị tia C

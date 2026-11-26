@@ -452,8 +452,17 @@ export class SunTyrant extends RobloxCharacter {
     mesh.position.copy(this.position).addScaledVector(dir, 1.0);
     mesh.position.y = 2.6;
     mesh.rotation.y = Math.atan2(dir.x, dir.z);
+    if (isRecast) mesh.scale.setScalar(1.8); // giáo siêu xa: to hơn hẳn
     this.scene.add(mesh);
-    this.spears.push({ mesh, dir, traveled: 0, isRecast });
+    // Lần phi 2: giáo siêu xa, nhanh, đau, không tốc biến
+    this.spears.push({
+      mesh, dir, traveled: 0, isRecast,
+      range: isRecast ? cfg.superRange : cfg.range,
+      speed: isRecast ? cfg.superSpeed : cfg.speed,
+      hitRadius: isRecast ? cfg.superHitRadius : cfg.hitRadius,
+      damage: isRecast ? cfg.superDamage : cfg.damage
+    });
+    if (isRecast) camera?.addShake?.(0.2);
     this.handSpear.visible = false;
 
     soundFX.playPullWhoosh();
@@ -463,29 +472,32 @@ export class SunTyrant extends RobloxCharacter {
 
   updateSpear(s, i, dt, vfx, targets, camera) {
     const cfg = TYRANT_SKILLS.Z;
-    const step = cfg.speed * dt;
+    const step = s.speed * dt;
     s.mesh.position.addScaledVector(s.dir, step);
     s.traveled += step;
 
     for (const target of this.getSkillTargets(targets)) {
       if (this.world && !this.world.canSee(this.team, target)) continue;
       const r = target.hitRadius ?? CHAMPION.hitRadius;
-      if (horizontalDistance(s.mesh.position, target.position) > cfg.hitRadius + r) continue;
+      if (horizontalDistance(s.mesh.position, target.position) > s.hitRadius + r) continue;
 
-      target.takeDamage(this.dmg(cfg.damage), 'skill', this);
+      target.takeDamage(this.dmg(s.damage), 'skill', this);
       soundFX.playHitImpact(true);
       if (vfx) vfx.spawnHitSparks(s.mesh.position.clone());
-      this.spawnRingFlash(target.position.clone(), 2.0, 0.3);
+      this.spawnRingFlash(target.position.clone(), s.isRecast ? 3.2 : 2.0, 0.3);
 
-      // Tốc biến tới mục tiêu (nếu mình còn hành động được và không bị giam)
-      if (!this.isDead && this.canAct && !this.isMobilityLocked) this.blinkTo(target, vfx, camera);
-      // Lần phi đầu trúng -> được phi thêm 1 lần
-      if (!s.isRecast && !this.isDead) this.zRecastTimer = cfg.recastWindow;
+      if (!s.isRecast) {
+        // Lần phi đầu: tốc biến tới mục tiêu (nếu còn hành động được và không bị giam) + được phi lần 2
+        if (!this.isDead && this.canAct && !this.isMobilityLocked) this.blinkTo(target, vfx, camera);
+        if (!this.isDead) this.zRecastTimer = cfg.recastWindow;
+      } else {
+        camera?.addShake?.(0.3); // giáo siêu xa: không tốc biến
+      }
 
       this.removeSpear(i);
       return;
     }
-    if (s.traveled >= cfg.range) this.removeSpear(i);
+    if (s.traveled >= s.range) this.removeSpear(i);
   }
 
   blinkTo(target, vfx, camera) {
@@ -674,7 +686,7 @@ export class SunTyrant extends RobloxCharacter {
   // Chiêu né được: giáo đang bay, vệt Mặt Trời Phán Xét đang nạp
   dodgeHazards() {
     const cfg = TYRANT_SKILLS;
-    const list = this.spears.map(s => lineHazard(s, s.mesh.position, s.dir, cfg.Z.range - s.traveled, cfg.Z.hitRadius, cfg.Z.speed));
+    const list = this.spears.map(s => lineHazard(s, s.mesh.position, s.dir, s.range - s.traveled, s.hitRadius, s.speed));
     const s = this.sun;
     if (s && !s.fired) {
       list.push(shapeHazard(s, (pos, r) => this.inBeam(s.origin, s.dir, pos, r), cfg.C.chargeTime - s.timer, true));
