@@ -7,8 +7,8 @@ import { box, stdMat, addFace, addBoots, addCuffs } from './modelParts.js';
 
 // ========================================================
 // TƯỚNG 6: HẤP HUYẾT MA QUÂN (ma cà rồng, sát thủ cận chiến, 1900 máu)
-//  Z - Huyết Ảnh Phệ      : tốc biến tới chỗ ngắm, cắn kẻ địch ở đó, hồi đúng lượng máu đã cắn.
-//                           Đang Huyết Cuồng thì gặm liền 3 lần. Có Huyết Ấn thì tự khoá vào mục tiêu.
+//  Z - Huyết Ảnh Phệ      : tốc biến tới chỗ ngắm, cắn kẻ địch ở đó, hồi 90% lượng máu đã cắn.
+//                           Đang Huyết Cuồng thì gặm liền 2 lần. Có Huyết Ấn thì tự khoá vào mục tiêu.
 //  X - Nhiếp Hồn Huyết Đồng: choáng kẻ địch quanh người, vào Huyết Cuồng; trong lúc đó X thành
 //                           Huyết Ảnh Bộ (tốc biến, 3 lần)
 //  C - Huyết Ấn Toả Hồn   : đóng ấn lên 1 kẻ địch: tăng sát thương lên nó, khoá chiêu di chuyển của nó
@@ -166,7 +166,7 @@ export class BloodVampire extends RobloxCharacter {
     return this.zCharges > 0 && this.zChargeTimer > 0;
   }
 
-  // Ô Z sáng lên khi Huyết Cuồng (cắn trúng sẽ gặm 3 lần) hoặc còn lượt Z miễn hồi chiêu
+  // Ô Z sáng lên khi Huyết Cuồng (cắn trúng sẽ gặm 2 lần) hoặc còn lượt Z miễn hồi chiêu
   get zEmpowered() {
     return this.inFrenzy || this.hasZCharges;
   }
@@ -445,12 +445,12 @@ export class BloodVampire extends RobloxCharacter {
     return true;
   }
 
-  // Một lần gặm: sát thương, hồi đúng lượng máu cắn được, +1 tầng Huyết Khát
+  // Một lần gặm: sát thương, hồi healRatio lượng máu cắn được, +1 tầng Huyết Khát
   biteOnce(target, vfx) {
     const cfg = VAMPIRE_SKILLS.Z;
     const dmg = this.dmgTo(target, cfg.damage);
     const actual = target.takeDamage(dmg, 'skill', this);
-    this.heal(actual);
+    this.heal(Math.round(actual * cfg.healRatio));
     this.addBloodStack();
     this.faceTowards(target.position);
     this.spawnBite(target.position.clone());
@@ -826,7 +826,7 @@ export class BloodVampire extends RobloxCharacter {
   }
 
   // ---------- CHƠI QUA MẠNG ----------
-  // Trạng thái lúc tung chiêu, để máy khách diễn lại đúng dạng chiêu (X thường hay tốc biến, Z gặm 1 hay 3 lần)
+  // Trạng thái lúc tung chiêu, để máy khách diễn lại đúng dạng chiêu (X thường hay tốc biến, Z gặm 1 hay nhiều lần)
   netCastState() {
     return { vb: this.isRecast('X') ? 1 : 0, fz: this.inFrenzy ? 1 : 0, zc: this.hasZCharges ? 1 : 0 };
   }

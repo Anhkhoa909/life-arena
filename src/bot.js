@@ -13,7 +13,7 @@ import { horizontalDistance } from './world.js';
 // - Hộ Vệ: áp sát thì BẮT CÓC đối thủ chạy về trụ nhà rồi Hoá Đá; Pháo Thạch -> Vật
 // - Tiễn Nữ: thả diều bắn cắm tên, Phong Tiễn Trận khi giao tranh, đủ tên thì Câu Hồn Tiễn giật về,
 //   bị áp sát thì Lùi Bước Tiễn Vũ
-// - Ma Quân: đóng Huyết Ấn, áp sát thì Nhiếp Hồn (choáng) rồi Huyết Ảnh Phệ gặm 3 lần,
+// - Ma Quân: đóng Huyết Ấn, áp sát thì Nhiếp Hồn (choáng) rồi Huyết Ảnh Phệ gặm 2 lần,
 //   đối thủ chạy thì Huyết Ảnh Bộ đuổi theo
 // - Không lao vào trụ địch trừ khi đối thủ gần chết (chỉ ở độ khó cho phép)
 // - Không có ai để đánh: dọn lính, hoặc đứng sau lính phe mình
@@ -524,7 +524,7 @@ export class BotController {
   }
 
   // ---------- MA QUÂN ----------
-  // Đóng ấn từ xa -> áp sát thì choáng (X) -> gặm 3 lần (Z) -> đối thủ chạy thì tốc biến (X) đuổi.
+  // Đóng ấn từ xa -> áp sát thì choáng (X) -> gặm 2 lần (Z) -> đối thủ chạy thì tốc biến (X) đuổi.
   // Hết X thì vẫn Z cắn hút máu khi máu thấp hoặc đối thủ đứng ngoài tầm đánh.
   fightVampire(opp, dist, vfx) {
     const c = this.champ;
@@ -543,7 +543,7 @@ export class BotController {
         // Sau Huyết Ấn: Z liền 3 lần không hồi chiêu (tự khoá vào mục tiêu mang ấn)
         if (this.willCast(cfg.comboChance + 0.3)) cast = this.cast('Z', aim, vfx);
       } else if (c.inFrenzy && c.canCast('Z') && dist <= K.Z.range) {
-        // Huyết Cuồng: cắn trúng là gặm 3 lần (đối thủ đang choáng thì gần như chắc trúng)
+        // Huyết Cuồng: cắn trúng là gặm 2 lần (đối thủ đang choáng thì gần như chắc trúng)
         if (this.willCast(opp.isControlled ? cfg.comboChance : cfg.skillChance)) cast = this.cast('Z', aim, vfx);
       } else if (canBlinkX && dist > 4 && dist <= K.X.blinkDistance + 5) {
         // Đối thủ chạy khỏi tầm: tốc biến đuổi

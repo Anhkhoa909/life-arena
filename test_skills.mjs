@@ -1936,7 +1936,8 @@ console.log('\n[Ma Quân] Chỉ số');
 {
   const { vp } = vampArena();
   check(`máu ${VAMPIRE_STATS.maxHp}`, vp.health.max === 1700);
-  check('mọi chiêu hồi ≤ 8s', ['Z', 'X', 'C'].every(k => VAMPIRE_SKILLS[k].cooldown <= 8));
+  // C 10s: ngoại lệ quy tắc 8s (người dùng chọn để giảm sức mạnh, như Thánh Vực của Bạo Quân)
+  check('Z, X hồi ≤ 8s; C ≤ 10s', ['Z', 'X'].every(k => VAMPIRE_SKILLS[k].cooldown <= 8) && VAMPIRE_SKILLS.C.cooldown <= 10);
 }
 
 console.log('\n[Ma Quân] Z - Huyết Ảnh Phệ: tốc biến, cắn, hút máu');
@@ -1949,7 +1950,8 @@ console.log('\n[Ma Quân] Z - Huyết Ảnh Phệ: tốc biến, cắn, hút má
   const ok = vp.castSkill('Z', foe.position.clone(), null, world, null);
   check('tung được', ok);
   check(`cắn ${VAMPIRE_SKILLS.Z.damage} sát thương`, foe.health.current === CHAMPION.maxHp - VAMPIRE_SKILLS.Z.damage, `(hp: ${foe.health.current})`);
-  check(`hồi đúng ${VAMPIRE_SKILLS.Z.damage} máu đã cắn`, vp.health.current === 1000 + VAMPIRE_SKILLS.Z.damage && healed[0] === VAMPIRE_SKILLS.Z.damage, `(hp: ${vp.health.current})`);
+  const heal1 = Math.round(VAMPIRE_SKILLS.Z.damage * VAMPIRE_SKILLS.Z.healRatio);
+  check(`hồi ${heal1} máu (${VAMPIRE_SKILLS.Z.healRatio * 100}% lượng đã cắn)`, vp.health.current === 1000 + heal1 && healed[0] === heal1, `(hp: ${vp.health.current})`);
   check('tốc biến tới sát con mồi', horizontalDistance(vp.position, foe.position) < 2.5, `(cách ${horizontalDistance(vp.position, foe.position).toFixed(2)}m)`);
   check('+1 tầng Huyết Khát', vp.bloodStacks === 1);
   check('ngoài Huyết Cuồng chỉ gặm 1 lần', !vp.latch);
@@ -1968,7 +1970,7 @@ console.log('\n[Ma Quân] Z - Huyết Ảnh Phệ: tốc biến, cắn, hút má
   foe.health.current = 100;
   vp.health.current = 1000;
   vp.castSkill('Z', foe.position.clone(), null, world, null);
-  check('kết liễu, chỉ hồi 100 máu cắn được', foe.isDead && vp.health.current === 1100, `(hp: ${vp.health.current})`);
+  check('kết liễu, chỉ hồi theo 100 máu cắn được', foe.isDead && vp.health.current === 1000 + Math.round(100 * VAMPIRE_SKILLS.Z.healRatio), `(hp: ${vp.health.current})`);
 }
 
 console.log('\n[Ma Quân] X - Nhiếp Hồn Huyết Đồng + Huyết Cuồng');
@@ -1981,7 +1983,7 @@ console.log('\n[Ma Quân] X - Nhiếp Hồn Huyết Đồng + Huyết Cuồng');
   check('vào Huyết Cuồng, X thành tốc biến 3 lần', vp.inFrenzy && vp.isRecast('X') && vp.blinkCharges === 3);
   check('X đã vào hồi chiêu gốc', vp.cdX === VAMPIRE_SKILLS.X.cooldown);
 
-  // Z trong Huyết Cuồng: gặm 3 lần, hồi máu 3 lần
+  // Z trong Huyết Cuồng: gặm frenzyBites lần, mỗi lần đều hồi máu
   runVamp(world, [vp], 0.25); // hết tư thế niệm X
   vp.health.current = 500;
   const hp0 = foe.health.current;
@@ -1989,11 +1991,11 @@ console.log('\n[Ma Quân] X - Nhiếp Hồn Huyết Đồng + Huyết Cuồng');
   runVamp(world, [vp, foe], 1.0);
   const bites = (hp0 - foe.health.current);
   // Tầng Huyết Khát tăng dần: 350 · 375 (+7%) · 399 (+14%)
-  const expect = [0, 1, 2].reduce((s, i) => s + Math.round(VAMPIRE_SKILLS.Z.damage * (1 + i * VAMPIRE_SKILLS.PASSIVE.damagePerStack)), 0);
+  const expect = [...Array(VAMPIRE_SKILLS.Z.frenzyBites).keys()].reduce((s, i) => s + Math.round(VAMPIRE_SKILLS.Z.damage * (1 + i * VAMPIRE_SKILLS.PASSIVE.damagePerStack)), 0);
   // (đối thủ tự hồi ~5 máu/giây trong lúc chạy)
   check(`Huyết Cuồng: Z gặm ${VAMPIRE_SKILLS.Z.frenzyBites} lần, càng gặm càng đau (${expect})`, Math.abs(bites - expect) <= 6, `(mất ${bites})`);
-  check('hút máu cả 3 lần', vp.health.current >= 500 + expect - 1, `(hp: ${vp.health.current.toFixed(0)})`);
-  check('3 tầng Huyết Khát', vp.bloodStacks === 3);
+  check(`hút máu cả ${VAMPIRE_SKILLS.Z.frenzyBites} lần`, vp.health.current >= 500 + expect * VAMPIRE_SKILLS.Z.healRatio - 3, `(hp: ${vp.health.current.toFixed(0)})`);
+  check(`${VAMPIRE_SKILLS.Z.frenzyBites} tầng Huyết Khát`, vp.bloodStacks === VAMPIRE_SKILLS.Z.frenzyBites);
 }
 {
   // Huyết Ảnh Bộ: tốc biến 3 lần rồi hết
@@ -2133,7 +2135,7 @@ console.log('\n[Trận] Bot Ma Quân');
   });
   check('bot Ma Quân gây sát thương', minHp < CHAMPION.maxHp - 1000, `(máu thấp nhất: ${minHp.toFixed(0)}, hạ ${kills})`);
   check('bot dùng đủ Z, X, C', usedZ && usedX && usedC, `(Z ${usedZ} X ${usedX} C ${usedC})`);
-  check('bot nối X -> Z gặm 3 lần (hoặc hạ gục trước khi kịp)', bitTriple || kills > 0, `(hạ ${kills})`);
+  check(`bot nối X -> Z gặm ${VAMPIRE_SKILLS.Z.frenzyBites} lần (hoặc hạ gục trước khi kịp)`, bitTriple || kills > 0, `(hạ ${kills})`);
   console.log(`    (máu thấp nhất ${minHp.toFixed(0)}, hạ ${kills} lần, gặm 3 lần: ${bitTriple})`);
 }
 

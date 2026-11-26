@@ -339,7 +339,7 @@ console.log('\n[Mạng] Sửa lỗi rà soát');
   check('Bạo Quân của khách: phi giáo lần 2, khách thấy giáo bay', recast && spear, `(được phi lại: ${recast}, khách thấy giáo: ${spear})`);
 }
 {
-  // Ma Quân của khách: X lần 2 trong Huyết Cuồng là tốc biến (không choáng lại), Z gặm 3 lần, khách thấy hồi máu
+  // Ma Quân của khách: X lần 2 trong Huyết Cuồng là tốc biến (không choáng lại), Z gặm 2 lần (Huyết Cuồng), khách thấy hồi máu
   const L = link('brawler', 'vampire');
   L.place(0, -4);
   L.G.red.castSkill('X', null);
@@ -349,13 +349,13 @@ console.log('\n[Mạng] Sửa lỗi rà soát');
   L.step(2);
   L.G.red.castSkill('Z', L.G.blue.position.clone());
   L.step(30);
-  const triple = L.H.blue.health.current <= L.H.blue.health.max - 3 * 350 + 20;
+  const triple = L.H.blue.health.current <= L.H.blue.health.max - 2 * 350 + 20;
   const zBefore = L.H.red.position.z;
   L.G.red.castSkill('X', new THREE.Vector3(L.G.red.position.x, 0, L.G.red.position.z - 20));
   L.step(6);
   const moved = Math.abs(L.H.red.position.z - zBefore);
   check('Ma Quân của khách: X vào Huyết Cuồng (2 máy)', frenzyHost && frenzyGuest);
-  check('Ma Quân của khách: Z gặm 3 lần, hút máu', triple && L.H.red.health.current > 1500, `(máu đối thủ ${L.H.blue.health.current.toFixed(0)}, máu mình ${L.H.red.health.current.toFixed(0)})`);
+  check('Ma Quân của khách: Z gặm 2 lần, hút máu', triple && L.H.red.health.current > 1500, `(máu đối thủ ${L.H.blue.health.current.toFixed(0)}, máu mình ${L.H.red.health.current.toFixed(0)})`);
   check('Ma Quân của khách: X lần 2 là tốc biến', moved > 4 && L.H.red.blinkCharges === 2, `(dời ${moved.toFixed(1)}m, còn ${L.H.red.blinkCharges} lượt)`);
   check('khách thấy máu mình theo chủ phòng', Math.abs(L.G.red.health.current - L.H.red.health.current) < 60);
 }

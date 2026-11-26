@@ -497,7 +497,7 @@ export const ARCHER_STATS = {
 export const VAMPIRE_SKILLS = {
   // CHIÊU 1: HUYẾT ẢNH PHỆ - tốc biến tới chỗ ngắm, có kẻ địch ở đó thì cắn:
   // gây sát thương & hồi cho bản thân đúng lượng máu đã cắn.
-  // Đang Huyết Cuồng (sau X): cắn trúng thì gặm liền 3 lần.
+  // Đang Huyết Cuồng (sau X): cắn trúng thì gặm liền 2 lần.
   // Có mục tiêu bị Huyết Ấn (C) trong tầm thì tự khoá tốc biến vào nó.
   Z: {
     cooldown: 2.0,        // 5 -> 2 (người dùng); sau khi bật C thì được dùng liền 3 lần không hồi chiêu
@@ -505,13 +505,14 @@ export const VAMPIRE_SKILLS = {
     range: 10.5,          // tầm tốc biến (9 -> 10.5: người dùng muốn tầm to hơn một chút)
     biteRadius: 3.2,      // kẻ địch cách điểm tốc biến trong khoảng này thì bị cắn (2.8 -> 3.2)
     blinkOffset: 1.8,     // tốc biến tới đứng cách tâm mục tiêu bao xa (phía mình)
-    damage: 350,          // mỗi lần gặm; hồi máu = lượng máu thực sự cắn được
-    frenzyBites: 3,       // số lần gặm khi đang Huyết Cuồng
+    damage: 350,          // mỗi lần gặm
+    healRatio: 0.9,       // hồi 90% lượng máu thực sự cắn được (100 -> 90%, người dùng)
+    frenzyBites: 2,       // số lần gặm khi đang Huyết Cuồng (3 -> 2: combo C-X-Z đủ 9 lần gặm quá mạnh)
     biteInterval: 0.3     // giãn cách giữa các lần gặm
   },
 
   // CHIÊU 2: NHIẾP HỒN HUYẾT ĐỒNG - mắt đỏ rực: sát thương + choáng kẻ địch quanh người,
-  // rồi vào trạng thái HUYẾT CUỒNG: Z cắn trúng thì gặm 3 lần, X biến thành tốc biến (3 lần).
+  // rồi vào trạng thái HUYẾT CUỒNG: Z cắn trúng thì gặm 2 lần, X biến thành tốc biến (3 lần).
   X: {
     cooldown: 8.0,
     manaCost: 60,
@@ -528,7 +529,7 @@ export const VAMPIRE_SKILLS = {
   // bản thân gây thêm sát thương lên nó, nó bị khoá chiêu di chuyển một lúc,
   // Z tự khoá mục tiêu vào nó.
   C: {
-    cooldown: 8.0,
+    cooldown: 10.0,       // 8 -> 10 (người dùng: giảm sức mạnh)
     manaCost: 90,
     range: 14.0,          // tầm đóng ấn
     pickRadius: 4.0,      // kẻ địch cách điểm ngắm trong khoảng này thì nhận ấn
@@ -664,7 +665,7 @@ export const CHAMPIONS = {
     kit: VAMPIRE_SKILLS,
     basic: { name: 'Huyết Trảo', desc: `Cào móng vuốt. Nội tại Huyết Khát: mỗi lần gặm +${Math.round(VAMPIRE_SKILLS.PASSIVE.damagePerStack * 100)}% sát thương (tối đa ${VAMPIRE_SKILLS.PASSIVE.maxStacks} tầng), ${VAMPIRE_SKILLS.PASSIVE.duration}s không gặm thì mất` },
     skills: {
-      Z: { name: 'Huyết Ảnh Phệ', desc: `Tốc biến ${VAMPIRE_SKILLS.Z.range}m, cắn kẻ địch ở đó ${VAMPIRE_SKILLS.Z.damage} sát thương & hồi đúng lượng máu đã cắn. Huyết Cuồng: gặm ${VAMPIRE_SKILLS.Z.frenzyBites} lần`, indicator: { type: 'leap', range: VAMPIRE_SKILLS.Z.range, radius: VAMPIRE_SKILLS.Z.biteRadius } },
+      Z: { name: 'Huyết Ảnh Phệ', desc: `Tốc biến ${VAMPIRE_SKILLS.Z.range}m, cắn kẻ địch ở đó ${VAMPIRE_SKILLS.Z.damage} sát thương & hồi ${VAMPIRE_SKILLS.Z.healRatio * 100}% lượng máu đã cắn. Huyết Cuồng: gặm ${VAMPIRE_SKILLS.Z.frenzyBites} lần`, indicator: { type: 'leap', range: VAMPIRE_SKILLS.Z.range, radius: VAMPIRE_SKILLS.Z.biteRadius } },
       X: {
         name: 'Nhiếp Hồn Huyết Đồng',
         recastName: 'Huyết Ảnh Bộ', // đang Huyết Cuồng: X thành tốc biến

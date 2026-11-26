@@ -330,7 +330,14 @@
 - Người dùng chọn: Thiên Vương Phán Quyết (C đủ Thiên Quang) **x2.5 → x2** (3000 → **2400**, trong Thánh Vực 3900 → **3120**) → một phát không còn chắc giết tướng đầy máu; hồi chiêu C **8 → 10s** (ngoại lệ quy tắc 8s như Thánh Vực).
 - Test "tia siêu buff hạ gục tướng đầy máu" đổi thành kiểm tra đúng lượng sát thương. `test_skills` **449/449**.
 
+### 40. Ma Quân: gặm 3 → 2, hồi C 10s, cắn hồi 90%
+- Bot đấu bot trước khi chỉnh (8 trận/cặp): Khó **100%** (40-0), Thường 57%. Combo C → X → 3 lượt Z × 3 lần gặm = 9 lần gặm (~5000+ sát thương, hồi đầy máu).
+- Người dùng chọn: gặm khi Huyết Cuồng **3 → 2** (combo đủ còn 6 lần gặm); hồi chiêu C **8 → 10s** (ngoại lệ quy tắc 8s); cắn hồi **100% → 90%** lượng máu cắn được (`Z.healRatio`, nhẹ tay vì Ma Quân máu mỏng).
+- Sau chỉnh (8 trận/cặp): Khó **98%** (39-1) — gần như không đổi; Thường 60%. Bạo Quân: Khó 25%, Thường 43%.
+- `test_skills` **449/449** (test "bot Dễ gây ít sát thương hơn" thỉnh thoảng trượt do ngẫu nhiên, chạy lại đạt), `test_online` **45/45**.
+
 ### Việc có thể làm tiếp
+- Ma Quân bot Khó vẫn thắng 98% sau 3 lần giảm → có thể do bot Khó chơi combo quá chuẩn (phản xạ nhanh, choáng X gần như chắc trúng) hơn là chỉ số; cần chơi thật để so.
 - Ma Quân: bot Khó thắng **100%** sau khi thêm bất tử ở C → quá mạnh. Hướng giảm: bất tử ngắn lại (4 → 2s), giảm số lần gặm khi Huyết Cuồng (3 → 2), hoặc C hồi lâu hơn.
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
 - Chủ phòng rớt mạng / chuyển tab → trận dừng cho cả hai (trận chạy trên máy chủ phòng). Mạng chặn kết nối trực tiếp → cần máy chủ trung chuyển (TURN).
