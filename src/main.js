@@ -381,6 +381,8 @@ $('quality-toggle')?.addEventListener('click', (e) => { e.stopPropagation(); set
 setQuality(QUALITY);
 
 // ---------- VÀNG & CỬA HÀNG (mua ở bất cứ đâu, phím B) ----------
+// Sảnh luyện tập: vàng vô hạn để thử build đồ lên hình nhân (người dùng)
+if (MODE === 'lobby') character.infiniteGold = true;
 const shopPanel = $('shop-panel');
 const shopGrid = $('shop-grid');
 const shopOwned = $('shop-owned');
@@ -406,13 +408,14 @@ function toggleShop(open = !isShopOpen()) {
 }
 // Vẽ lại khi vàng (làm tròn) / đồ thay đổi
 function renderEcon() {
-  const gold = Math.floor(character.gold ?? 0);
+  const gold = character.infiniteGold ? Infinity : Math.floor(character.gold ?? 0);
+  const goldText = character.infiniteGold ? '∞' : `${gold}`;
   const key = `${gold}|${character.items.join()}|${isShopOpen()}|${shopCat}`;
   if (key === shopRenderKey) return;
   shopRenderKey = key;
   const cheapest = ITEMS.reduce((m, it) => Math.min(m, it.price), Infinity);
   const gt = $('gold-text');
-  setText(gt, `💰 ${gold}`);
+  setText(gt, `💰 ${goldText}`);
   gt?.classList.toggle('can-buy', character.items.length < GOLD.maxItems && gold >= cheapest);
   if (itemSlotsEl) {
     itemSlotsEl.innerHTML = Array.from({ length: GOLD.maxItems }, (_, i) => {
@@ -421,7 +424,8 @@ function renderEcon() {
     }).join('');
   }
   if (!isShopOpen()) return;
-  setText($('shop-gold'), `💰 ${gold}`);
+  setText($('shop-gold'), character.infiniteGold ? '💰 ∞ (sảnh luyện tập)' : `💰 ${gold}`);
+  setText(document.querySelector('.shop-owned-title'), character.infiniteGold ? 'Đồ đang có (bấm để bỏ)' : 'Đồ đang có (bấm để bán lại 60%)');
   shopGrid.innerHTML = ITEMS.filter(it => shopCat === 'all' || it.cat === shopCat).map(it => {
     const owned = character.items.filter(id => id === it.id).length; // mua trùng được
     const block = character.buyBlock(it.id);
@@ -432,7 +436,7 @@ function renderEcon() {
     </button>`;
   }).join('');
   shopOwned.innerHTML = character.items.length
-    ? character.items.map((id, i) => `<button class="owned-item" data-slot="${i}">${ITEM_BY_ID[id].icon} ${ITEM_BY_ID[id].name} · bán ${Math.floor(ITEM_BY_ID[id].price * GOLD.sellRatio)}</button>`).join('')
+    ? character.items.map((id, i) => `<button class="owned-item" data-slot="${i}">${ITEM_BY_ID[id].icon} ${ITEM_BY_ID[id].name} · ${character.infiniteGold ? 'bỏ' : `bán ${Math.floor(ITEM_BY_ID[id].price * GOLD.sellRatio)}`}</button>`).join('')
     : '<span class="si-desc">Chưa có món nào</span>';
 }
 shopGrid?.addEventListener('click', (e) => {

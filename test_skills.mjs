@@ -2541,6 +2541,16 @@ console.log('\n[Vàng] Mua trùng món & chỉ số mới');
 }
 
 
+{
+  // Sảnh luyện tập: vàng vô hạn
+  const { blue } = arena();
+  blue.infiniteGold = true;
+  blue.gold = 0;
+  check('vàng vô hạn: mua món đắt khi 0 vàng, không bị trừ', blue.buyItem('crown') && blue.buyItem('crown') && blue.gold === 0);
+  check('vàng vô hạn: vẫn tối đa 4 ô', blue.buyItem('dragon') && blue.buyItem('phoenix') && !blue.buyItem('heart'));
+  check('vàng vô hạn: bỏ đồ không cộng vàng', blue.sellItem(0) && blue.gold === 0 && blue.items.length === 3);
+}
+
 console.log('\n[Vàng] Bot mua đồ');
 {
   const { world, blue, red } = arena();

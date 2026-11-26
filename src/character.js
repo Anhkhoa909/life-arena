@@ -123,6 +123,7 @@ export class RobloxCharacter {
     this.items = [];           // id đồ đang có (tối đa GOLD.maxItems)
     this.bonus = { ...EMPTY_BONUS };
     this.killStreak = 0;       // số mạng hạ liên tiếp chưa chết (tiền thưởng cho ai hạ được mình)
+    this.infiniteGold = false; // sảnh luyện tập: vàng vô hạn để thử build đồ (mua không mất vàng)
     this.onItems = null;       // () - giao diện vẽ lại ô đồ
     this.isDead = false;
     this.respawnTimer = 0;
@@ -406,13 +407,13 @@ export class RobloxCharacter {
     const it = ITEM_BY_ID[id];
     if (!it) return 'Không có món này';
     if (this.items.length >= GOLD.maxItems) return `Đã đủ ${GOLD.maxItems} món`;
-    if (this.gold < it.price) return 'Không đủ vàng';
+    if (!this.infiniteGold && this.gold < it.price) return 'Không đủ vàng';
     return null;
   }
 
   buyItem(id) {
     if (this.isPuppet || this.buyBlock(id)) return false;
-    this.gold -= ITEM_BY_ID[id].price;
+    if (!this.infiniteGold) this.gold -= ITEM_BY_ID[id].price;
     this.items.push(id);
     this.applyItems();
     return true;
@@ -424,7 +425,7 @@ export class RobloxCharacter {
     const id = this.items[slot];
     if (!id) return false;
     this.items.splice(slot, 1);
-    this.gold += Math.floor(ITEM_BY_ID[id].price * GOLD.sellRatio);
+    if (!this.infiniteGold) this.gold += Math.floor(ITEM_BY_ID[id].price * GOLD.sellRatio);
     this.applyItems();
     return true;
   }
