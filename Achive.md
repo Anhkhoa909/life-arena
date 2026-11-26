@@ -371,12 +371,18 @@
 - Kiểm tra thật bằng 2 tab Edge headless nối qua máy chủ PeerJS (kênh JSON mới chạy tốt): tab chủ phòng ẩn 3s -> trận chủ phòng +3.01s, khách +3.04s, không cảnh báo; đóng băng tab chủ phòng -> khách hiện cảnh báo sau ~3s, chủ phòng chạy lại thì cảnh báo tắt; không lỗi JS.
 
 ### Việc có thể làm tiếp
+- **CHẾ ĐỘ 2v2 (đã bàn 26/11/2026, để làm sau)**. Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi).
+  - Bản đồ: giữ đường hiện tại (rộng 42m, dài ~180m), nới rộng một chút + thêm bụi cỏ đánh úp; không cần bản đồ mới.
+  - Điều kiện thắng: giữ kiểu chết đủ số mạng (có thể 7 → ~10 mạng cho cả đội).
+  - Bước 1 (bắt buộc, nặng nhất): nền tảng nhiều tướng mỗi phe - hiện code giả định 1 tướng/phe (`world.champion(team)`, bot chỉ nhìn "đối thủ duy nhất", `HostSync`/`GuestSync` chỉ có `blue`/`red`, tỉ số theo phe). Bot phải chọn mục tiêu trong nhiều kẻ địch, thanh máu / tỉ số cho 4 tướng, bot đồng đội biết đi theo & hỗ trợ.
+  - Thứ tự đề xuất: (1) chơi một mình: bạn + bot vs 2 bot -> (2) qua mạng 2 máy: hai bạn cùng phe vs 2 bot, hoặc mỗi bạn kèm 1 bot (dùng lại phần mạng 1 chủ phòng + 1 khách) -> (3) phòng 4 người thật (chủ phòng gửi cho 3 khách) chỉ khi nhóm đủ người chơi thường xuyên.
+  - Chưa chốt: người dùng chưa chọn kiểu ai chơi với ai.
+  - Sau khi có 2v2: tướng hỗ trợ (hồi máu, khiên) mới có giá trị; có thể mở lại hệ thống lên cấp.
 - Vạn Thú: chơi thử thật lần 2.
 - Chơi qua mạng sau khi sửa ping: xem còn trễ không (2 máy khác mạng).
 - Ma Quân bot Khó vẫn thắng 98% sau 3 lần giảm → có thể do bot Khó chơi combo quá chuẩn (phản xạ nhanh, choáng X gần như chắc trúng) hơn là chỉ số; cần chơi thật để so.
-- Ma Quân: bot Khó thắng **100%** sau khi thêm bất tử ở C → quá mạnh. Hướng giảm: bất tử ngắn lại (4 → 2s), giảm số lần gặm khi Huyết Cuồng (3 → 2), hoặc C hồi lâu hơn.
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.
-- Chủ phòng rớt mạng / chuyển tab → trận dừng cho cả hai (trận chạy trên máy chủ phòng). Mạng chặn kết nối trực tiếp → cần máy chủ trung chuyển (TURN).
+- Chủ phòng rớt mạng / thoát game → trận dừng cho khách (trận chạy trên máy chủ phòng; chuyển tab thì đã chạy nền được, mục 45). Mạng chặn kết nối trực tiếp → cần máy chủ trung chuyển (TURN).
 - Chơi thật để kiểm chứng các thay đổi cân bằng ở mục 20.
 - Chơi thử Pháp Sư mới (cầu đuổi + Xóa Trắng 7m). Bot đấu bot vẫn 25%; Tiễn Nữ 79% áp đảo (xem lại).
 - Chơi thử 3 mức độ khó, chỉnh lại số nếu cần; cho bot chơi Pháp Sư.
