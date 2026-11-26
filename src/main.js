@@ -6,7 +6,7 @@ import { VFXManager } from './vfx.js';
 import { InputManager } from './controls.js';
 import { SkillIndicatorManager } from './indicators.js';
 import { soundFX } from './audio.js';
-import { MAP, MATCH, ITEMS, ITEM_BY_ID, GOLD } from './skillConfig.js';
+import { MAP, MATCH, ITEMS, ITEM_BY_ID, ITEM_CATEGORIES, GOLD } from './skillConfig.js';
 import { World, Match } from './world.js';
 import { CrystalTower } from './tower.js';
 import { MinionSpawner } from './minion.js';
@@ -386,6 +386,18 @@ const shopGrid = $('shop-grid');
 const shopOwned = $('shop-owned');
 const itemSlotsEl = $('item-slots');
 let shopRenderKey = '';
+let shopCat = 'all';
+const shopTabs = $('shop-tabs');
+if (shopTabs) {
+  shopTabs.innerHTML = ITEM_CATEGORIES.map(c => `<button class="shop-tab${c.id === shopCat ? ' selected' : ''}" data-cat="${c.id}">${c.name}</button>`).join('');
+  shopTabs.addEventListener('click', (e) => {
+    const b = e.target.closest('.shop-tab');
+    if (!b) return;
+    shopCat = b.dataset.cat;
+    shopTabs.querySelectorAll('.shop-tab').forEach(t => t.classList.toggle('selected', t.dataset.cat === shopCat));
+    shopRenderKey = '';
+  });
+}
 function isShopOpen() { return !!shopPanel?.classList.contains('show'); }
 function toggleShop(open = !isShopOpen()) {
   shopPanel?.classList.toggle('show', open);
@@ -395,10 +407,10 @@ function toggleShop(open = !isShopOpen()) {
 // Vẽ lại khi vàng (làm tròn) / đồ thay đổi
 function renderEcon() {
   const gold = Math.floor(character.gold ?? 0);
-  const key = `${gold}|${character.items.join()}|${isShopOpen()}`;
+  const key = `${gold}|${character.items.join()}|${isShopOpen()}|${shopCat}`;
   if (key === shopRenderKey) return;
   shopRenderKey = key;
-  const cheapest = ITEMS.filter(it => !character.items.includes(it.id)).reduce((m, it) => Math.min(m, it.price), Infinity);
+  const cheapest = ITEMS.reduce((m, it) => Math.min(m, it.price), Infinity);
   const gt = $('gold-text');
   setText(gt, `💰 ${gold}`);
   gt?.classList.toggle('can-buy', character.items.length < GOLD.maxItems && gold >= cheapest);
@@ -410,13 +422,13 @@ function renderEcon() {
   }
   if (!isShopOpen()) return;
   setText($('shop-gold'), `💰 ${gold}`);
-  shopGrid.innerHTML = ITEMS.map(it => {
-    const owned = character.items.includes(it.id);
+  shopGrid.innerHTML = ITEMS.filter(it => shopCat === 'all' || it.cat === shopCat).map(it => {
+    const owned = character.items.filter(id => id === it.id).length; // mua trùng được
     const block = character.buyBlock(it.id);
     return `<button class="shop-item${owned ? ' owned' : ''}" data-id="${it.id}" ${block ? 'disabled' : ''} title="${block || 'Bấm để mua'}">
-      <span class="si-top"><span class="si-icon">${it.icon}</span>${it.name}</span>
+      <span class="si-top"><span class="si-icon">${it.icon}</span>${it.name}${owned ? `<span class="si-count">x${owned}</span>` : ''}</span>
       <span class="si-desc">${it.desc}</span>
-      <span class="si-price">${owned ? 'Đã có' : `💰 ${it.price}`}</span>
+      <span class="si-price">💰 ${it.price}</span>
     </button>`;
   }).join('');
   shopOwned.innerHTML = character.items.length

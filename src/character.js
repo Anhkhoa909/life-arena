@@ -6,7 +6,7 @@ import { UnitStatus } from './status.js';
 import { horizontalDistance } from './world.js';
 import { box, stdMat, addFace, addBoots } from './modelParts.js';
 import { circleHazard } from './hazards.js';
-import { itemBonus, scaleDamage, EMPTY_BONUS } from './economy.js';
+import { itemBonus, itemHit, EMPTY_BONUS } from './economy.js';
 import { GOLD, ITEM_BY_ID } from './skillConfig.js';
 
 // Bảng màu theo phe
@@ -116,6 +116,7 @@ export class RobloxCharacter {
     this.baseMaxHp = S.maxHp;
     this.baseMaxMana = S.maxMana;
     this.baseManaRegen = S.manaRegen;
+    this.baseHpRegen = S.hpRegen;
 
     // VÀNG & TRANG BỊ (economy.js): vàng do World.economy cộng; đồ mua ở bất cứ đâu
     this.gold = GOLD.start;
@@ -249,14 +250,14 @@ export class RobloxCharacter {
     if (this.isDead || this.isPuppet) return;
     this.interruptLeap();
     this.cancelActions();
-    this.status.applyStun(duration, vfx);
+    this.status.applyStun(duration * this.ccFactor, vfx);
   }
 
   pullTowards(targetPos, duration, stunDuration, vfx = null) {
     if (this.isDead || this.isPuppet) return;
     this.interruptLeap();
     this.cancelActions();
-    this.status.pullTowards(targetPos, duration, stunDuration, vfx);
+    this.status.pullTowards(targetPos, duration, stunDuration * this.ccFactor, vfx);
   }
 
   knockback(dir, force, upVelocity = 0) {
@@ -272,7 +273,7 @@ export class RobloxCharacter {
     if (this.isDead || this.isPuppet) return;
     this.interruptLeap();
     this.cancelActions();
-    this.status.knockup(upVelocity, stunDuration, vfx);
+    this.status.knockup(upVelocity, stunDuration * this.ccFactor, vfx);
   }
 
   // --- DI CHUYỂN (dùng chung cho người chơi & bot) ---
@@ -305,7 +306,7 @@ export class RobloxCharacter {
 
   lockMobility(duration) {
     if (this.isPuppet) return;
-    this.mobilityLockTimer = Math.max(this.mobilityLockTimer, duration);
+    this.mobilityLockTimer = Math.max(this.mobilityLockTimer, duration * this.ccFactor);
   }
 
   // --- LÀM CHẬM: giảm tốc chạy (không phải khống chế cứng, vẫn ra đòn được) ---
@@ -313,7 +314,7 @@ export class RobloxCharacter {
   applySlow(ratio, duration) {
     if (this.isDead || this.isUnstoppable || this.isPuppet) return;
     if (this.slowTimer <= 0 || ratio >= this.slowRatio) this.slowRatio = ratio;
-    this.slowTimer = Math.max(this.slowTimer, duration);
+    this.slowTimer = Math.max(this.slowTimer, duration * this.ccFactor);
   }
 
   get isSlowed() {
@@ -324,7 +325,7 @@ export class RobloxCharacter {
   // nhưng không đánh thường & không dùng chiêu. Đang miễn khống chế (isUnstoppable) thì miễn.
   applyParalyze(duration) {
     if (this.isDead || this.isUnstoppable || this.isPuppet) return;
-    this.paralyzeTimer = Math.max(this.paralyzeTimer, duration);
+    this.paralyzeTimer = Math.max(this.paralyzeTimer, duration * this.ccFactor);
   }
 
   get isParalyzed() {
@@ -404,7 +405,6 @@ export class RobloxCharacter {
   buyBlock(id) {
     const it = ITEM_BY_ID[id];
     if (!it) return 'Không có món này';
-    if (this.items.includes(id)) return 'Đã có món này';
     if (this.items.length >= GOLD.maxItems) return `Đã đủ ${GOLD.maxItems} món`;
     if (this.gold < it.price) return 'Không đủ vàng';
     return null;
@@ -443,6 +443,8 @@ export class RobloxCharacter {
     fit(this.health, this.baseMaxHp + this.bonus.hp);
     fit(this.mana, this.baseMaxMana + this.bonus.mana);
     this.mana.regen = this.baseManaRegen + this.bonus.manaRegen;
+    // Máy khách: máu chỉ đổi theo chủ phòng (không tự hồi)
+    if (!this.netTarget) this.health.regen = this.baseHpRegen + this.bonus.hpRegen;
     this.onItems?.();
   }
 
@@ -451,10 +453,15 @@ export class RobloxCharacter {
     return 1 - (this.bonus?.cdr || 0);
   }
 
+  // Hệ số thời gian bị khống chế (kháng khống chế từ đồ)
+  get ccFactor() {
+    return 1 - (this.bonus?.tenacity || 0);
+  }
+
   // --- NHẬN SÁT THƯƠNG ---
   takeDamage(amount, kind = 'taken', source = null) {
     if (this.isDead || this.isPuppet) return 0;
-    amount = scaleDamage(amount, source, this); // trang bị: sát thương của người đánh, giáp của mình
+    [amount, kind] = itemHit(amount, kind, source, this); // trang bị: sát thương của người đánh, giáp của mình
     const actual = this.health.damage(amount);
     if (source) this.lastDamageSource = source;
     if (actual > 0) {
@@ -915,7 +922,7 @@ export class RobloxCharacter {
     if (this.cdX > 0) this.cdX = Math.max(0, this.cdX - dt);
     if (this.cdC > 0) this.cdC = Math.max(0, this.cdC - dt);
     if (this.castPoseTimer > 0) this.castPoseTimer = Math.max(0, this.castPoseTimer - dt);
-    if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt * (1 + (this.bonus?.attackSpeed || 0))); // tốc đánh từ đồ
 
     // Chiêu riêng của từng tướng (lao, đạn phép...)
     this.updateSkills(dt, vfx, targets, camera);
@@ -1080,7 +1087,7 @@ export class RobloxCharacter {
       this.facingAngle = s.f;
     }
     if (this.castPoseTimer > 0) this.castPoseTimer = Math.max(0, this.castPoseTimer - dt);
-    if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt * (1 + (this.bonus?.attackSpeed || 0))); // tốc đánh từ đồ
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.comboIndex = 0;

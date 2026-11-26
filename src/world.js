@@ -1,5 +1,5 @@
 import { MAP, MINION, FOUNTAIN } from './skillConfig.js';
-import { Economy, applyLifesteal } from './economy.js';
+import { Economy, applyLifesteal, applyThorns } from './economy.js';
 
 // ========================================================
 // THẾ GIỚI TRẬN ĐẤU
@@ -102,8 +102,11 @@ export class World {
     if (source && source.isChampion && target.isChampion && source.team !== target.team) {
       source.aggroUntil = this.time + MINION.championAggroTime;
     }
-    if (!this.puppet) applyLifesteal(source, target, amount);
     if (this.onDamage) this.onDamage(target, amount, kind, source);
+    if (!this.puppet) {
+      applyLifesteal(source, target, amount);
+      applyThorns(target, amount, kind, source);
+    }
   }
 
   notifyDeath(unit, killer) {

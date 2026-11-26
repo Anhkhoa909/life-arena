@@ -2386,7 +2386,6 @@ console.log('\n[Vàng] Mua / bán đồ & tác dụng');
   check('không đủ vàng thì không mua được', !blue.buyItem('sword') && blue.buyBlock('sword') === 'Không đủ vàng');
   blue.gold = 10000;
   check('mua được', blue.buyItem('sword') && blue.items.includes('sword') && blue.gold === 10000 - ITEM_BY_ID.sword.price);
-  check('mỗi món chỉ 1 lần', !blue.buyItem('sword'));
   // +12% sát thương: đấm thường
   blue.position.set(0, 0, 0); red.position.set(0, 0, -2.5); blue.facingAngle = Math.PI;
   blue.punch(null, world);
@@ -2446,6 +2445,101 @@ console.log('\n[Vàng] Mua / bán đồ & tác dụng');
   blue.gold = 1000;
   check('đang chờ hồi sinh vẫn mua được', blue.isDead && blue.buyItem('boots'));
 }
+
+console.log('\n[Vàng] Mua trùng món & chỉ số mới');
+{
+  const { ITEMS } = await import('./src/skillConfig.js');
+  const { BONUS_CAPS, CRIT_BASE } = await import('./src/economy.js');
+  check(`ít nhất 32 món đồ (${ITEMS.length})`, ITEMS.length >= 32 && new Set(ITEMS.map(i => i.id)).size === ITEMS.length);
+  check('món nào cũng có tên, giá, chỉ số, loại', ITEMS.every(i => i.name && i.price > 0 && Object.keys(i.stats).length && ['atk', 'def', 'magic', 'util'].includes(i.cat)));
+  const { world, blue, red } = arena();
+  blue.gold = 10000;
+  check('mua trùng món được', blue.buyItem('sword') && blue.buyItem('sword') && blue.items.filter(i => i === 'sword').length === 2);
+  check('2 kiếm cộng dồn +24% sát thương', Math.abs(blue.bonus.damage - 2 * ITEM_BY_ID.sword.stats.damage) < 1e-9);
+  check('4 Hộ Tâm Kính: giáp bị giới hạn', (red.gold = 10000, ['mirror', 'mirror', 'mirror', 'mirror'].every(id => red.buyItem(id))) && red.bonus.armor === Math.min(4 * ITEM_BY_ID.mirror.stats.armor, BONUS_CAPS.armor));
+}
+{
+  // Chí mạng: đánh thường x1.75 (+ sát thương chí mạng), hiện kiểu 'crit'; chiêu không chí mạng
+  const { world, blue, red } = arena();
+  blue.bonus = { ...blue.bonus, crit: 1 };
+  const kinds = [];
+  world.onDamage = (t, a, k) => kinds.push(k);
+  red.position.set(0, 0, -2.5); blue.position.set(0, 0, 0); blue.facingAngle = Math.PI;
+  blue.punch(null, world);
+  check("chí mạng: đánh thường x1.75", Math.abs(CHAMPION.maxHp - red.health.current - SKILLS.M1.damage * 1.75) < 0.01 && kinds[0] === 'crit', `(mất ${CHAMPION.maxHp - red.health.current})`);
+  blue.bonus = { ...blue.bonus, critDamage: 0.5 };
+  const hp = red.health.current;
+  red.takeDamage(100, 'basic', blue);
+  check('sát thương chí mạng cộng thêm: x2.25', Math.abs(hp - red.health.current - 225) < 0.01);
+  const hp2 = red.health.current;
+  red.takeDamage(100, 'skill', blue);
+  check('chiêu không chí mạng', Math.abs(hp2 - red.health.current - 100) < 0.01);
+}
+{
+  // Phản sát thương
+  const { world, blue, red } = arena();
+  red.gold = 10000; red.buyItem('thornvest');
+  red.takeDamage(1000, 'skill', blue);
+  check(`Gai Giáp: phản ${ITEM_BY_ID.thornvest.stats.thorns * 100}% sát thương`, Math.abs(blue.health.max - blue.health.current - 1000 * ITEM_BY_ID.thornvest.stats.thorns) < 0.01, `(kẻ đánh mất ${blue.health.max - blue.health.current})`);
+  // Cả 2 cùng có gai: không phản qua lại mãi
+  blue.gold = 10000; blue.buyItem('thornking');
+  const b0 = blue.health.current, r0 = red.health.current;
+  red.takeDamage(1000, 'skill', blue);
+  check('2 bên cùng có gai: chỉ phản 1 lần', Math.abs(b0 - blue.health.current - 1000 * ITEM_BY_ID.thornvest.stats.thorns * (1)) < 0.01 && Math.abs(r0 - red.health.current - 1000) < 0.01);
+}
+{
+  // Sát thương chiêu, xuyên giáp, sát thương lên lính
+  const { scene, world, blue, red } = arena();
+  blue.gold = 10000; blue.buyItem('staff');
+  const hp = red.health.current;
+  red.takeDamage(100, 'skill', blue);
+  check(`Pháp Trượng: chiêu +${ITEM_BY_ID.staff.stats.skillDamage * 100}%`, Math.abs(hp - red.health.current - 115) < 0.01);
+  const hp1 = red.health.current;
+  red.takeDamage(100, 'basic', blue);
+  check('Pháp Trượng: đánh thường không đổi', Math.abs(hp1 - red.health.current - 100) < 0.01);
+  red.gold = 10000; red.buyItem('mirror');
+  blue.sellItem(0); blue.buyItem('spear');
+  const hp2 = red.health.current;
+  red.takeDamage(100, 'skill', blue);
+  const want = 100 * (1 + ITEM_BY_ID.spear.stats.damage) * (1 - ITEM_BY_ID.mirror.stats.armor * (1 - ITEM_BY_ID.spear.stats.pen));
+  check('Xuyên Giáp Thương: bỏ qua 25% giáp', Math.abs(hp2 - red.health.current - want) < 0.01, `(mất ${(hp2 - red.health.current).toFixed(2)}, cần ${want.toFixed(2)})`);
+  blue.sellItem(0); blue.buyItem('axe');
+  const m = world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(0, 0, -50)));
+  m.takeDamage(100, 'basic', blue);
+  check('Phạt Mộc Phủ: +40% sát thương lên lính', Math.abs(m.health.max - m.health.current - 100 * 1.04 * 1.4) < 0.01);
+}
+{
+  // Tốc đánh, kháng khống chế, hồi máu, vàng mỗi giây
+  const { world, blue, red } = arena();
+  blue.gold = 10000; blue.buyItem('bow');
+  blue.attackCooldown = 1;
+  blue.update(0.5, null, world, null);
+  check('Liên Châu Cung: giãn cách đòn đánh hết nhanh hơn 20%', Math.abs(blue.attackCooldown - (1 - 0.5 * 1.2)) < 1e-6, `(${blue.attackCooldown})`);
+  red.gold = 10000; red.buyItem('cape');
+  red.applyStun(1.0, null);
+  check('Bất Khuất Bào: bị choáng ngắn hơn 25%', Math.abs(red.status.stunTimer - 0.75) < 1e-6, `(${red.status.stunTimer})`);
+  red.applySlow(0.3, 2);
+  check('kháng khống chế giảm cả làm chậm', Math.abs(red.slowTimer - 1.5) < 1e-6);
+  blue.buyItem('crystal');
+  check('Hồi Xuân Thạch: +6 hồi máu/giây', blue.health.regen === blue.baseHpRegen + 6);
+  const g0 = blue.gold;
+  blue.buyItem('coin');
+  const g1 = blue.gold;
+  world.update(10);
+  check('Chiêu Tài Phù: +1.5 vàng/giây', Math.abs(blue.gold - g1 - (GOLD.perSecond + 1.5) * 10) < 0.01, `(+${(blue.gold - g1).toFixed(1)})`);
+}
+{
+  // Bot mua danh sách có món trùng (Pháp Sư: 2 Pháp Trượng)
+  const { BOT_BUILDS } = await import('./src/skillConfig.js');
+  const { scene, world } = arena();
+  const mg = world.add(new EraserMage(scene, { team: 'blue' }));
+  mg.position.set(0, 0, 60);
+  const bot = new BotController(mg, world, 'normal');
+  mg.gold = 10000;
+  for (let i = 0; i < 6; i++) bot.update(1.1, null);
+  check('bot mua cả món trùng theo danh sách', mg.items.join() === BOT_BUILDS.mage.join(), `(${mg.items.join()})`);
+}
+
 
 console.log('\n[Vàng] Bot mua đồ');
 {

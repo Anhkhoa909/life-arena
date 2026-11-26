@@ -380,6 +380,15 @@
 - Bot đấu bot (8 trận/cặp): Thường - Ma Quân 73%, Hộ Vệ 71%, Tiễn Nữ 63%, Bạo Quân 44%, Đấu Sĩ 42%, **Vạn Thú 10%, Pháp Sư 8%**; Khó - Ma Quân 96%, Hộ Vệ 67%, ..., Vạn Thú 38%, Bạo Quân 23%, Pháp Sư 19%. Hai pháp sư tụt ở mức Thường (đổi thứ tự đồ của bot không đổi kết quả) -> cần xem lại.
 - `test_skills` **519/519** (30 test mới), `test_online` **63/63** (7 test mới), build OK, Edge headless mở cửa hàng / mua / đóng không lỗi.
 
+### 47. Đồ: mua trùng được, 35 món, chí mạng / phản sát thương / ...
+- Người dùng: mua trùng món không sao; thêm đồ chí mạng, phản sát thương nhỏ, ...; ít nhất 32 món. Giữ 4 ô.
+- **Chỉ số mới** (`economy.js`, `itemHit()` thay `scaleDamage()` trong mọi `takeDamage`): chí mạng (chỉ đánh thường, x1.75 + `critDamage`, số hiện kiểu chí mạng), phản sát thương `thorns` (`applyThorns` trong `World.notifyDamage`, không phản đòn phản, không phản lên trụ), tốc đánh (giãn cách đòn đánh hết nhanh hơn), sát thương đánh thường / sát thương chiêu, xuyên giáp `pen`, sát thương lên lính, kháng khống chế `tenacity` (choáng / kéo / hất / làm chậm / tê liệt / khoá lướt ngắn lại), hồi máu, vàng mỗi giây.
+- Giới hạn khi mua trùng: giáp 60%, hồi chiêu 40%, kháng khống chế 60%, xuyên giáp 60%, phản 60%, chí mạng 100%.
+- **35 món** (`ITEMS`, có `cat`): rẻ 300-450 (11 món), vừa 500-850 (15), đắt 1100-1300 (9). Cửa hàng có tab Tất cả / Tấn công / Phòng thủ / Phép / Khác, món đã có hiện "xN", lưới cuộn được.
+- Bot: `BOT_BUILDS` có thể trùng (Pháp Sư 2 Pháp Trượng); bot mua món thứ N+1 khi đang có N món. Pháp sư mua đồ sát thương chiêu.
+- Bot đấu bot (8 trận/cặp): Thường - Hộ Vệ 77%, Ma Quân 73%, Tiễn Nữ 69%, Đấu Sĩ 44%, Bạo Quân 42%, Vạn Thú 21%, Pháp Sư 13%; Khó - Ma Quân 96%, Hộ Vệ 65%, Đấu Sĩ 50%, Tiễn Nữ 46%, Vạn Thú 46%, Bạo Quân 23%, Pháp Sư 17%.
+- `test_skills` **538/538** (19 test mới), `test_online` 63/63, build OK, Edge headless cửa hàng mới không lỗi.
+
 ### Việc có thể làm tiếp
 - Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).
 - **CHẾ ĐỘ 2v2 (đã bàn 26/11/2026, để làm sau)**. Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi).

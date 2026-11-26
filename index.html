@@ -798,6 +798,15 @@
     }
     .owned-item:hover { border-color: #ff6b6b; }
     .shop-hint { margin-top: 10px; font-size: 11px; color: #7f8aa3; }
+    #shop-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .shop-tab {
+      padding: 5px 12px; border-radius: 14px; cursor: pointer; font: 700 12px 'Segoe UI', sans-serif;
+      color: #9aa6bf; background: rgba(22, 28, 44, 0.95); border: 1px solid rgba(255,255,255,0.15);
+    }
+    .shop-tab.selected { color: #ffd54a; border-color: #ffd54a; }
+    .si-count { margin-left: auto; padding: 1px 6px; border-radius: 8px; font-size: 11px; color: #0b1a10; background: #6dff9e; }
+    #shop-grid { max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+    .damage-number.thorns { color: #b9f27a; font-size: 18px; text-shadow: 0 0 6px #3a6a10, 2px 2px 2px #000; }
     body.device-mobile #econ-bar { gap: 5px; }
     body.device-mobile .item-slot { width: 28px; height: 28px; font-size: 15px; }
     body.device-mobile #gold-text { min-width: 60px; font-size: 12px; }
@@ -1201,10 +1210,11 @@
       <span class="shop-gold" id="shop-gold">💰 0</span>
       <button id="shop-close" title="Đóng (B / Esc)">✕</button>
     </div>
+    <div id="shop-tabs"></div>
     <div id="shop-grid"></div>
     <div class="shop-owned-title">Đồ đang có (bấm để bán lại 60%)</div>
     <div id="shop-owned"></div>
-    <div class="shop-hint">Mua ở bất cứ đâu · tối đa 4 món · mỗi món 1 lần · phím B để mở / đóng</div>
+    <div class="shop-hint">Mua ở bất cứ đâu · tối đa 4 ô · mua trùng món được · phím B để mở / đóng</div>
   </div>
   <div id="net-stall"></div>
 

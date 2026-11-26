@@ -645,7 +645,7 @@ export const BEAST_STATS = {
 // ========================================================
 // VÀNG & TRANG BỊ (người dùng, 26/11/2026): đánh lính / hạ tướng kiếm vàng, mua đồ Ở BẤT CỨ ĐÂU.
 // Không bắt đánh đòn cuối: lính chết gần mình là có vàng; ai ra đòn cuối được thêm một ít.
-// Mỗi món chỉ mua 1 lần (không gom 4 kiếm), tối đa 4 ô. Bán lại được 60% giá.
+// Mua trùng món được (người dùng), tối đa 4 ô. Bán lại được 60% giá.
 // ========================================================
 export const GOLD = {
   start: 300,             // vàng đầu trận
@@ -662,30 +662,63 @@ export const GOLD = {
   maxItems: 4
 };
 
-// Chỉ số đồ (cộng dồn giữa các món khác nhau):
-//   damage: +% sát thương gây ra · armor: -% sát thương nhận vào · hp: +máu tối đa
-//   speed: +% tốc chạy · cdr: -% hồi chiêu · lifesteal: hồi % sát thương gây ra · mana / manaRegen
+// 34 món, mua trùng được (người dùng). Chỉ số: xem economy.js (damage, crit, thorns, ...).
+// cat: 'atk' tấn công · 'def' phòng thủ · 'magic' phép · 'util' khác. Giá chia 3 mức: rẻ ~300-450, vừa ~500-850, đắt ~1100-1300.
 export const ITEMS = [
-  { id: 'sword', name: 'Phá Quân Kiếm', icon: '🗡️', price: 750, stats: { damage: 0.12 }, desc: '+12% sát thương' },
-  { id: 'armor', name: 'Huyền Thiết Giáp', icon: '🛡️', price: 700, stats: { hp: 450 }, desc: '+450 máu' },
-  { id: 'mirror', name: 'Hộ Tâm Kính', icon: '🪞', price: 750, stats: { armor: 0.12 }, desc: 'Giảm 12% sát thương nhận vào' },
-  { id: 'boots', name: 'Phong Hành Hài', icon: '👢', price: 500, stats: { speed: 0.12 }, desc: '+12% tốc chạy' },
-  { id: 'tome', name: 'Thiên Cơ Thư', icon: '📜', price: 800, stats: { cdr: 0.15 }, desc: 'Giảm 15% hồi chiêu' },
-  { id: 'bloodgem', name: 'Huyết Ngọc', icon: '🩸', price: 750, stats: { lifesteal: 0.1 }, desc: 'Hồi máu bằng 10% sát thương gây ra' },
-  { id: 'orb', name: 'Linh Lực Châu', icon: '🔮', price: 450, stats: { mana: 250, manaRegen: 8 }, desc: '+250 năng lượng, +8 hồi năng lượng/giây' },
-  { id: 'blade', name: 'Cuồng Huyết Đao', icon: '⚔️', price: 1100, stats: { damage: 0.08, lifesteal: 0.06, hp: 200 }, desc: '+8% sát thương, hút máu 6%, +200 máu' }
+  // --- RẺ ---
+  { id: 'dagger', cat: 'atk', name: 'Đoản Đao', icon: '🔪', price: 350, stats: { damage: 0.05 }, desc: '+5% sát thương' },
+  { id: 'gloves', cat: 'atk', name: 'Thiết Thủ Sáo', icon: '🧤', price: 400, stats: { attackSpeed: 0.12 }, desc: '+12% tốc đánh' },
+  { id: 'lens', cat: 'atk', name: 'Ưng Nhãn Kính', icon: '🔍', price: 450, stats: { crit: 0.12 }, desc: '+12% tỉ lệ chí mạng (đánh thường)' },
+  { id: 'cloth', cat: 'def', name: 'Bố Y', icon: '👕', price: 300, stats: { hp: 180 }, desc: '+180 máu' },
+  { id: 'thornvest', cat: 'def', name: 'Gai Giáp', icon: '🌵', price: 450, stats: { thorns: 0.08, hp: 100 }, desc: 'Phản 8% sát thương nhận vào, +100 máu' },
+  { id: 'crystal', cat: 'def', name: 'Hồi Xuân Thạch', icon: '💎', price: 350, stats: { hpRegen: 6 }, desc: '+6 hồi máu/giây' },
+  { id: 'amulet', cat: 'def', name: 'Hộ Thân Phù', icon: '🧿', price: 400, stats: { tenacity: 0.15 }, desc: 'Bị khống chế ngắn hơn 15%' },
+  { id: 'ring', cat: 'magic', name: 'Linh Giới', icon: '💍', price: 300, stats: { mana: 120, manaRegen: 3 }, desc: '+120 năng lượng, +3 hồi năng lượng/giây' },
+  { id: 'charm', cat: 'magic', name: 'Phù Chú', icon: '🧾', price: 400, stats: { skillDamage: 0.06 }, desc: '+6% sát thương chiêu' },
+  { id: 'shoes', cat: 'util', name: 'Thảo Hài', icon: '🥿', price: 300, stats: { speed: 0.06 }, desc: '+6% tốc chạy' },
+  { id: 'coin', cat: 'util', name: 'Chiêu Tài Phù', icon: '🪙', price: 400, stats: { goldPerSec: 1.5 }, desc: '+1.5 vàng/giây' },
+  // --- VỪA ---
+  { id: 'sword', cat: 'atk', name: 'Phá Quân Kiếm', icon: '🗡️', price: 750, stats: { damage: 0.12 }, desc: '+12% sát thương' },
+  { id: 'bow', cat: 'atk', name: 'Liên Châu Cung', icon: '🏹', price: 800, stats: { attackSpeed: 0.2, basicDamage: 0.05 }, desc: '+20% tốc đánh, +5% sát thương đánh thường' },
+  { id: 'scythe', cat: 'atk', name: 'Đoạt Mệnh Liêm', icon: '🌙', price: 850, stats: { crit: 0.2, critDamage: 0.25 }, desc: '+20% chí mạng, chí mạng đau hơn 25%' },
+  { id: 'spear', cat: 'atk', name: 'Xuyên Giáp Thương', icon: '🔱', price: 850, stats: { pen: 0.25, damage: 0.04 }, desc: 'Bỏ qua 25% giáp đối thủ, +4% sát thương' },
+  { id: 'axe', cat: 'atk', name: 'Phạt Mộc Phủ', icon: '🪓', price: 650, stats: { minionDamage: 0.4, damage: 0.04 }, desc: '+40% sát thương lên lính, +4% sát thương' },
+  { id: 'bloodgem', cat: 'atk', name: 'Huyết Ngọc', icon: '🩸', price: 750, stats: { lifesteal: 0.1 }, desc: 'Hồi máu bằng 10% sát thương gây ra' },
+  { id: 'armor', cat: 'def', name: 'Huyền Thiết Giáp', icon: '🛡️', price: 700, stats: { hp: 450 }, desc: '+450 máu' },
+  { id: 'mirror', cat: 'def', name: 'Hộ Tâm Kính', icon: '🪞', price: 750, stats: { armor: 0.12 }, desc: 'Giảm 12% sát thương nhận vào' },
+  { id: 'cactus', cat: 'def', name: 'Kinh Cức Khải', icon: '🦔', price: 850, stats: { thorns: 0.15, armor: 0.05 }, desc: 'Phản 15% sát thương nhận vào, giảm 5% sát thương nhận' },
+  { id: 'cape', cat: 'def', name: 'Bất Khuất Bào', icon: '🧥', price: 750, stats: { tenacity: 0.25, hp: 200 }, desc: 'Bị khống chế ngắn hơn 25%, +200 máu' },
+  { id: 'lotus', cat: 'def', name: 'Thanh Liên', icon: '🪷', price: 700, stats: { hpRegen: 12, manaRegen: 6 }, desc: '+12 hồi máu/giây, +6 hồi năng lượng/giây' },
+  { id: 'tome', cat: 'magic', name: 'Thiên Cơ Thư', icon: '📜', price: 800, stats: { cdr: 0.15 }, desc: 'Giảm 15% hồi chiêu' },
+  { id: 'orb', cat: 'magic', name: 'Linh Lực Châu', icon: '🔮', price: 450, stats: { mana: 250, manaRegen: 8 }, desc: '+250 năng lượng, +8 hồi năng lượng/giây' },
+  { id: 'staff', cat: 'magic', name: 'Pháp Trượng', icon: '🪄', price: 800, stats: { skillDamage: 0.15 }, desc: '+15% sát thương chiêu' },
+  { id: 'boots', cat: 'util', name: 'Phong Hành Hài', icon: '👢', price: 500, stats: { speed: 0.12 }, desc: '+12% tốc chạy' },
+  // --- ĐẮT ---
+  { id: 'blade', cat: 'atk', name: 'Cuồng Huyết Đao', icon: '⚔️', price: 1100, stats: { damage: 0.08, lifesteal: 0.06, hp: 200 }, desc: '+8% sát thương, hút máu 6%, +200 máu' },
+  { id: 'phoenix', cat: 'atk', name: 'Phượng Hoàng Vũ', icon: '🔥', price: 1200, stats: { crit: 0.1, critDamage: 0.5, damage: 0.05 }, desc: '+10% chí mạng, chí mạng đau hơn 50%, +5% sát thương' },
+  { id: 'storm', cat: 'atk', name: 'Lôi Đình Kiếm', icon: '⚡', price: 1200, stats: { attackSpeed: 0.25, crit: 0.15 }, desc: '+25% tốc đánh, +15% chí mạng' },
+  { id: 'windblade', cat: 'atk', name: 'Phong Thần Đao', icon: '🌪️', price: 1150, stats: { damage: 0.1, attackSpeed: 0.1, speed: 0.08 }, desc: '+10% sát thương, +10% tốc đánh, +8% tốc chạy' },
+  { id: 'dragon', cat: 'def', name: 'Long Lân Giáp', icon: '🐉', price: 1300, stats: { armor: 0.15, hp: 400 }, desc: 'Giảm 15% sát thương nhận, +400 máu' },
+  { id: 'heart', cat: 'def', name: 'Huyết Long Tâm', icon: '❤️', price: 1200, stats: { hp: 600, hpRegen: 8 }, desc: '+600 máu, +8 hồi máu/giây' },
+  { id: 'thornking', cat: 'def', name: 'Gai Vương Giáp', icon: '👹', price: 1250, stats: { thorns: 0.25, hp: 300 }, desc: 'Phản 25% sát thương nhận vào, +300 máu' },
+  { id: 'crown', cat: 'magic', name: 'Đế Vương Quan', icon: '👑', price: 1300, stats: { skillDamage: 0.2, cdr: 0.1, mana: 200 }, desc: '+20% sát thương chiêu, giảm 10% hồi chiêu, +200 năng lượng' },
+  { id: 'eclipse', cat: 'magic', name: 'Nhật Thực Pháp Ấn', icon: '🌑', price: 1250, stats: { skillDamage: 0.15, pen: 0.2 }, desc: '+15% sát thương chiêu, bỏ qua 20% giáp' }
+];
+export const ITEM_CATEGORIES = [
+  { id: 'all', name: 'Tất cả' }, { id: 'atk', name: 'Tấn công' }, { id: 'def', name: 'Phòng thủ' },
+  { id: 'magic', name: 'Phép' }, { id: 'util', name: 'Khác' }
 ];
 export const ITEM_BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 
 // Bot mua đồ theo thứ tự này (đủ vàng món kế tiếp thì mua ngay)
 export const BOT_BUILDS = {
-  brawler: ['boots', 'armor', 'sword', 'mirror'],
-  mage: ['sword', 'tome', 'mirror', 'boots'],
-  tyrant: ['boots', 'sword', 'blade', 'mirror'],
-  golem: ['armor', 'mirror', 'boots', 'tome'],
-  archer: ['boots', 'sword', 'bloodgem', 'blade'],
+  brawler: ['gloves', 'armor', 'sword', 'mirror'],
+  mage: ['charm', 'staff', 'tome', 'staff'],
+  tyrant: ['boots', 'lens', 'sword', 'scythe'],
+  golem: ['armor', 'cactus', 'mirror', 'cape'],
+  archer: ['gloves', 'lens', 'bow', 'scythe'],
   vampire: ['boots', 'sword', 'armor', 'mirror'],
-  beast: ['sword', 'tome', 'armor', 'boots']
+  beast: ['charm', 'staff', 'tome', 'armor']
 };
 
 // ========================================================

@@ -3,15 +3,33 @@ import { GOLD, ITEM_BY_ID } from './skillConfig.js';
 // ========================================================
 // VÀNG & TRANG BỊ
 // - Vàng: tự tăng theo thời gian, lính chết gần mình, hạ tướng (có tiền thưởng chuỗi hạ), phá trụ.
-// - Đồ: cộng chỉ số vào `unit.bonus` (tính lại mỗi lần mua / bán, xem itemBonus()).
-// - Sát thương: scaleDamage() nhân +% sát thương của người đánh và -% giáp của người nhận;
+// - Đồ: cộng chỉ số vào `unit.bonus` (tính lại mỗi lần mua / bán, xem itemBonus()). Mua trùng món được.
+// - Sát thương: itemHit() tính +% sát thương / chí mạng / xuyên giáp của người đánh và giáp của người nhận;
 //   mọi takeDamage (tướng, lính, trụ, hình nhân) gọi hàm này nên đồ có tác dụng với mọi chiêu.
+// - Hút máu & phản sát thương: World.notifyDamage.
 // Máy khách chơi qua mạng (world.puppet) không tự tính: vàng & đồ theo ảnh chụp của chủ phòng.
 // ========================================================
 
-export const EMPTY_BONUS = Object.freeze({ damage: 0, armor: 0, hp: 0, speed: 0, cdr: 0, lifesteal: 0, mana: 0, manaRegen: 0 });
+// Các chỉ số đồ có thể cộng:
+//   damage      +% mọi sát thương gây ra          basicDamage +% sát thương đánh thường
+//   skillDamage +% sát thương chiêu                minionDamage +% sát thương lên lính
+//   crit        tỉ lệ chí mạng (đánh thường)       critDamage  + hệ số sát thương chí mạng
+//   pen         bỏ qua % giáp của đối thủ          attackSpeed +% tốc đánh
+//   armor       -% sát thương nhận vào             thorns      phản lại % sát thương nhận vào
+//   hp / hpRegen / mana / manaRegen                speed       +% tốc chạy
+//   cdr         -% hồi chiêu                       lifesteal   hồi máu theo % sát thương gây ra
+//   tenacity    -% thời gian bị khống chế          goldPerSec  + vàng mỗi giây
+export const EMPTY_BONUS = Object.freeze({
+  damage: 0, basicDamage: 0, skillDamage: 0, minionDamage: 0, crit: 0, critDamage: 0, pen: 0, attackSpeed: 0,
+  armor: 0, thorns: 0, hp: 0, hpRegen: 0, mana: 0, manaRegen: 0, speed: 0, cdr: 0, lifesteal: 0, tenacity: 0, goldPerSec: 0
+});
 
-// Cộng chỉ số của danh sách đồ
+// Giới hạn trên để mua trùng không phá game (VD 4 Hộ Tâm Kính không thành bất tử)
+export const BONUS_CAPS = { armor: 0.6, cdr: 0.4, tenacity: 0.6, crit: 1, pen: 0.6, thorns: 0.6 };
+
+export const CRIT_BASE = 1.75; // chí mạng gốc: x1.75 sát thương (đồ cộng thêm critDamage)
+
+// Cộng chỉ số của danh sách đồ (trùng món thì cộng nhiều lần)
 export function itemBonus(itemIds) {
   const b = { ...EMPTY_BONUS };
   for (const id of itemIds) {
@@ -19,15 +37,38 @@ export function itemBonus(itemIds) {
     if (!it) continue;
     for (const [k, v] of Object.entries(it.stats)) b[k] = (b[k] || 0) + v;
   }
+  for (const [k, cap] of Object.entries(BONUS_CAPS)) b[k] = Math.min(b[k], cap);
   return b;
 }
 
-// Sát thương sau khi tính đồ (không làm tròn: sát thương theo khung hình như suối nhà có số lẻ)
+const isBasic = (kind) => kind === 'basic' || kind === 'crit';
+
+// Sát thương sau khi tính đồ -> [lượng, kiểu hiển thị] (chí mạng thì kiểu thành 'crit').
+// Không làm tròn: sát thương theo khung hình như suối nhà có số lẻ.
+export function itemHit(amount, kind, source, target) {
+  const s = source?.bonus;
+  const t = target?.bonus;
+  let m = 1;
+  if (s) {
+    m *= 1 + (s.damage || 0);
+    if (isBasic(kind)) m *= 1 + (s.basicDamage || 0);
+    if (kind === 'skill' || kind === 'ult') m *= 1 + (s.skillDamage || 0);
+    if (target?.isMinion) m *= 1 + (s.minionDamage || 0);
+    if (isBasic(kind) && s.crit > 0 && Math.random() < s.crit) {
+      m *= CRIT_BASE + (s.critDamage || 0);
+      kind = 'crit';
+    }
+  }
+  const armor = (t?.armor || 0) * (1 - (s?.pen || 0));
+  m *= 1 - armor;
+  return [m === 1 ? amount : amount * m, kind];
+}
+
+// Giữ tương thích: chỉ phần nhân sát thương (không chí mạng)
 export function scaleDamage(amount, source, target) {
-  const dmg = source?.bonus?.damage || 0;
-  const armor = target?.bonus?.armor || 0;
-  if (!dmg && !armor) return amount;
-  return amount * (1 + dmg) * (1 - armor);
+  const s = source?.bonus;
+  const armor = (target?.bonus?.armor || 0) * (1 - (s?.pen || 0));
+  return amount * (1 + (s?.damage || 0)) * (1 - armor);
 }
 
 function dist(a, b) {
@@ -56,7 +97,7 @@ export class Economy {
 
   update(dt) {
     if (!this.active) return;
-    for (const c of this.champions()) c.gold = (c.gold ?? 0) + GOLD.perSecond * dt;
+    for (const c of this.champions()) c.gold = (c.gold ?? 0) + (GOLD.perSecond + (c.bonus?.goldPerSec || 0)) * dt;
   }
 
   onDeath(unit, killer) {
@@ -103,3 +144,11 @@ export function applyLifesteal(source, target, amount) {
   source.health.restore(amount * ls);
 }
 
+// Phản sát thương từ đồ (Gai Giáp...): người nhận đòn phản lại một phần cho kẻ đánh.
+// Không phản đòn phản (tránh vòng lặp), không phản lên trụ.
+export function applyThorns(target, amount, kind, source) {
+  const th = target?.bonus?.thorns || 0;
+  if (!th || kind === 'thorns' || !source || source === target || source.isStructure || source.isDead) return;
+  if (source.team === target.team || typeof source.takeDamage !== 'function') return;
+  source.takeDamage(amount * th, 'thorns', target);
+}

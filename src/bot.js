@@ -56,13 +56,13 @@ export class BotController {
     this.shopTimer = 1.0;
   }
 
-  // Mua đồ theo danh sách dựng sẵn của tướng: món kế tiếp chưa có, đủ vàng thì mua (chưa đủ thì để dành)
+  // Mua đồ theo danh sách dựng sẵn của tướng (có thể trùng món): đang có N món thì mua món thứ N+1, chưa đủ vàng thì để dành
   updateShopping(dt) {
     this.shopTimer -= dt;
     if (this.shopTimer > 0) return;
     this.shopTimer = 1.0;
     const c = this.champ;
-    const next = (BOT_BUILDS[this.kind] || []).find(id => !c.items.includes(id) && ITEM_BY_ID[id]);
+    const next = (BOT_BUILDS[this.kind] || [])[c.items.length];
     if (next && c.gold >= ITEM_BY_ID[next].price) c.buyItem(next);
   }
 
