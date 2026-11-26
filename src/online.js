@@ -58,6 +58,7 @@ function champState(c, opp) {
     ctl: !c.isDead && (c.status.isControlled || (!!c.carriedBy && c.carriedBy.team !== c.team)),
     st: !c.isDead && c.status.isStunned ? 1 : 0,
     rv: c.revealTimer > 0, slow: c.slowTimer > 0 ? c.slowRatio : 0,
+    pz: c.isParalyzed ? 1 : 0,
     ext: extState(c, opp)
   };
 }
@@ -116,6 +117,14 @@ export class HostSync {
       if (pre.ac <= 0 && c.attackCooldown > 0) this.emit({ e: 'fx', w: c.team, a: 'punch', f: pre.f, o: pre.o });
       return r;
     };
+    // Vạn Thú bị khống chế lúc đang phóng tia hydra: tắt chiêu -> báo khách tắt theo
+    if (c.cancelHydra) {
+      const cancelHydra = c.cancelHydra.bind(c);
+      c.cancelHydra = () => {
+        if (c.hydra) this.emit({ e: 'fx', w: c.team, a: 'hydraCancel', f: r3(c.facingAngle) });
+        cancelHydra();
+      };
+    }
     // Bạo Quân bị khống chế lúc đang nạp Mặt Trời: tia bị huỷ -> báo khách huỷ theo
     if (c.removeSun) {
       const removeSun = c.removeSun.bind(c);
@@ -280,7 +289,7 @@ export class GuestSync {
       return true;
     };
     c.punch = () => {
-      if (!c.canAct || c.attackCooldown > 0 || c.isDead) return false;
+      if (!c.canAct || c.isParalyzed || c.attackCooldown > 0 || c.isDead) return false;
       this.send({ t: 'cmd', a: 'punch', f: r3(c.facingAngle) });
       c.attackCooldown = c.attackInterval ?? c.kit.M1.interval ?? 0.5; // chặn gửi liên tục; chủ phòng sẽ ghi đè
       return true;
@@ -365,6 +374,7 @@ export class GuestSync {
     const c = this.champs[ev.w];
     if (!c) return;
     if (ev.a === 'sunCancel') { c.removeSun?.(); return; }
+    if (ev.a === 'hydraCancel') { c.cancelHydra?.(); return; }
     if (c.isDead) return;
     if (ev.o) { c.position.x = ev.o[0]; c.position.z = ev.o[1]; }
     c.facingAngle = c.currentYaw = ev.f;

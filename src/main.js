@@ -20,6 +20,7 @@ import { SunTyrant } from './tyrant.js';
 import { StoneGolem } from './golem.js';
 import { WindArcher } from './archer.js';
 import { BloodVampire } from './vampire.js';
+import { BeastMage } from './beast.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
@@ -97,6 +98,7 @@ function createChampion(id, opts) {
   if (id === 'golem') return new StoneGolem(scene, opts);
   if (id === 'archer') return new WindArcher(scene, opts);
   if (id === 'vampire') return new BloodVampire(scene, opts);
+  if (id === 'beast') return new BeastMage(scene, opts);
   return new RobloxCharacter(scene, { ...opts, name: opts.name || CHAMPIONS.brawler.name });
 }
 

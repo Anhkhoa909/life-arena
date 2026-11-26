@@ -156,6 +156,7 @@ export class EraserMage extends RobloxCharacter {
   // Hỗ trợ ngắm: có địch trong tầm lệch ít so với hướng ngắm thì bắn thẳng vào nó.
   punch(vfx, targets) {
     if (!this.canAct || this.isPunching || this.recoil.active || this.isLeaping || this.attackCooldown > 0) return false;
+    if (this.isParalyzed && !this.replaying) return false;
     const cfg = this.kit.M1;
 
     const dir = new THREE.Vector3(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));

@@ -336,7 +336,20 @@
 - Sau chỉnh (8 trận/cặp): Khó **98%** (39-1) — gần như không đổi; Thường 60%. Bạo Quân: Khó 25%, Thường 43%.
 - `test_skills` **449/449** (test "bot Dễ gây ít sát thương hơn" thỉnh thoảng trượt do ngẫu nhiên, chạy lại đạt), `test_online` **45/45**.
 
+### 41. Tướng 7: Vạn Thú · Ngự Linh Pháp Sư (gọi linh thú, ý tưởng người dùng)
+- Pháp sư đánh xa, **2500 máu**, 600 năng lượng. File `src/beast.js` (`BeastMage`), số liệu `BEAST_SKILLS` / `BEAST_STATS`. Thú chỉ hiện trong lúc tung chiêu rồi tan (không có AI riêng).
+- **Đánh thường – Linh Vũ**: phóng lông vũ tầm 10m (ngắn hơn Tiễn Nữ), 190 / đòn 4: 285.
+- **Z – Kim Bằng Kích** (7s): đại bàng lao thẳng 14m, rộng 3.2m, **180** sát thương (người dùng: mất máu ít) + **tê liệt 1.2s**.
+- **Tê liệt** (hiệu ứng mới dùng chung ở `character.js`): vẫn đi lại / lướt, **không đánh thường, không dùng chiêu**; miễn khống chế thì miễn. Vòng tia điện tím trên đầu, đồng bộ qua mạng (`pz` trong ảnh chụp).
+- **X – Lang Nha Táp** (7s): sói lao từ sau lưng lên 9m, táp **320** và hất văng kẻ địch (người dùng chọn kiểu a: đẩy địch ra).
+- **C – Tam Đầu Long Diễm** (8s): 3 đầu hydra trồi lên sau lưng (0.45s, có vệt báo hình quạt), phóng 3 tia dài 16m **quét từ trái sang phải** của nhân vật trong 1.2s, quạt ~100°; mỗi tia trúng mỗi mục tiêu 1 lần, **350**/tia. Đang phóng thì đứng yên; bị khống chế thì tắt (báo cả máy khách).
+- **Nội tại Thú Hồn**: trúng **tướng địch** thì +1 bậc, người đen dần; **bậc 3: mọi sát thương x1.5** (có hắc khí bao quanh); 4s không trúng tướng nào thì mất. Số bậc hiện ở góc ô C. Lưu ý: 3 tia hydra trúng một tướng là đủ bậc 3 → tướng thứ hai bị quét sau ăn x1.5.
+- Vùng ngắm mới kiểu `sector` (hình quạt). Bot: thả diều ~9m, đại bàng → hydra khi đối thủ tê liệt / bị khống chế, bị áp sát thì sói hất văng.
+- Cân bằng: bản đầu (2200 máu, M1 170, sói 260, tia 300) bot chỉ thắng **4–6%** → tăng lên số trên. Sau chỉnh (8 trận/cặp): **Khó 25%** (ngang Bạo Quân 23%), **Thường 10%** (gây sát thương nhiều nhất nhưng ít hạ gục — giống Ma Quân trước đây, bot Thường chơi combo kém).
+- `test_skills` **489/489** (37 test mới), `test_online` **51/51** (6 test mới), build OK. Edge headless: tung đủ chiêu, không lỗi JS.
+
 ### Việc có thể làm tiếp
+- Vạn Thú: chơi thử thật; bot mức Thường thắng 10% → xem lại AI hoặc số.
 - Ma Quân bot Khó vẫn thắng 98% sau 3 lần giảm → có thể do bot Khó chơi combo quá chuẩn (phản xạ nhanh, choáng X gần như chắc trúng) hơn là chỉ số; cần chơi thật để so.
 - Ma Quân: bot Khó thắng **100%** sau khi thêm bất tử ở C → quá mạnh. Hướng giảm: bất tử ngắn lại (4 → 2s), giảm số lần gặm khi Huyết Cuồng (3 → 2), hoặc C hồi lâu hơn.
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.

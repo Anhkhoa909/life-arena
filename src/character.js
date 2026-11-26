@@ -35,6 +35,8 @@ export class RobloxCharacter {
     this.mobilityLockTimer = 0;       // > 0: bị giam (Thánh Vực) - chiêu di chuyển mất tác dụng
     this.slowTimer = 0;               // > 0: bị làm chậm
     this.slowRatio = 0;               // giảm bao nhiêu % tốc chạy (0.4 = chậm 40%)
+    this.paralyzeTimer = 0;           // > 0: tê liệt - vẫn đi lại / lướt, không đánh thường & không dùng chiêu
+    this.paralyzeFx = null;
     this.carriedBy = null;            // đang được tướng đồng đội cõng trên lưng (Cõng Chạy)
     this.world = null;
     this.bushIndex = -1;
@@ -305,6 +307,49 @@ export class RobloxCharacter {
     return this.slowTimer > 0;
   }
 
+  // --- TÊ LIỆT (Kim Bằng Kích của Vạn Thú): không phải khống chế cứng - vẫn đi lại / lướt được,
+  // nhưng không đánh thường & không dùng chiêu. Đang miễn khống chế (isUnstoppable) thì miễn.
+  applyParalyze(duration) {
+    if (this.isDead || this.isUnstoppable || this.isPuppet) return;
+    this.paralyzeTimer = Math.max(this.paralyzeTimer, duration);
+  }
+
+  get isParalyzed() {
+    return this.paralyzeTimer > 0 && !this.isDead;
+  }
+
+  // Tia điện tím xoay quanh đầu khi tê liệt (cả phía máy khách, theo paralyzeTimer chủ phòng gửi)
+  updateParalyzeFx(dt) {
+    const on = this.isParalyzed;
+    if (on && !this.paralyzeFx) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: 0xd9a6ff, transparent: true, opacity: 0.9, depthWrite: false });
+      for (let i = 0; i < 3; i++) {
+        const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.7, 0.16), mat);
+        const a = (i / 3) * Math.PI * 2;
+        bolt.position.set(Math.sin(a) * 1.1, 0, Math.cos(a) * 1.1);
+        bolt.rotation.z = 0.5;
+        g.add(bolt);
+      }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.06, 6, 24), mat);
+      ring.rotation.x = Math.PI / 2;
+      g.add(ring);
+      g.position.y = this.status.starHeight - 0.4;
+      this.group.add(g);
+      this.paralyzeFx = { group: g, mat };
+    }
+    if (!this.paralyzeFx) return;
+    if (!on) {
+      this.group.remove(this.paralyzeFx.group);
+      this.paralyzeFx.group.traverse(o => o.geometry?.dispose());
+      this.paralyzeFx.mat.dispose();
+      this.paralyzeFx = null;
+      return;
+    }
+    this.paralyzeFx.group.rotation.y += dt * 6;
+    this.paralyzeFx.mat.opacity = 0.6 + 0.35 * Math.abs(Math.sin(this.animTime * 18));
+  }
+
   get slowFactor() {
     return this.slowTimer > 0 ? 1 - this.slowRatio : 1;
   }
@@ -327,7 +372,7 @@ export class RobloxCharacter {
   // replaying: máy khách đang diễn lại chiêu chủ phòng đã xác nhận -> luôn cho phép
   canCast(key) {
     if (this.replaying) return true;
-    return this.canAct && !this.isBusy && this.getCooldown(key) <= 0 && this.hasManaFor(key);
+    return this.canAct && !this.isParalyzed && !this.isBusy && this.getCooldown(key) <= 0 && this.hasManaFor(key);
   }
 
   // Bắt đầu tung chiêu: trừ năng lượng + đặt hồi chiêu
@@ -360,6 +405,8 @@ export class RobloxCharacter {
     this.respawnTimer = CHAMPION.respawnTime;
     this.status.clear();
     this.slowTimer = 0;
+    this.paralyzeTimer = 0;
+    this.updateParalyzeFx(0);
 
     // Hủy mọi trạng thái đang dở
     this.isLeaping = false;
@@ -713,6 +760,7 @@ export class RobloxCharacter {
   // Đòn đánh thường: trúng 1 mục tiêu gần nhất trong hình nón phía trước (kể cả trụ)
   punch(vfx, targets) {
     if (!this.canAct || this.isPunching || this.isDashing || this.isLeaping || this.attackCooldown > 0) return false;
+    if (this.isParalyzed && !this.replaying) return false;
 
     this.isPunching = true;
     this.punchTimer = 0.22;
@@ -795,6 +843,8 @@ export class RobloxCharacter {
     if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     if (this.mobilityLockTimer > 0) this.mobilityLockTimer = Math.max(0, this.mobilityLockTimer - dt);
     if (this.slowTimer > 0) this.slowTimer = Math.max(0, this.slowTimer - dt);
+    if (this.paralyzeTimer > 0) this.paralyzeTimer = Math.max(0, this.paralyzeTimer - dt);
+    this.updateParalyzeFx(dt);
     if (this.cdZ > 0) this.cdZ = Math.max(0, this.cdZ - dt);
     if (this.cdX > 0) this.cdX = Math.max(0, this.cdX - dt);
     if (this.cdC > 0) this.cdC = Math.max(0, this.cdC - dt);
@@ -921,6 +971,7 @@ export class RobloxCharacter {
     this.netStunned = !!s.st;
     this.revealTimer = s.rv ? 0.2 : 0;
     this.slowTimer = s.slow ? 0.2 : 0;
+    this.paralyzeTimer = s.pz ? 0.2 : 0;
     if (s.slow) this.slowRatio = s.slow;
   }
 
@@ -937,6 +988,7 @@ export class RobloxCharacter {
       if (!this.netStunned || this.isDead) { this.netStunFx.destroy(); this.netStunFx = null; }
       else this.netStunFx.update(dt);
     }
+    this.updateParalyzeFx(dt);
     if (this.isDead) {
       this.updateSkills(dt, vfx, world, null);
       this.root.rotation.x = THREE.MathUtils.lerp(this.root.rotation.x, -Math.PI / 2, 8.0 * dt);

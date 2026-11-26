@@ -133,6 +133,15 @@ export class SkillIndicatorManager {
       root.add(part.lineGroup);
     }
 
+    if (spec.type === 'sector') {
+      // Hình quạt phía trước (tia hydra của Vạn Thú quét từ trái sang phải): bán kính length, góc angle
+      part.lineGroup = new THREE.Group();
+      const start = -Math.PI / 2 - spec.angle / 2; // tâm quạt hướng về +Z sau khi nằm ngang
+      part.lineGroup.add(flat(new THREE.Mesh(new THREE.CircleGeometry(spec.length, 48, start, spec.angle), mat(col.fill, 0.32))));
+      part.lineGroup.add(flat(new THREE.Mesh(new THREE.RingGeometry(spec.length - 0.3, spec.length + 0.05, 48, 1, start, spec.angle), mat(col.edge, 0.85)), 0.01));
+      root.add(part.lineGroup);
+    }
+
     if (spec.type === 'fan') {
       // 3 dải thẳng toả hình quạt (viên giữa + 2 viên lệch ±spread)
       part.fanGroup = new THREE.Group();

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
+import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 
 // ========================================================
@@ -15,6 +15,7 @@ import { horizontalDistance } from './world.js';
 //   bị áp sát thì Lùi Bước Tiễn Vũ
 // - Ma Quân: đóng Huyết Ấn, áp sát thì Nhiếp Hồn (choáng) rồi Huyết Ảnh Phệ gặm 2 lần,
 //   đối thủ chạy thì Huyết Ảnh Bộ đuổi theo
+// - Vạn Thú: thả diều bắn lông vũ, đại bàng làm tê liệt rồi gọi hydra quét; bị áp sát thì sói hất văng ra
 // - Không lao vào trụ địch trừ khi đối thủ gần chết (chỉ ở độ khó cho phép)
 // - Không có ai để đánh: dọn lính, hoặc đứng sau lính phe mình
 // Mọi chỉ số phản xạ / ngắm / combo lấy từ BOT_DIFFICULTY trong skillConfig.js.
@@ -171,7 +172,7 @@ export class BotController {
 
   // Chiêu thoát thân khi bị đuổi lúc rút lui (null: không có)
   get escapeKey() {
-    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C', vampire: 'X' }[this.kind] ?? null;
+    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C', vampire: 'X', beast: 'X' }[this.kind] ?? null;
   }
 
   // Chiêu dọn lính tụ đông: { key, radius, range } (null: chỉ đánh thường)
@@ -283,6 +284,7 @@ export class BotController {
         else if (this.kind === 'golem') this.fightGolem(opp, oppDist, vfx);
         else if (this.kind === 'archer') this.fightArcher(opp, oppDist, vfx);
         else if (this.kind === 'vampire') this.fightVampire(opp, oppDist, vfx);
+        else if (this.kind === 'beast') this.fightBeast(opp, oppDist, vfx);
         else this.fight(opp, oppDist, vfx);
         return;
       }
@@ -564,6 +566,47 @@ export class BotController {
       }
       // Chuỗi tốc biến / gặm trong Huyết Cuồng nối nhanh hơn
       if (cast) this.skillGap = c.inFrenzy || c.hasZCharges ? Math.min(0.35, randRange(cfg.skillGap)) : randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // ---------- VẠN THÚ ----------
+  // Thả diều giữ cách ~8m bắn lông vũ. Bị áp sát: sói hất văng ra. Đại bàng làm tê liệt,
+  // đối thủ đang tê liệt / bị khống chế (hoặc yếu máu) thì gọi hydra quét.
+  fightBeast(opp, dist, vfx) {
+    const c = this.champ;
+    const cfg = this.cfg;
+    const K = BEAST_SKILLS;
+    const keepDist = K.M1.range - 2;
+
+    const away = new THREE.Vector3(c.position.x - opp.position.x, 0, c.position.z - opp.position.z);
+    if (away.lengthSq() < 0.01) away.set(0, 0, c.team === 'red' ? -1 : 1);
+    away.normalize();
+    this.moveGoal = opp.position.clone().addScaledVector(away, keepDist);
+    this.world.clampToBounds?.(this.moveGoal, c.hitRadius);
+    this.stopDistance = 1.0;
+    this.sprint = dist > K.M1.range + 4;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      const aim = opp.position.clone();
+      const locked = opp.isParalyzed || opp.isControlled || opp.isSlowed;
+      if (c.canCast('X') && dist <= 5.5) {
+        // Bị áp sát: sói táp hất văng đối thủ ra
+        if (this.willCast()) cast = this.cast('X', aim, vfx);
+      } else if (c.canCast('C') && dist <= K.C.length * 0.8 && locked) {
+        // Đối thủ tê liệt / bị khống chế: hydra quét gần như chắc trúng
+        if (this.willCast(cfg.comboChance)) cast = this.cast('C', aim, vfx);
+      } else if (c.canCast('C') && dist <= K.C.length * 0.7 && opp.health.ratio < 0.4) {
+        if (this.willCast()) cast = this.cast('C', aim, vfx);
+      } else if (c.canCast('Z') && dist <= K.Z.range * 0.9) {
+        if (this.willCast()) cast = this.cast('Z', this.aimAt(opp.position), vfx);
+      } else if (c.canCast('X') && dist <= K.X.range + 0.5 && c.mana.ratio > 0.5) {
+        // Sói táp tới ~10m (tính cả thân mục tiêu): thả diều ở 9m vẫn táp được
+        if (this.willCast()) cast = this.cast('X', this.aimAt(opp.position), vfx);
+      }
+      if (cast) this.skillGap = randRange(cfg.skillGap);
     }
 
     if (dist <= this.attackRange(opp)) this.wantPunch = opp;

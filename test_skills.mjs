@@ -1911,7 +1911,7 @@ console.log('\n[Trận] Bot Tiễn Nữ');
 }
 {
   const { BOT_CHAMPION_POOL } = await import('./src/skillConfig.js');
-  check('bot chọn ngẫu nhiên cả 6 tướng', ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire'].every(id => BOT_CHAMPION_POOL.includes(id)));
+  check('bot chọn ngẫu nhiên cả 7 tướng', ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast'].every(id => BOT_CHAMPION_POOL.includes(id)));
 }
 
 // ================= TƯỚNG 6: HẤP HUYẾT MA QUÂN =================
@@ -2139,11 +2139,197 @@ console.log('\n[Trận] Bot Ma Quân');
   console.log(`    (máu thấp nhất ${minHp.toFixed(0)}, hạ ${kills} lần, gặm 3 lần: ${bitTriple})`);
 }
 
-console.log('\n[Chỉ báo] Dựng được vùng ngắm cho cả 6 tướng');
+// ================= TƯỚNG 7: VẠN THÚ · NGỰ LINH PHÁP SƯ =================
+const { BeastMage } = await import('./src/beast.js');
+const { BEAST_SKILLS, BEAST_STATS } = await import('./src/skillConfig.js');
+const BZ = BEAST_SKILLS.Z, BX = BEAST_SKILLS.X, BC = BEAST_SKILLS.C, BM = BEAST_SKILLS.M1, BP = BEAST_SKILLS.PASSIVE;
+function beastArena() {
+  const scene = new THREE.Scene();
+  const world = new World();
+  const bm = world.add(new BeastMage(scene, { team: 'blue', spawnPoint: new THREE.Vector3(0, 0, 0) }));
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red', spawnPoint: new THREE.Vector3(0, 0, -50) }));
+  bm.position.set(0, 0, 0);
+  return { scene, world, bm, foe };
+}
+// Máu mất (đối thủ tự hồi vài máu/giây trong lúc chạy -> so có sai số)
+const lostIs = (u, amount) => Math.abs((u.health.max - u.health.current) - amount) <= 12;
+const addFoe = (scene, world, x, z) => {
+  const f = world.add(new RobloxCharacter(scene, { team: 'red', spawnPoint: new THREE.Vector3(0, 0, -50) }));
+  f.position.set(x, 0, z);
+  return f;
+};
+
+console.log('\n[Vạn Thú] Chỉ số');
+{
+  const { bm } = beastArena();
+  check(`máu ${BEAST_STATS.maxHp}, năng lượng ${BEAST_STATS.maxMana}`, bm.health.max === BEAST_STATS.maxHp && bm.mana.max === BEAST_STATS.maxMana);
+  check('mọi chiêu hồi ≤ 8s', ['Z', 'X', 'C'].every(k => BEAST_SKILLS[k].cooldown <= 8));
+  check('đánh thường tầm xa, ngắn hơn Tiễn Nữ', BM.range < ARCHER_SKILLS.M1.range);
+}
+
+console.log('\n[Vạn Thú] Đánh thường - Linh Vũ');
+{
+  const { world, bm, foe } = beastArena();
+  foe.position.set(0, 0, -8);
+  bm.faceTowards(foe.position);
+  check('bắn được', bm.punch(null, world));
+  runVamp(world, [bm, foe], 0.6);
+  check(`trúng ở 8m -${BM.damage}`, lostIs(foe, BM.damage), `(hp: ${foe.health.current})`);
+  check('trúng tướng: +1 bậc Thú Hồn', bm.soulStacks === 1);
+  const far = addFoe(bm.scene, world, 0, -13);
+  foe.position.set(30, 0, 0);
+  runVamp(world, [bm], 1);
+  bm.faceTowards(far.position);
+  bm.punch(null, world);
+  runVamp(world, [bm, far], 1);
+  check(`ngoài tầm ${BM.range}m thì trượt`, far.health.current === CHAMPION.maxHp);
+}
+
+console.log('\n[Vạn Thú] Z - Kim Bằng Kích: sát thương diện rộng + tê liệt');
+{
+  const { scene, world, bm, foe } = beastArena();
+  foe.position.set(0, 0, -8);
+  const near = addFoe(scene, world, 1.8, -5);   // lệch ngang nhưng vẫn trong dải quét
+  const off = addFoe(scene, world, 6, -8);      // ngoài dải quét
+  check('tung được', bm.castSkill('Z', new THREE.Vector3(0, 0, -30), null, world, null));
+  runVamp(world, [bm, foe, near, off], (BZ.range + 1.5) / BZ.speed + 0.05);
+  check(`trúng -${BZ.damage}`, lostIs(foe, BZ.damage), `(hp: ${foe.health.current})`);
+  check('diện rộng: trúng cả mục tiêu lệch ngang', lostIs(near, BZ.damage));
+  check('ngoài dải quét không sao', off.health.current === CHAMPION.maxHp && !off.isParalyzed);
+  check('bị tê liệt', foe.isParalyzed && near.isParalyzed);
+  // Tê liệt: vẫn đi được, không đánh, không dùng chiêu
+  check('tê liệt: không dùng chiêu', !foe.canCast('Z') && !foe.canCast('X'));
+  check('tê liệt: không đánh thường', !foe.punch(null, world));
+  const z0 = foe.position.z;
+  foe.applyMovement(new THREE.Vector3(0, 0, -1), true, false, 0.3);
+  check('tê liệt: vẫn đi lại được', foe.position.z < z0 - 1, `(dời ${(z0 - foe.position.z).toFixed(2)}m)`);
+  runVamp(world, [bm, foe], BZ.paralyze);
+  check(`hết ${BZ.paralyze}s thì hết tê liệt, dùng chiêu lại được`, !foe.isParalyzed && foe.canCast('Z'));
+}
+{
+  // Đang miễn khống chế (Ma Quân bật C) thì không bị tê liệt
+  const { scene, world, bm } = beastArena();
+  const vp = world.add(new BloodVampire(scene, { team: 'red' }));
+  vp.position.set(0, 0, -8);
+  vp.immuneTimer = 3;
+  bm.castSkill('Z', new THREE.Vector3(0, 0, -30), null, world, null);
+  runVamp(world, [bm], 0.6);
+  check('miễn khống chế thì không bị tê liệt (vẫn mất máu)', !vp.isParalyzed && vp.health.current < vp.health.max);
+}
+
+console.log('\n[Vạn Thú] X - Lang Nha Táp: sói táp, hất văng');
+{
+  const { scene, world, bm, foe } = beastArena();
+  foe.position.set(0, 0, -4);
+  const behind = addFoe(scene, world, 0, 2);
+  check('tung được', bm.castSkill('X', new THREE.Vector3(0, 0, -20), null, world, null));
+  runVamp(world, [bm, foe, behind], 1.0);
+  check(`táp -${BX.damage}`, lostIs(foe, BX.damage), `(hp: ${foe.health.current})`);
+  check('kẻ địch bị hất văng ra xa', foe.position.z < -6.5, `(z: ${foe.position.z.toFixed(2)})`);
+  check('sau lưng pháp sư không bị táp', behind.health.current === CHAMPION.maxHp);
+}
+
+console.log('\n[Vạn Thú] C - Tam Đầu Long Diễm: 3 tia quét từ trái sang phải');
+{
+  const { scene, world, bm, foe } = beastArena();
+  // Bên trái nhân vật = góc nhìn + 90° (nhìn về -Z thì bên trái là -X, bên phải là +X)
+  const at = (a, d) => new THREE.Vector3(Math.sin(a) * d, 0, Math.cos(a) * d);
+  const f = Math.PI;
+  const L = at(f + 0.7, 10), R = at(f - 0.7, 10);
+  foe.position.copy(L);
+  const right = addFoe(scene, world, R.x, R.z);
+  const back = addFoe(scene, world, 0, 6);
+  check('tung được', bm.castSkill('C', new THREE.Vector3(0, 0, -20), null, world, null));
+  check('nhìn về -Z: bên trái là -X, bên phải là +X', L.x < 0 && R.x > 0);
+  const p0 = bm.position.clone();
+  bm.applyMovement(new THREE.Vector3(1, 0, 0), true, false, 0.3);
+  check('đang gọi hydra thì đứng yên', bm.position.distanceTo(p0) < 0.01);
+  runVamp(world, [bm, foe, right, back], BC.windup - 0.05);
+  check('đầu hydra trồi lên chưa phóng: chưa ai mất máu', foe.health.current === CHAMPION.maxHp && right.health.current === CHAMPION.maxHp);
+  let leftFirst = null;
+  runVamp(world, [bm, foe, right, back], BC.sweepTime + 0.2, () => {
+    if (leftFirst === null && foe.health.current < CHAMPION.maxHp) leftFirst = right.health.current === CHAMPION.maxHp;
+  });
+  check('quét từ trái sang phải: bên trái trúng trước', leftFirst === true);
+  check(`trúng đủ 3 tia: -${BC.damage * 3}`, lostIs(foe, BC.damage * 3), `(hp: ${foe.health.current})`);
+  // Bên trái trúng 3 tia = đủ 3 bậc Thú Hồn -> bên phải bị quét sau ăn x1.5
+  const rightDmg = Math.round(BC.damage * BP.fullMultiplier) * 3;
+  check(`bên phải trúng đủ 3 tia (Thú Hồn đủ bậc từ bên trái: x${BP.fullMultiplier} = -${rightDmg})`, lostIs(right, rightDmg), `(hp: ${right.health.current})`);
+  check('sau lưng không trúng', back.health.current === CHAMPION.maxHp);
+  check('quét xong thì tắt chiêu', !bm.hydra && !bm.isBusy);
+}
+{
+  // Bị choáng giữa lúc quét: tắt chiêu, bên phải chưa bị quét tới thì không sao
+  const { scene, world, bm, foe } = beastArena();
+  foe.position.set(6.44, 0, -7.65); // bên phải (nhìn về -Z)
+  bm.castSkill('C', new THREE.Vector3(0, 0, -20), null, world, null);
+  runVamp(world, [bm, foe], BC.windup + 0.1);
+  bm.applyStun(1.0, null);
+  check('bị choáng thì tắt tia hydra', !bm.hydra);
+  runVamp(world, [bm, foe], BC.sweepTime);
+  check('tia đã tắt không gây sát thương', foe.health.current === CHAMPION.maxHp);
+}
+
+console.log('\n[Vạn Thú] Nội tại Thú Hồn');
+{
+  const { world, bm, foe } = beastArena();
+  const base0 = bm.materials[0].color.clone();
+  foe.position.set(0, 0, -7);
+  for (let i = 0; i < BP.maxStacks; i++) {
+    bm.faceTowards(foe.position);
+    bm.attackCooldown = 0; bm.isPunching = false;
+    bm.punch(null, world);
+    runVamp(world, [bm, foe], 0.5);
+  }
+  check(`đánh trúng ${BP.maxStacks} lần: đủ bậc ${BP.maxStacks}`, bm.soulStacks === BP.maxStacks && bm.isFullSoul);
+  check('người đen đi', bm.materials[0].color.getHSL({}).l < base0.getHSL({}).l - 0.05);
+  const hp = foe.health.current;
+  bm.faceTowards(foe.position);
+  bm.attackCooldown = 0; bm.isPunching = false; bm.comboIndex = 0;
+  bm.punch(null, world);
+  runVamp(world, [bm, foe], 0.5);
+  check(`đủ bậc: sát thương x${BP.fullMultiplier} (${Math.round(BM.damage * BP.fullMultiplier)})`, Math.abs(hp - foe.health.current - Math.round(BM.damage * BP.fullMultiplier)) <= 6, `(mất ${hp - foe.health.current})`);
+  // Trúng lính không lên bậc
+  bm.soulStacks = 0; bm.soulTimer = 0;
+  const m = world.add(new Minion(bm.scene, 'red', 'melee', new THREE.Vector3(0, 0, -6)));
+  foe.position.set(30, 0, 0);
+  bm.faceTowards(m.position);
+  bm.attackCooldown = 0; bm.isPunching = false;
+  bm.punch(null, world);
+  runVamp(world, [bm], 0.5);
+  check('trúng lính thì không lên bậc', m.health.current < m.health.max && bm.soulStacks === 0);
+  bm.soulStacks = 2; bm.soulTimer = BP.duration;
+  runVamp(world, [bm], BP.duration + 0.1);
+  check(`${BP.duration}s không trúng ai thì mất hết bậc, người sáng lại`, bm.soulStacks === 0 && bm.materials[0].color.equals(base0));
+}
+
+console.log('\n[Trận] Bot Vạn Thú');
+{
+  const { scene, world, blue } = arena();
+  const red = world.add(new BeastMage(scene, { team: 'red' }));
+  const bot = new BotController(red, world, 'hard');
+  blue.position.set(0, 0, 0);
+  red.position.set(0, 0, -12);
+  const p = new ProjectileManager(new THREE.Scene());
+  let usedZ = false, usedX = false, usedC = false, paralyzed = false, minHp = Infinity;
+  tick(world, [blue, red], p, 15, (dt) => {
+    bot.update(dt, null);
+    minHp = Math.min(minHp, blue.isDead ? 0 : blue.health.current);
+    if (red.cdZ > 0) usedZ = true;
+    if (red.cdX > 0) usedX = true;
+    if (red.cdC > 0) usedC = true;
+    if (blue.isParalyzed) paralyzed = true;
+  });
+  check('bot Vạn Thú gây sát thương', minHp < CHAMPION.maxHp - 1000, `(máu thấp nhất: ${minHp.toFixed(0)})`);
+  check('bot dùng đủ Z, X, C', usedZ && usedX && usedC, `(Z ${usedZ} X ${usedX} C ${usedC})`);
+  check('bot làm đối thủ tê liệt', paralyzed);
+}
+
+console.log('\n[Chỉ báo] Dựng được vùng ngắm cho cả 7 tướng');
 {
   let ok = true;
   try {
-    for (const id of ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire']) {
+    for (const id of ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast']) {
       const ind = new SkillIndicatorManager(new THREE.Scene(), id);
       for (const k of ['Z', 'X', 'C']) {
         for (const recast of [false, true]) {

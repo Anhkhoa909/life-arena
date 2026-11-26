@@ -299,6 +299,7 @@ export class WindArcher extends RobloxCharacter {
   // Hỗ trợ ngắm: có địch trong tầm lệch ít so với hướng ngắm thì bắn thẳng vào nó.
   punch(vfx, targets) {
     if (!this.canAct || this.isPunching || this.isBusy || this.attackCooldown > 0) return false;
+    if (this.isParalyzed && !this.replaying) return false;
     const cfg = ARCHER_SKILLS.M1;
 
     const dir = new THREE.Vector3(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));

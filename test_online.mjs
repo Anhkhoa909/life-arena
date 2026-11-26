@@ -19,6 +19,7 @@ const { SunTyrant } = await import('./src/tyrant.js');
 const { StoneGolem } = await import('./src/golem.js');
 const { WindArcher } = await import('./src/archer.js');
 const { BloodVampire } = await import('./src/vampire.js');
+const { BeastMage } = await import('./src/beast.js');
 const { World, Match } = await import('./src/world.js');
 const { CrystalTower } = await import('./src/tower.js');
 const { MinionSpawner } = await import('./src/minion.js');
@@ -36,13 +37,14 @@ function check(name, cond, detail = '') {
   else { failed++; console.log(`  ❌ ${name} ${detail}`); }
 }
 
-const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire'];
+const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast'];
 function create(scene, id, opts) {
   if (id === 'mage') return new EraserMage(scene, opts);
   if (id === 'tyrant') return new SunTyrant(scene, opts);
   if (id === 'golem') return new StoneGolem(scene, opts);
   if (id === 'archer') return new WindArcher(scene, opts);
   if (id === 'vampire') return new BloodVampire(scene, opts);
+  if (id === 'beast') return new BeastMage(scene, opts);
   return new RobloxCharacter(scene, opts);
 }
 
@@ -203,7 +205,8 @@ function visuals(c) {
     run: (c.runTimer || 0) > 0, boulders: c.boulders?.length || 0, shells: c.shells?.length || 0,
     zone: !!c.zone, rains: c.rains?.length || 0, arrows: c.arrows?.length || 0,
     marks: c.totalMarks ?? 0, effects: c.effects?.length || 0,
-    frenzy: !!c.inFrenzy, mark: !!c.markTarget
+    frenzy: !!c.inFrenzy, mark: !!c.markTarget,
+    eagles: c.eagles?.length || 0, wolves: c.wolves?.length || 0, hydra: !!c.hydra
   };
 }
 // Chiêu -> dấu hiệu phải thấy trên con rối phía khách (v: lúc sau, b: ngay trước khi tung)
@@ -215,7 +218,9 @@ const EXPECT = {
   // Câu Hồn Tiễn: tên đang cắm biến mất + có hiệu ứng tên bay ngược về
   archer: { Z: v => v.zone, X: (v, b) => b.marks > 0 && v.marks === 0 && v.effects > b.effects, C: v => v.rains > 0 },
   // Ma Quân: Z có khói tốc biến / dấu nanh, X vào Huyết Cuồng, C có Huyết Ấn
-  vampire: { Z: (v, b) => v.effects > b.effects, X: v => v.frenzy, C: v => v.mark }
+  vampire: { Z: (v, b) => v.effects > b.effects, X: v => v.frenzy, C: v => v.mark },
+  // Vạn Thú: đại bàng bay, sói chạy, đầu hydra trồi lên
+  beast: { Z: v => v.eagles > 0, X: v => v.wolves > 0, C: v => v.hydra }
 };
 // Bước từng khung hình, đạt nếu thấy dấu hiệu ở bất kỳ khung nào trong `frames` khung
 function seen(L, c, test, before, frames = 12) {
@@ -286,6 +291,29 @@ console.log('\n[Mạng] Trạng thái phụ');
   check('khách bị hất tung: thấy bay lên', L.G.red.position.y > 0.5, `(y: ${L.G.red.position.y.toFixed(2)})`);
   L.step(60);
   check('hết choáng thì điều khiển lại được', !L.G.red.netStunned && L.G.red.canAct);
+}
+{
+  // Tê liệt: Vạn Thú chủ phòng tung đại bàng -> khách thấy tê liệt, không dùng chiêu / đánh được nhưng vẫn đi được
+  const L = link('beast', 'brawler');
+  L.place(8, 0);
+  L.H.blue.castSkill('Z', L.H.red.position.clone(), null, L.H.world, null);
+  L.step(30);
+  const g = L.G.red;
+  check('khách bị tê liệt: thấy trạng thái tê liệt', L.H.red.isParalyzed && g.isParalyzed && !!g.paralyzeFx);
+  check('khách bị tê liệt: không dùng chiêu, không đánh, vẫn điều khiển di chuyển', !g.canCast('Z') && !g.punch() && g.canAct);
+  L.step(80);
+  check('hết tê liệt thì dùng chiêu lại được', !g.isParalyzed && !g.paralyzeFx && g.canCast('Z'));
+}
+{
+  // Vạn Thú bị khống chế lúc phóng tia hydra -> khách tắt tia theo
+  const L = link('beast', 'brawler');
+  L.place(10, 0);
+  L.H.blue.castSkill('C', L.H.red.position.clone(), null, L.H.world, null);
+  L.step(5);
+  const had = !!L.G.blue.hydra;
+  L.H.blue.applyStun(1, null);
+  L.step(3);
+  check('tia hydra bị ngắt bên chủ phòng -> khách cũng tắt', had && !L.G.blue.hydra);
 }
 {
   // Bạo Quân bị khống chế lúc nạp Mặt Trời -> khách huỷ tia theo

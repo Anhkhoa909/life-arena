@@ -87,7 +87,7 @@ export const BOT_DIFFICULTY = {
 export const DEFAULT_BOT_DIFFICULTY = 'normal';
 
 // Tướng bot được chọn ngẫu nhiên mỗi trận (cả 6 tướng đều có AI)
-export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire'];
+export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast'];
 
 // --- BẢN ĐỒ 1 ĐƯỜNG (đường chạy dọc trục Z) ---
 // Phe Xanh (người chơi) ở +Z, phe Đỏ (bot) ở -Z
@@ -570,6 +570,79 @@ export const VAMPIRE_STATS = {
 };
 
 // ========================================================
+// TƯỚNG 7: VẠN THÚ · NGỰ LINH PHÁP SƯ - gọi linh thú ra đánh (ý tưởng người dùng)
+// Thú chỉ hiện ra trong lúc tung chiêu rồi tan (không đi theo, không có AI riêng).
+// ========================================================
+export const BEAST_SKILLS = {
+  // CHIÊU 1: KIM BẰNG KÍCH - đại bàng lao thẳng từ sau lưng ra trước, quét diện rộng:
+  // sát thương thấp + TÊ LIỆT (vẫn đi lại / lướt được, nhưng không đánh thường & không dùng chiêu).
+  Z: {
+    cooldown: 7.0,
+    manaCost: 60,
+    range: 14.0,          // quãng bay
+    speed: 30.0,
+    hitRadius: 1.6,       // nửa bề rộng dải quét (rộng 3.2m)
+    damage: 180,          // người dùng: "mất máu ít"
+    paralyze: 1.2         // tê liệt bao lâu (người dùng: không choáng hẳn)
+  },
+
+  // CHIÊU 2: LANG NHA TÁP - sói lao từ sau lưng lên, táp kẻ địch phía trước rồi hất chúng văng ra
+  // (người dùng chọn kiểu a: đẩy địch ra xa - pháp sư tự vệ khi bị áp sát)
+  X: {
+    cooldown: 7.0,
+    manaCost: 60,
+    range: 9.0,           // sói chạy bao xa tính từ người
+    startBehind: 2.5,     // sói xuất hiện sau lưng bao xa
+    speed: 36.0,
+    hitRadius: 1.4,
+    damage: 320,          // 260 -> 320 (bot đấu bot: bản đầu chỉ thắng 4-6%)
+    knockback: 26.0       // lực đẩy (vận tốc ban đầu, giảm dần) ~ văng ra 4-5m
+  },
+
+  // CHIÊU CUỐI: TAM ĐẦU LONG DIỄM - 3 đầu hydra (không thân) trồi lên sau lưng, phóng 3 tia
+  // về phía trước rồi quét một đường từ TRÁI sang PHẢI. Mỗi tia trúng mỗi mục tiêu 1 lần.
+  // Đang phóng thì đứng yên; bị khống chế thì tắt chiêu.
+  C: {
+    cooldown: 8.0,
+    manaCost: 110,
+    length: 16.0,         // chiều dài tia
+    sweepAngle: 1.75,     // tổng góc quét (radian, ~100°)
+    windup: 0.45,         // đầu hydra trồi lên & vệt báo trên đất trước khi phóng
+    sweepTime: 1.2,       // thời gian quét từ trái sang phải
+    beamHalfWidth: 0.9,   // nửa bề rộng mỗi tia
+    headSpread: 0.14,     // 3 tia lệch nhau bao nhiêu radian
+    damage: 350           // mỗi tia (300 -> 350; trúng đủ 3 tia = 1050)
+  },
+
+  // ĐÁNH THƯỜNG (M1): phóng lông vũ tầm xa (ngắn hơn Tiễn Nữ 12m)
+  M1: {
+    range: 10.0,
+    speed: 32.0,
+    hitRadius: 0.8,
+    interval: 0.55,       // 0.6 -> 0.55, sát thương 170 -> 190: ngang Hư Thanh
+    aimAssist: 0.45,
+    damage: 190,
+    finisherDamage: 285
+  },
+
+  // NỘI TẠI: THÚ HỒN - đòn đánh / chiêu trúng tướng địch thì +1 bậc (người càng đen),
+  // đủ bậc 3: mọi sát thương x1.5. Không trúng ai một lúc thì mất hết bậc.
+  PASSIVE: {
+    maxStacks: 3,
+    duration: 4.0,        // không trúng tướng địch trong bấy lâu thì mất hết bậc
+    fullMultiplier: 1.5,  // bậc 3: x1.5 sát thương
+    darkenPerStack: 0.22  // mỗi bậc người tối đi bao nhiêu
+  }
+};
+
+// Chỉ số riêng: máu như Hư Thanh, nhiều năng lượng
+export const BEAST_STATS = {
+  maxHp: 2500,            // 2200 -> 2500 (ngang Hư Thanh; bản đầu bot chỉ thắng 4-6%)
+  maxMana: 600,
+  manaRegen: 22
+};
+
+// ========================================================
 // DANH SÁCH TƯỚNG: tên, mô tả chiêu & kiểu vùng chỉ báo
 // indicator.type:
 //   'leap'     : vòng tầm + vùng tiếp đất tại chuột (bị giới hạn tầm)
@@ -674,6 +747,20 @@ export const CHAMPIONS = {
         recastIndicator: { type: 'line', length: VAMPIRE_SKILLS.X.blinkDistance, width: CHAMPION.hitRadius * 2 }
       },
       C: { name: 'Huyết Ấn Toả Hồn', desc: `Bản thân miễn khống chế ${VAMPIRE_SKILLS.C.immuneDuration}s, bất tử ${VAMPIRE_SKILLS.C.undyingDuration}s. Đóng ấn máu lên kẻ địch ${VAMPIRE_SKILLS.C.duration}s: nhận thêm ${Math.round(VAMPIRE_SKILLS.C.damageBonus * 100)}% sát thương từ bạn, khoá lướt ${VAMPIRE_SKILLS.C.lockDuration}s. Trong ${VAMPIRE_SKILLS.C.duration}s: Z dùng liền ${VAMPIRE_SKILLS.C.zCharges} lần không hồi chiêu, tự khoá mục tiêu vào nó`, indicator: { type: 'point', range: VAMPIRE_SKILLS.C.range, radius: VAMPIRE_SKILLS.C.pickRadius } }
+    }
+  },
+  beast: {
+    id: 'beast',
+    name: 'Vạn Thú',
+    title: 'Ngự Linh Pháp Sư',
+    role: 'Pháp sư · triệu hồi linh thú, khống chế',
+    color: '#b98cff',
+    kit: BEAST_SKILLS,
+    basic: { name: 'Linh Vũ', desc: `Phóng lông vũ tầm ${BEAST_SKILLS.M1.range}m. Nội tại Thú Hồn: đánh trúng tướng địch thì người đen dần (${BEAST_SKILLS.PASSIVE.maxStacks} bậc), đủ bậc ${BEAST_SKILLS.PASSIVE.maxStacks}: mọi sát thương x${BEAST_SKILLS.PASSIVE.fullMultiplier}; ${BEAST_SKILLS.PASSIVE.duration}s không trúng ai thì mất` },
+    skills: {
+      Z: { name: 'Kim Bằng Kích', desc: `Đại bàng lao thẳng ${BEAST_SKILLS.Z.range}m: ${BEAST_SKILLS.Z.damage} sát thương diện rộng, tê liệt ${BEAST_SKILLS.Z.paralyze}s (vẫn đi được nhưng không đánh, không dùng chiêu)`, indicator: { type: 'line', length: BEAST_SKILLS.Z.range, width: BEAST_SKILLS.Z.hitRadius * 2 } },
+      X: { name: 'Lang Nha Táp', desc: `Sói lao từ sau lưng lên táp ${BEAST_SKILLS.X.damage} sát thương, hất kẻ địch văng ra xa`, indicator: { type: 'line', length: BEAST_SKILLS.X.range, width: BEAST_SKILLS.X.hitRadius * 2 } },
+      C: { name: 'Tam Đầu Long Diễm', desc: `3 đầu hydra phóng tia dài ${BEAST_SKILLS.C.length}m quét từ trái sang phải, mỗi tia ${BEAST_SKILLS.C.damage} sát thương. Đang phóng thì đứng yên`, indicator: { type: 'sector', length: BEAST_SKILLS.C.length, angle: BEAST_SKILLS.C.sweepAngle } }
     }
   }
 };
