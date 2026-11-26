@@ -30,7 +30,12 @@ const sphereGeo = new THREE.SphereGeometry(1, 20, 14);
 const ringGeo = new THREE.RingGeometry(0.9, 1, 48);
 const circleGeo = new THREE.CircleGeometry(1, 48);
 const dropGeo = new THREE.OctahedronGeometry(0.18, 0);
-const SHARED = new Set([sphereGeo, ringGeo, circleGeo, dropGeo]);
+// Cánh dơi (tam giác) & thân dơi
+const wingShape = new THREE.Shape();
+wingShape.moveTo(0, 0); wingShape.lineTo(0.9, 0.25); wingShape.lineTo(0.75, -0.05); wingShape.lineTo(0.55, 0.05); wingShape.lineTo(0.35, -0.12); wingShape.lineTo(0, -0.1);
+const wingGeo = new THREE.ShapeGeometry(wingShape);
+const batBodyGeo = new THREE.BoxGeometry(0.22, 0.2, 0.35);
+const SHARED = new Set([sphereGeo, ringGeo, circleGeo, dropGeo, wingGeo, batBodyGeo]);
 
 function glowMat(color, opacity) {
   return new THREE.MeshBasicMaterial({
@@ -372,6 +377,7 @@ export class BloodVampire extends RobloxCharacter {
   teleport(dest, vfx) {
     if (vfx) vfx.spawnDashGhost(this.root);
     this.spawnMist(this.position.clone());
+    this.spawnBats(this.position.clone(), 6, null, 0.55);
     dest.y = 0;
     this.world?.clampToBounds(dest, this.hitRadius);
     this.isDashing = false;
@@ -457,6 +463,7 @@ export class BloodVampire extends RobloxCharacter {
     this.faceTowards(target.position);
     this.spawnBite(target.position.clone());
     this.spawnBloodDrain(target.position.clone());
+    this.spawnBloodSplash(target.position.clone());
     if (vfx) vfx.spawnHitSparks(target.position.clone().setY(2.6));
     soundFX.playHitImpact(true);
   }
@@ -500,6 +507,7 @@ export class BloodVampire extends RobloxCharacter {
     }
 
     this.spawnGazeWave(this.position.clone(), cfg.radius);
+    this.spawnBloodEye(this.position.clone());
     soundFX.playStunChime();
     soundFX.playEarthStomp();
     camera?.addShake?.(0.25);
@@ -550,6 +558,7 @@ export class BloodVampire extends RobloxCharacter {
     this.faceTowards(target.position);
     this.castPoseTimer = 0.2;
     this.spawnTendril(this.position.clone(), target.position.clone());
+    this.spawnBats(this.position.clone(), 10, target.position.clone(), 0.45);
 
     soundFX.playPullWhoosh();
     soundFX.playStunChime();
@@ -646,6 +655,112 @@ export class BloodVampire extends RobloxCharacter {
         m.material.opacity = 0.9 * (1 - k * k);
       }
     }, () => { this.scene.remove(group); disposeTree(group); });
+  }
+
+  // Một con dơi: thân + 2 cánh vỗ
+  makeBat() {
+    const g = new THREE.Group();
+    const mat = solidMat(0x1a0508, 0.95);
+    const body = new THREE.Mesh(batBodyGeo, mat);
+    g.add(body);
+    const eye = new THREE.Mesh(dropGeo, new THREE.MeshBasicMaterial({ color: BLOOD }));
+    eye.scale.setScalar(0.35);
+    eye.position.set(0, 0.06, 0.18);
+    g.add(eye);
+    const wings = [];
+    for (const s of [-1, 1]) {
+      const w = new THREE.Mesh(wingGeo, mat);
+      w.scale.set(s, 1, 1);
+      w.position.x = s * 0.08;
+      g.add(w);
+      wings.push({ w, s });
+    }
+    g.userData.wings = wings;
+    return g;
+  }
+
+  // Đàn dơi: bung ra từ `from` (to = null) hoặc bay từ `from` tới `to`
+  spawnBats(from, n = 8, to = null, duration = 0.6) {
+    const bats = [];
+    for (let i = 0; i < n; i++) {
+      const b = this.makeBat();
+      b.scale.setScalar(0.9 + Math.random() * 0.6);
+      const off = new THREE.Vector3((Math.random() - 0.5) * 1.5, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 1.5);
+      const start = from.clone().setY(0).add(off);
+      const a = Math.random() * Math.PI * 2;
+      const end = to
+        ? to.clone().setY(0).add(new THREE.Vector3((Math.random() - 0.5) * 1.5, 2 + Math.random() * 1.5, (Math.random() - 0.5) * 1.5))
+        : start.clone().add(new THREE.Vector3(Math.sin(a) * 4, 2 + Math.random() * 2, Math.cos(a) * 4));
+      b.position.copy(start);
+      this.scene.add(b);
+      bats.push({ b, start, end, ph: Math.random() * 6, wob: Math.random() * 6 });
+    }
+    this.addEffect(duration, (k) => {
+      for (const t of bats) {
+        t.b.position.lerpVectors(t.start, t.end, k);
+        t.b.position.y += Math.sin(k * 12 + t.wob) * 0.25;
+        t.b.lookAt(t.end.x, t.b.position.y, t.end.z);
+        for (const { w, s } of t.b.userData.wings) w.rotation.y = s * Math.sin(this.animTime * 40 + t.ph) * 0.9;
+        const fade = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
+        t.b.traverse(o => { if (o.material) { o.material.transparent = true; o.material.opacity = 0.95 * fade; } });
+      }
+    }, () => { for (const t of bats) { this.scene.remove(t.b); disposeTree(t.b); } });
+  }
+
+  // Máu bắn tung toé + vũng máu trên đất (khi cắn)
+  spawnBloodSplash(pos) {
+    const drops = [];
+    for (let i = 0; i < 10; i++) {
+      const d = new THREE.Mesh(dropGeo, solidMat(i % 2 ? BLOOD : DARK_BLOOD, 1));
+      d.position.set(pos.x, 2.6, pos.z);
+      d.scale.setScalar(0.8 + Math.random() * 0.8);
+      const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 3;
+      d.userData.v = new THREE.Vector3(Math.sin(a) * v, 3 + Math.random() * 3, Math.cos(a) * v);
+      this.scene.add(d);
+      drops.push(d);
+    }
+    const p0 = new THREE.Vector3(pos.x, 2.6, pos.z);
+    this.addEffect(0.5, (k) => {
+      for (const d of drops) {
+        const v = d.userData.v;
+        d.position.set(p0.x + v.x * k, Math.max(0.1, p0.y + v.y * k - 9 * k * k), p0.z + v.z * k);
+        d.material.opacity = 1 - k * k;
+      }
+    }, () => { for (const d of drops) { this.scene.remove(d); d.material.dispose(); } });
+    // Vũng máu loang rồi khô dần
+    const pool = new THREE.Mesh(circleGeo, solidMat(DARK_BLOOD, 0.7));
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(pos.x + (Math.random() - 0.5), 0.05, pos.z + (Math.random() - 0.5));
+    this.scene.add(pool);
+    this.addEffect(1.6, (k) => {
+      pool.scale.setScalar(0.4 + 1.1 * Math.min(1, k * 4));
+      pool.material.opacity = 0.7 * (1 - k);
+    }, () => { this.scene.remove(pool); pool.material.dispose(); });
+  }
+
+  // Con mắt máu khổng lồ mở ra trên đầu (Nhiếp Hồn Huyết Đồng), quay về camera
+  spawnBloodEye(pos) {
+    const g = new THREE.Group();
+    g.position.set(pos.x, 8, pos.z);
+    const white = new THREE.Mesh(sphereGeo, solidMat(0x2a0006, 0.9));
+    white.scale.set(2.4, 1.1, 0.2);
+    const iris = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: BLOOD, transparent: true, opacity: 1 }));
+    iris.scale.set(0.8, 0.8, 0.25);
+    iris.position.z = 0.05;
+    const pupil = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: 0x050002, transparent: true, opacity: 1 }));
+    pupil.scale.set(0.16, 0.65, 0.3);
+    pupil.position.z = 0.1;
+    const rim = new THREE.Mesh(sphereGeo, glowMat(BLOOD, 0.35));
+    rim.scale.set(3.0, 1.5, 0.15);
+    g.add(rim, white, iris, pupil);
+    this.scene.add(g);
+    this.addEffect(0.7, (k) => {
+      if (this.camera) g.quaternion.copy(this.camera.quaternion);
+      const open = k < 0.25 ? k / 0.25 : (k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1); // mở rồi nhắm
+      g.scale.set(1, Math.max(0.05, open), 1);
+      const fade = k > 0.8 ? 1 - (k - 0.8) / 0.2 : 1;
+      g.traverse(o => { if (o.material) o.material.opacity = (o === rim ? 0.35 : 0.95) * fade; });
+    }, () => { this.scene.remove(g); disposeTree(g); });
   }
 
   // Khói máu khi tốc biến
@@ -772,6 +887,7 @@ export class BloodVampire extends RobloxCharacter {
 
   // ---------- CẬP NHẬT MỖI KHUNG HÌNH ----------
   updateSkills(dt, vfx, targets, camera) {
+    if (vfx?.camera) this.camera = vfx.camera; // để con mắt máu quay mặt về người xem
     const P = VAMPIRE_SKILLS.PASSIVE;
     if (this.frenzyTimer > 0) {
       this.frenzyTimer = Math.max(0, this.frenzyTimer - dt);

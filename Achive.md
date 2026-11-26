@@ -455,8 +455,16 @@
 - Hạ tầng: `VFXManager.addFx(duration, tick, dispose, delay)`, hình dùng chung (đá, gai, cầu, hộp, tròn) không tạo / huỷ mỗi lần.
 - `test_skills` 594/594, `test_online` 65/65, build OK, Edge headless 3 chiêu không lỗi JS.
 
+### 57. Nâng cấp hiệu ứng chiêu - 5 tướng cũ còn lại (xong 6/6)
+- **Hư Thanh** (trắng / hư vô): vòng ấn phép xoay dưới chân khi tung chiêu, vệt sáng sau mọi đạn phép, vụ nổ hư vô (mảnh pha lê trắng, đốm sáng bay lên); Bạch Diệt có ấn phép báo trước ở điểm nổ + cột sáng trắng + 2 vòng sóng. Trước đây vụ nổ **mượn hiệu ứng dậm đất của Hùng Chấn** (sau khi làm lại Hùng Chấn thì thành nứt dung nham, sai chủ đề) -> có hiệu ứng riêng.
+- **Bạo Quân** (ánh sáng thánh vàng / trắng): giáo để lại vệt sáng (giáo siêu xa vệt cam to), trúng thì chớp sáng hình chữ thập (quay về camera); tốc biến rơi lông vũ ánh sáng; Thánh Vực có ấn mặt trời 12 tia xoay + 8 cột sáng quanh mép mọc lên + đốm sáng bay lên liên tục; mặt trời nạp có 10 tia gai xoay (quay về camera); bắn tia: sóng xung kích ở gốc, chớp chữ thập cuối tia, hạt sáng dọc tia.
+- **Bàn Thạch** (đất đá, vân cam): bụi tung dưới chân khi chạy, vòng bụi khi bật Z; đá Pháo Thạch có vân cam phát sáng, lăn kéo bụi, trúng bắn đá vụn, dừng thành tường thì nứt đất + bụi; Vật tiếp đất nứt + bụi; Vạn Thạch Hoá: vòng 18 gai đá trồi quanh mép, nứt xám trắng, bụi; hết hoá đá vỏ đá vỡ vụn.
+- **Phong Linh** (gió & lá): tên để lại vệt gió, trúng tung lá; vùng gió có 14 lá bay vòng nhiều tầng + 2 lớp xoáy trên cao; Câu Hồn Tiễn có sợi xích hồn xanh nối mục tiêu về tay (mắt xích chạy dọc), tên bay ngược có vệt; mưa tên có vệt gió theo tên rơi, chạm đất tung bụi gió & lá.
+- **Huyết Dạ** (dơi & máu): tốc biến bung đàn dơi; cắn thì máu bắn + vũng máu loang; Nhiếp Hồn Huyết Đồng mở con mắt máu khổng lồ (đồng tử dọc) trên đầu, quay về camera; Huyết Ấn có đàn dơi bay tới mục tiêu.
+- Hiệu ứng quay về camera lấy camera thật từ `vfx.camera` (tướng bot / máy khách không được truyền camera điều khiển).
+- Chỉ đổi hình, không đổi chỉ số / cách chơi. `test_skills` 594/594, `test_online` 65/65, build OK, Edge headless từng tướng không lỗi JS.
+
 ### Việc có thể làm tiếp
-- Nâng hiệu ứng 5 tướng cũ còn lại: Hư Thanh, Bạo Quân, Bàn Thạch, Phong Linh, Huyết Dạ.
 - Hỏa Quyền: chơi thử lại sau buff.
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).
 - Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).
