@@ -363,6 +363,13 @@
 ### 44. Bạo Quân: Thiên Vương Phán Quyết 2400 → 2700
 - Người dùng: Bạo Quân bị nerf nặng quá; chọn siêu buff **2700** ("không quá bá mà không quá yếu"): `ultMultiplier` 2 → **2.25** (trong Thánh Vực 3510). Hồi chiêu C giữ 10s. `test_skills` 489/489.
 
+### 45. Chủ phòng chuyển tab: trận vẫn chạy + khách được báo khi mất tín hiệu
+- Trước: chủ phòng chuyển tab / thu nhỏ trình duyệt -> trình duyệt ngừng `requestAnimationFrame` ở tab ẩn -> cả trận đứng hình bên khách.
+- Tách mô phỏng trận ra `simulate(dt)` (không vẽ). Tab chủ phòng bị ẩn: bộ đếm nhịp chạy trong **Web Worker** (không bị trình duyệt bóp như `setInterval` ở tab ẩn) gọi `simulate` ~30 lần/giây; quay lại tab thì vòng vẽ chạy tiếp như cũ. Mở trang vào trận khi tab đã ẩn sẵn cũng chạy nền ngay.
+- Khách: > 2 giây không nhận ảnh chụp nào thì hiện dải cảnh báo "⚠ Không nhận được tín hiệu từ chủ phòng (Ns)...", có lại thì tự ẩn (`GuestSync.stallSeconds()`).
+- Sửa lỗi cũ đi kèm: rời cửa sổ / chuyển tab thì **nhả hết phím & chuột** (`InputManager.releaseAll`) - trước đây đang giữ W mà chuyển tab thì nhân vật chạy mãi.
+- Kiểm tra thật bằng 2 tab Edge headless nối qua máy chủ PeerJS (kênh JSON mới chạy tốt): tab chủ phòng ẩn 3s -> trận chủ phòng +3.01s, khách +3.04s, không cảnh báo; đóng băng tab chủ phòng -> khách hiện cảnh báo sau ~3s, chủ phòng chạy lại thì cảnh báo tắt; không lỗi JS.
+
 ### Việc có thể làm tiếp
 - Vạn Thú: chơi thử thật lần 2.
 - Chơi qua mạng sau khi sửa ping: xem còn trễ không (2 máy khác mạng).

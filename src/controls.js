@@ -36,7 +36,20 @@ export class InputManager {
     this.initListeners();
   }
 
+  // Nhả hết phím / chuột (rời cửa sổ, chuyển tab): trình duyệt không gửi keyup cho phím đang giữ
+  // -> không nhả thì nhân vật chạy mãi (nhất là khi trận vẫn chạy ở tab ẩn lúc chơi qua mạng)
+  releaseAll() {
+    for (const k of Object.keys(this.keys)) this.keys[k] = false;
+    this.mouseHeld = false;
+    this.mouseHeldTime = 0;
+    this.touchMove.set(0, 0);
+    this.character?.setGathering?.(false);
+    this.cancelAiming();
+  }
+
   initListeners() {
+    window.addEventListener('blur', () => this.releaseAll());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.releaseAll(); });
     window.addEventListener('keydown', (e) => {
       const code = e.code;
       if (!this.enabled) return;

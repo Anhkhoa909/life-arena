@@ -341,9 +341,15 @@ export class GuestSync {
     else if (msg.t === 'ev') for (const ev of msg.l) this.handleEvent(ev);
   }
 
+  // Lâu rồi chưa nhận ảnh chụp nào (giây) - chủ phòng đứng hình / mạng mất -> giao diện báo cho khách
+  stallSeconds(now = performance.now()) {
+    return this.lastStateAt ? (now - this.lastStateAt) / 1000 : 0;
+  }
+
   applyState(s) {
     const first = !this.state;
     this.state = s;
+    this.lastStateAt = performance.now();
     for (const team of TEAMS) {
       const c = this.champs[team];
       const opp = this.champs[team === 'blue' ? 'red' : 'blue'];

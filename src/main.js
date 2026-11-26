@@ -932,11 +932,51 @@ const clock = new THREE.Clock();
 let frameCount = 0;
 let lastFpsTime = performance.now();
 
-function animate() {
-  requestAnimationFrame(animate);
+// CHỦ PHÒNG CHUYỂN TAB / THU NHỎ TRÌNH DUYỆT: trình duyệt ngừng gọi requestAnimationFrame ở tab ẩn
+// (và bóp setInterval còn 1 lần/giây) -> trước đây cả trận đứng hình bên khách.
+// Bộ đếm nhịp chạy trong Web Worker (không bị bóp) gọi mô phỏng ~30 lần/giây, KHÔNG vẽ hình.
+let bgTicker = null;
+let bgLast = 0;
+function startBackgroundTicks() {
+  if (bgTicker || !IS_HOST) return;
+  try {
+    const src = 'let t = null; onmessage = (e) => { clearInterval(t); if (e.data) t = setInterval(() => postMessage(0), 33); };';
+    bgTicker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    bgTicker.onmessage = () => {
+      if (!document.hidden) return;
+      const now = performance.now();
+      const dt = Math.min((now - bgLast) / 1000, 0.1);
+      bgLast = now;
+      if (dt > 0) simulate(dt);
+    };
+  } catch { bgTicker = null; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!IS_HOST) return;
+  startBackgroundTicks();
+  bgLast = performance.now();
+  bgTicker?.postMessage(document.hidden);
+  if (!document.hidden) clock.getDelta(); // quay lại tab: bỏ khoảng thời gian đã chạy nền
+});
+// Mở trang vào trận khi tab đang ẩn (VD bấm "vào trận" rồi chuyển tab ngay): chạy nền luôn từ đầu
+if (IS_HOST && document.hidden) {
+  startBackgroundTicks();
+  bgLast = performance.now();
+  bgTicker?.postMessage(true);
+}
 
-  const dt = Math.min(clock.getDelta(), 0.1);
+// Cảnh báo bên khách khi lâu không nhận được gì từ chủ phòng
+const netStall = $('net-stall');
+function updateNetStall() {
+  if (!netStall) return;
+  const s = IS_GUEST && guestSync && !match.isOver ? guestSync.stallSeconds() : 0;
+  const show = s > 2;
+  netStall.classList.toggle('show', show);
+  if (show) setText(netStall, `⚠ Không nhận được tín hiệu từ chủ phòng (${Math.floor(s)}s) - mạng chậm hoặc chủ phòng thoát game. Đang chờ...`);
+}
 
+// Một bước mô phỏng trận (không vẽ) - vòng vẽ hình và bộ đếm nhịp chạy nền đều gọi
+function simulate(dt) {
   if (IS_GUEST && !match.isOver) {
     // KHÁCH CHƠI QUA MẠNG: gửi thao tác cho chủ phòng, vẽ theo trạng thái chủ phòng gửi về
     const { moveDir, hasInput, isSprinting } = input.getMovementVector();
@@ -986,6 +1026,14 @@ function animate() {
     }
     hostSync?.update(dt); // chủ phòng: gửi sự kiện + ảnh chụp trạng thái cho khách
   }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), 0.1);
+  simulate(dt);
+  updateNetStall();
 
   // Update Mouse Reticle position
   if (input.mouseGroundPoint) {
