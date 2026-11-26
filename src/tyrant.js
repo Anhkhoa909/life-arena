@@ -34,6 +34,8 @@ const sphereGeo = new THREE.SphereGeometry(1, 24, 18);
 const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true); // cao 1, dọc trục Y
 const circleGeo = new THREE.CircleGeometry(1, 64);
 const ringGeo = new THREE.RingGeometry(0.94, 1, 64);
+const fxBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+const featherGeo = new THREE.OctahedronGeometry(1, 0);
 
 function glowMat(color, opacity) {
   return new THREE.MeshBasicMaterial({
@@ -475,6 +477,11 @@ export class SunTyrant extends RobloxCharacter {
     const step = s.speed * dt;
     s.mesh.position.addScaledVector(s.dir, step);
     s.traveled += step;
+    s.trailCd = (s.trailCd ?? 0) - dt;
+    if (s.trailCd <= 0) {
+      s.trailCd = 0.02;
+      this.spawnMote(s.mesh.position.clone().addScaledVector(s.dir, -1.5), s.isRecast ? 0xffa21f : GOLD, s.isRecast ? 0.45 : 0.25, 0.3, 0.3);
+    }
 
     for (const target of this.getSkillTargets(targets)) {
       if (this.world && !this.world.canSee(this.team, target)) continue;
@@ -485,6 +492,7 @@ export class SunTyrant extends RobloxCharacter {
       soundFX.playHitImpact(true);
       if (vfx) vfx.spawnHitSparks(s.mesh.position.clone());
       this.spawnRingFlash(target.position.clone(), s.isRecast ? 3.2 : 2.0, 0.3);
+      this.spawnCrossFlare(target.position.clone().setY(2.8), s.isRecast ? 5 : 3, s.isRecast ? 0.4 : 0.28);
 
       if (!s.isRecast) {
         // Lần phi đầu: tốc biến tới mục tiêu (nếu còn hành động được và không bị giam) + được phi lần 2
@@ -504,6 +512,7 @@ export class SunTyrant extends RobloxCharacter {
     const cfg = TYRANT_SKILLS.Z;
     if (vfx) vfx.spawnDashGhost(this.root);
     this.spawnRingFlash(this.position.clone(), 1.6, 0.25);
+    this.spawnFeathers(this.position, 6);
 
     // Đứng trước mặt mục tiêu (phía mình), cách tâm blinkOffset
     const back = new THREE.Vector3(this.position.x - target.position.x, 0, this.position.z - target.position.z);
@@ -521,6 +530,7 @@ export class SunTyrant extends RobloxCharacter {
     this.group.position.copy(p);
     this.faceTowards(target.position);
     this.spawnRingFlash(p.clone(), 2.4, 0.3);
+    this.spawnFeathers(p, 8);
 
     soundFX.playDash();
     camera?.addShake?.(0.15);
@@ -560,10 +570,37 @@ export class SunTyrant extends RobloxCharacter {
     wall.scale.set(cfg.radius, 3.0, cfg.radius);
     wall.position.y = 1.5;
     group.add(wall);
+    // Ấn mặt trời ở giữa: vòng + 12 tia, xoay chậm
+    const glyph = new THREE.Group();
+    const glyphRing = new THREE.Mesh(ringGeo, glowMat(LIGHT, 0.7));
+    glyphRing.rotation.x = -Math.PI / 2;
+    glyphRing.scale.setScalar(cfg.radius * 0.28);
+    glyph.add(glyphRing);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const ray = new THREE.Mesh(fxBoxGeo, glowMat(GOLD, 0.6));
+      const len = i % 2 ? cfg.radius * 0.18 : cfg.radius * 0.3;
+      ray.scale.set(0.25, 0.02, len);
+      ray.position.set(Math.sin(a) * (cfg.radius * 0.3 + len / 2), 0.01, Math.cos(a) * (cfg.radius * 0.3 + len / 2));
+      ray.rotation.y = a;
+      glyph.add(ray);
+    }
+    group.add(glyph);
+    // 8 cột sáng quanh mép vòng
+    const pillars = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const pl = new THREE.Mesh(cylGeo, glowMat(LIGHT, 0.4));
+      pl.scale.set(0.45, 7, 0.45);
+      pl.position.set(Math.sin(a) * cfg.radius, 3.5, Math.cos(a) * cfg.radius);
+      group.add(pl);
+      pillars.push(pl);
+    }
     this.scene.add(group);
 
     // trapped: đơn vị địch bị giam -> vòng xích sáng dưới chân
-    this.sanctuary = { center, timer: cfg.duration, group, floor, edge, inner, wall, trapped: new Map() };
+    this.sanctuary = { center, timer: cfg.duration, group, floor, edge, inner, wall, glyph, pillars, moteCd: 0, trapped: new Map() };
+    this.spawnFeathers(this.position, 10);
     this.updateCage();
     this.castPoseTimer = 0.2;
 
@@ -586,6 +623,18 @@ export class SunTyrant extends RobloxCharacter {
     s.floor.material.opacity = (0.12 + 0.06 * Math.sin(this.animTime * 4)) * blink;
     s.edge.material.opacity = 0.85 * blink;
     s.wall.material.opacity = 0.12 * blink;
+    s.glyph.rotation.y += dt * 0.6;
+    s.pillars.forEach((pl, i) => {
+      pl.material.opacity = (0.25 + 0.2 * Math.sin(this.animTime * 5 + i)) * blink;
+      pl.scale.y = 7 * Math.min(1, (cfg.duration - s.timer) * 6); // mọc lên lúc mới bật
+      pl.position.y = pl.scale.y / 2;
+    });
+    s.moteCd -= dt;
+    if (s.moteCd <= 0) {
+      s.moteCd = 0.05;
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * cfg.radius;
+      this.spawnMote(new THREE.Vector3(s.center.x + Math.sin(a) * r, 0.3, s.center.z + Math.cos(a) * r), Math.random() < 0.5 ? GOLD : LIGHT, 0.18, 3, 0.9);
+    }
     if (life <= 0) { this.removeSanctuary(); return; }
     this.updateCage();
   }
@@ -664,6 +713,17 @@ export class SunTyrant extends RobloxCharacter {
     const corona = new THREE.Mesh(ringGeo, glowMat(GOLD, 0.8));
     corona.scale.setScalar(2.6);
     sunGroup.add(corona);
+    // Tia gai toả quanh mặt trời (xoay khi nạp)
+    const spikes = new THREE.Group();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const sp = new THREE.Mesh(fxBoxGeo, glowMat(i % 2 ? GOLD : LIGHT, 0.75));
+      sp.scale.set(0.18, i % 2 ? 1.4 : 2.1, 0.05);
+      sp.position.set(Math.sin(a) * 2.6, Math.cos(a) * 2.6, 0);
+      sp.rotation.z = -a;
+      spikes.add(sp);
+    }
+    sunGroup.add(spikes);
     sunGroup.scale.setScalar(0.2);
     this.scene.add(sunGroup);
     corona.lookAt(sunPos.clone().add(dir)); // vành sáng vuông góc với hướng bắn
@@ -676,7 +736,7 @@ export class SunTyrant extends RobloxCharacter {
     telegraph.position.set(this.position.x, 0.06, this.position.z);
     this.scene.add(telegraph);
 
-    this.sun = { dir, origin: this.position.clone().setY(0), timer: 0, fired: false, sunGroup, corona, telegraph };
+    this.sun = { dir, origin: this.position.clone().setY(0), timer: 0, fired: false, sunGroup, corona, spikes, telegraph };
 
     soundFX.playLeapLaunch();
     camera?.addShake?.(0.15);
@@ -714,6 +774,10 @@ export class SunTyrant extends RobloxCharacter {
     const t = Math.min(1, s.timer / cfg.chargeTime);
     s.sunGroup.scale.setScalar(SUN_MIN + (SUN_MAX - SUN_MIN) * t * t);
     s.corona.rotateZ(dt * 6);
+    // Tia gai luôn quay mặt về camera (nhìn từ cạnh chỉ thấy 1 vạch), xoay tròn
+    s.spikeAngle = (s.spikeAngle || 0) - dt * 3;
+    if (this.camera) s.spikes.quaternion.copy(this.camera.quaternion);
+    s.spikes.rotateZ(s.spikeAngle);
     s.telegraph.material.opacity = 0.12 + 0.25 * t + 0.08 * Math.sin(this.animTime * 25);
 
     // Kẻ địch đứng trong vệt sáng lúc nạp: chậm & không lướt được (ra khỏi vệt thì hết ngay)
@@ -765,6 +829,17 @@ export class SunTyrant extends RobloxCharacter {
       m.scale.set(rad, len, rad);
       this.scene.add(m);
     }
+    // Sóng xung kích ở gốc, chớp sáng ở cuối tia, hạt sáng dọc tia
+    this.spawnRingFlash(s.origin.clone(), empowered ? 9 : 6, 0.45);
+    this.spawnCrossFlare(to.clone().setY(3), empowered ? 9 : 6, 0.45);
+    for (let i = 0; i < (empowered ? 30 : 18); i++) {
+      const k = Math.random();
+      const half = (cfg.widthNear + (cfg.widthFar - cfg.widthNear) * k) / 2;
+      const p = s.origin.clone().addScaledVector(s.dir, cfg.length * k)
+        .add(new THREE.Vector3(s.dir.z, 0, -s.dir.x).multiplyScalar((Math.random() - 0.5) * 2 * half));
+      p.y = 0.5 + Math.random() * 2;
+      this.spawnMote(p, Math.random() < 0.5 ? GOLD : LIGHT, 0.3 + Math.random() * 0.3, 3, 0.6);
+    }
     // Vệt cháy trên mặt đất
     const scorch = s.telegraph;
     scorch.material.color.setHex(LIGHT);
@@ -808,6 +883,67 @@ export class SunTyrant extends RobloxCharacter {
     this.effects.push({ timer: 0, duration, tick, dispose });
   }
 
+  // Đốm sáng vàng bay chậm rồi tan (vệt giáo, Thánh Vực, tia)
+  spawnMote(pos, color = GOLD, size = 0.25, rise = 1.5, life = 0.45) {
+    const m = new THREE.Mesh(sphereGeo, glowMat(color, 0.85));
+    m.position.copy(pos);
+    m.scale.setScalar(size);
+    this.scene.add(m);
+    const y0 = pos.y;
+    this.addEffect(life, (k) => {
+      m.position.y = y0 + rise * k;
+      m.scale.setScalar(size * (1 - 0.7 * k));
+      m.material.opacity = 0.85 * (1 - k);
+    }, () => { this.scene.remove(m); m.material.dispose(); });
+  }
+
+  // Chớp sáng hình chữ thập (trúng giáo / cuối tia)
+  spawnCrossFlare(pos, size = 3, duration = 0.3) {
+    const g = new THREE.Group();
+    g.position.copy(pos);
+    const bars = [];
+    for (const [w, h] of [[size, 0.25], [0.25, size * 1.4]]) {
+      const b = new THREE.Mesh(fxBoxGeo, glowMat(LIGHT, 1));
+      b.scale.set(w, h, 0.05);
+      g.add(b);
+      bars.push(b);
+    }
+    const core = new THREE.Mesh(sphereGeo, glowMat(GOLD, 0.9));
+    core.scale.setScalar(size * 0.18);
+    g.add(core);
+    this.scene.add(g);
+    this.addEffect(duration, (k) => {
+      // luôn quay về camera
+      const cam = this.camera;
+      if (cam) g.quaternion.copy(cam.quaternion);
+      g.scale.setScalar(0.6 + 0.8 * Math.sqrt(k));
+      g.rotation.z += 0.05;
+      for (const b of bars) b.material.opacity = 1 - k;
+      core.material.opacity = 0.9 * (1 - k);
+    }, () => { this.scene.remove(g); g.traverse(o => o.material?.dispose()); });
+  }
+
+  // Lông vũ ánh sáng rơi lả tả (tốc biến)
+  spawnFeathers(pos, n = 8) {
+    for (let i = 0; i < n; i++) {
+      const f = new THREE.Mesh(featherGeo, glowMat(i % 2 ? GOLD : LIGHT, 0.9));
+      f.scale.set(0.12, 0.04, 0.5);
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.5 + Math.random() * 1.5;
+      f.position.set(pos.x + Math.sin(a) * r, 1 + Math.random() * 3, pos.z + Math.cos(a) * r);
+      f.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      this.scene.add(f);
+      const y0 = f.position.y;
+      const spin = (Math.random() - 0.5) * 0.3;
+      this.addEffect(0.8, (k) => {
+        f.position.y = y0 - k * 1.2;
+        f.rotation.y += spin;
+        f.rotation.x += spin * 0.6;
+        f.material.opacity = 0.9 * (1 - k);
+      }, () => { this.scene.remove(f); f.material.dispose(); });
+    }
+  }
+
   // Vòng sáng loang trên mặt đất
   spawnRingFlash(pos, radius, duration) {
     const ring = new THREE.Mesh(ringGeo, glowMat(LIGHT, 0.9));
@@ -826,6 +962,7 @@ export class SunTyrant extends RobloxCharacter {
 
   // ---------- CẬP NHẬT MỖI KHUNG HÌNH ----------
   updateSkills(dt, vfx, targets, camera) {
+    if (vfx?.camera) this.camera = vfx.camera; // camera thật (để chớp sáng quay mặt về người xem) - tướng nào cũng có vfx
     if (this.zRecastTimer > 0) this.zRecastTimer = Math.max(0, this.zRecastTimer - dt);
     if (this.immuneFlashCd > 0) this.immuneFlashCd -= dt;
     this.updateRadiance(dt);
