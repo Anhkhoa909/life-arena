@@ -360,6 +360,9 @@
 - Chưa xử lý: chủ phòng chuyển tab / thu nhỏ trình duyệt thì trận dừng (trình duyệt ngừng vẽ tab ẩn).
 - `test_online` **56/56** (5 test mới), `test_skills` 489/489, build OK, Edge headless bấm nút đổi chất lượng không lỗi.
 
+### 44. Bạo Quân: Thiên Vương Phán Quyết 2400 → 2700
+- Người dùng: Bạo Quân bị nerf nặng quá; chọn siêu buff **2700** ("không quá bá mà không quá yếu"): `ultMultiplier` 2 → **2.25** (trong Thánh Vực 3510). Hồi chiêu C giữ 10s. `test_skills` 489/489.
+
 ### Việc có thể làm tiếp
 - Vạn Thú: chơi thử thật lần 2.
 - Chơi qua mạng sau khi sửa ping: xem còn trễ không (2 máy khác mạng).

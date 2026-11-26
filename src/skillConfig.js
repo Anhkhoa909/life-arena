@@ -322,7 +322,7 @@ export const TYRANT_SKILLS = {
     widthFar: 18.0,       // bề rộng ở cuối tia (trước đây tia thẳng rộng 7m)
     chargeSlow: 0.35,     // kẻ địch trong vệt báo lúc nạp: chậm 35% (50 -> 30 -> 35) ...
     chargeLock: true,     // ... và không lướt / nhảy / tốc biến được
-    damage: 1200,         // 1400 -> 1200 (siêu buff x2 = 2400; thêm Thánh Vực = 3120)
+    damage: 1200,         // 1400 -> 1200 (siêu buff x2.25 = 2700; thêm Thánh Vực = 3510)
     beamDuration: 0.5     // tia hiện trên màn hình bao lâu (chỉ gây sát thương 1 lần)
   },
 
@@ -344,7 +344,7 @@ export const TYRANT_SKILLS = {
     hitLossLevels: 1,     // đang tụ mà bị trúng đòn thì mất bao nhiêu bậc
     decayDelay: 4.0,      // thôi tụ bao lâu thì hào quang bắt đầu tắt
     decayPerSecond: 1,    // mỗi giây sau đó mất bao nhiêu bậc
-    ultMultiplier: 2.0    // sát thương chiêu C khi đủ bậc 4 (1200 -> 2400; 2.5 -> 2: một phát không còn chắc giết)
+    ultMultiplier: 2.25   // sát thương chiêu C khi đủ bậc 4 (1200 -> 2700; 2.5 -> 2 -> 2.25: người dùng thấy x2 yếu quá)
   }
 };
 
