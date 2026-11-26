@@ -19,6 +19,15 @@ const MAGE_PALETTES = {
 };
 
 const orbGeo = new THREE.SphereGeometry(1, 20, 16);
+// Hình dùng chung cho hiệu ứng Bạch Diệt (không tạo / huỷ mỗi lần)
+const SHARD_GEO = new THREE.OctahedronGeometry(1, 0);
+const RING_GEO = new THREE.RingGeometry(0.9, 1, 48);
+const TICK_GEO = new THREE.BoxGeometry(1, 1, 1);
+const VOID = 0xb9a6ff;     // tím nhạt hư vô
+const WHITE = 0xffffff;
+function glow(color, opacity) {
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+}
 
 // withLight: chỉ dùng cho vật thể tồn tại lâu (cầu trên tay).
 // Đạn bay KHÔNG gắn đèn: thêm/bớt đèn làm Three.js biên dịch lại shader -> khựng hình.
@@ -55,6 +64,7 @@ export class EraserMage extends RobloxCharacter {
     this.recoil = { active: false, timer: 0, start: new THREE.Vector3(), end: new THREE.Vector3() };
     this.orbs = [];     // đạn phép đang bay
     this.effects = [];  // hiệu ứng nổ đang chạy
+    this.fx = [];       // hiệu ứng có thời gian: { timer, duration, tick(k), dispose() }
     this.onWhiteout = null; // callback (pos) khi chiêu cuối phát nổ - main dùng để chớp trắng màn hình
   }
 
@@ -249,6 +259,7 @@ export class EraserMage extends RobloxCharacter {
     soundFX.playDash();
     soundFX.playPullWhoosh();
     camera?.addShake?.(0.12);
+    this.spawnRune(this.position, 2.2, this.palette.accent, 0.45);
     return true;
   }
 
@@ -334,6 +345,7 @@ export class EraserMage extends RobloxCharacter {
 
     soundFX.playPullWhoosh();
     camera?.addShake?.(0.08);
+    this.spawnRune(this.position, 2.6, VOID, 0.6);
     return true;
   }
 
@@ -382,6 +394,8 @@ export class EraserMage extends RobloxCharacter {
     this.castPoseTimer = 0.45;
 
     const end = target.clone().setY(1.6);
+    this.spawnRune(this.position, 3.4, WHITE, 0.8);
+    this.spawnRune(end, this.kit.C.radius, VOID, this.kit.C.travelTime + 0.2);
     const group = { exploded: false, end: end.clone(), pending: 2 };
     for (const sign of [-1, 1]) {
       const start = this.position.clone().addScaledVector(side, sign * cfg.spread).addScaledVector(dir, 1.0);
@@ -423,8 +437,112 @@ export class EraserMage extends RobloxCharacter {
         target.knockback?.(d.normalize(), push, 2);
       }
     }
-    if (vfx) vfx.spawnSlamImpact(new THREE.Vector3(pos.x, 0, pos.z), radius);
+    this.spawnVoidBurst(pos, radius, kind === 'ult');
     this.spawnFlash(pos, radius, kind === 'ult');
+  }
+
+  // ---------- HIỆU ỨNG BẠCH DIỆT ----------
+  addFx(duration, tick, dispose, delay = 0) {
+    this.fx.push({ timer: -delay, duration, tick, dispose });
+  }
+
+  // Vòng ấn phép xoay trên mặt đất (vòng ngoài + vòng trong lục giác + vạch ký hiệu)
+  spawnRune(pos, radius, color = VOID, duration = 0.6) {
+    const g = new THREE.Group();
+    g.position.set(pos.x, 0.07, pos.z);
+    const outer = new THREE.Mesh(RING_GEO, glow(color, 0.9));
+    outer.rotation.x = -Math.PI / 2;
+    const inner = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.6, 6), glow(WHITE, 0.8));
+    inner.rotation.x = -Math.PI / 2;
+    const ticks = new THREE.Group();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const t = new THREE.Mesh(TICK_GEO, glow(color, 0.85));
+      t.scale.set(0.05, 0.01, i % 3 === 0 ? 0.22 : 0.12);
+      t.position.set(Math.sin(a) * 0.76, 0, Math.cos(a) * 0.76);
+      t.rotation.y = a;
+      ticks.add(t);
+    }
+    g.add(outer, inner, ticks);
+    this.scene.add(g);
+    this.addFx(duration, (k) => {
+      const grow = Math.min(1, k * 5);
+      g.scale.setScalar(radius * (0.4 + 0.6 * grow));
+      ticks.rotation.y += 0.05;
+      inner.rotation.z -= 0.04;
+      const fade = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1;
+      g.traverse(o => { if (o.material) o.material.opacity = 0.85 * fade; });
+    }, () => { this.scene.remove(g); g.traverse(o => { if (o.material) o.material.dispose(); if (o.geometry && o.geometry !== RING_GEO && o.geometry !== TICK_GEO) o.geometry.dispose(); }); });
+  }
+
+  // Vụ nổ hư vô: mảnh pha lê trắng bắn ra, đốt sáng bay lên, vòng ấn phép; chiêu cuối có cột sáng
+  spawnVoidBurst(pos, radius, big) {
+    const p = new THREE.Vector3(pos.x, 0, pos.z);
+    this.spawnRune(p, radius, big ? WHITE : this.palette.accent, big ? 0.9 : 0.5);
+    const n = big ? 22 : 10;
+    for (let i = 0; i < n; i++) {
+      const shard = new THREE.Mesh(SHARD_GEO, glow(i % 3 ? WHITE : VOID, 0.95));
+      const s0 = 0.15 + Math.random() * (big ? 0.35 : 0.2);
+      shard.scale.set(s0 * 0.6, s0 * 1.6, s0 * 0.6);
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.3;
+      const up = 0.6 + Math.random() * 0.8;
+      const sp = radius * (0.9 + Math.random() * 0.6);
+      shard.position.set(p.x, 1.2, p.z);
+      shard.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      this.scene.add(shard);
+      this.addFx(0.5 + Math.random() * 0.2, (k) => {
+        const e = 1 - (1 - k) * (1 - k);
+        shard.position.set(p.x + Math.sin(a) * sp * e, 1.2 + up * 4 * e - 3 * k * k, p.z + Math.cos(a) * sp * e);
+        shard.rotation.x += 0.2;
+        shard.material.opacity = 0.95 * (1 - k);
+      }, () => { this.scene.remove(shard); shard.material.dispose(); });
+    }
+    // Đốm sáng bay lên chậm
+    for (let i = 0; i < (big ? 14 : 6); i++) {
+      const mote = new THREE.Mesh(orbGeo, glow(i % 2 ? VOID : WHITE, 0.8));
+      mote.scale.setScalar(0.12 + Math.random() * 0.12);
+      const ox = (Math.random() - 0.5) * radius * 1.4, oz = (Math.random() - 0.5) * radius * 1.4;
+      mote.position.set(p.x + ox, 0.5, p.z + oz);
+      this.scene.add(mote);
+      this.addFx(0.9 + Math.random() * 0.4, (k) => {
+        mote.position.y = 0.5 + k * 4;
+        mote.material.opacity = 0.8 * (1 - k);
+      }, () => { this.scene.remove(mote); mote.material.dispose(); }, Math.random() * 0.15);
+    }
+    if (!big) return;
+    // Cột sáng trắng xuyên trời + 2 vòng sóng trễ nhịp
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true), glow(WHITE, 0.7));
+    pillar.position.set(p.x, 6, p.z);
+    this.scene.add(pillar);
+    this.addFx(0.7, (k) => {
+      const w = radius * 0.55 * (1 - k * 0.7);
+      pillar.scale.set(w, 12 + k * 6, w);
+      pillar.material.opacity = 0.7 * (1 - k);
+    }, () => { this.scene.remove(pillar); pillar.material.dispose(); pillar.geometry.dispose(); });
+    [0.12, 0.24].forEach((d, i) => {
+      const ring = new THREE.Mesh(RING_GEO, glow(i ? VOID : WHITE, 0.9));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(p.x, 0.1 + i * 0.02, p.z);
+      ring.visible = false;
+      this.scene.add(ring);
+      this.addFx(0.5, (k) => {
+        ring.visible = true;
+        ring.scale.setScalar(radius * (0.3 + 1.1 * Math.sqrt(k)));
+        ring.material.opacity = 0.9 * (1 - k);
+      }, () => { this.scene.remove(ring); ring.material.dispose(); }, d);
+    });
+  }
+
+  // Vệt sáng sau đạn phép
+  spawnTrail(pos, color, size) {
+    const m = new THREE.Mesh(orbGeo, glow(color, 0.55));
+    m.position.copy(pos);
+    m.scale.setScalar(size);
+    this.scene.add(m);
+    this.addFx(0.25, (k) => {
+      m.scale.setScalar(size * (1 - k * 0.8));
+      m.material.opacity = 0.55 * (1 - k);
+    }, () => { this.scene.remove(m); m.material.dispose(); });
   }
 
   // Cầu sáng trắng nở to rồi tan
@@ -513,6 +631,24 @@ export class EraserMage extends RobloxCharacter {
           this.removeOrb(i);
         }
       }
+    }
+
+    // Vệt sáng sau đạn phép (cầu thường mảnh, chiêu đậm hơn)
+    for (const o of this.orbs) {
+      o.trailCd = (o.trailCd ?? 0) - dt;
+      if (o.trailCd > 0) continue;
+      o.trailCd = o.type === 'bolt' ? 0.04 : 0.025;
+      const size = { bolt: 0.22, shot: 0.45, seeker: 0.22, whiteout: 0.55 }[o.type] ?? 0.25;
+      const color = o.type === 'seeker' || o.type === 'whiteout' ? VOID : this.palette.accent;
+      this.spawnTrail(o.mesh.position, color, size);
+    }
+    for (let i = this.fx.length - 1; i >= 0; i--) {
+      const f = this.fx[i];
+      f.timer += dt;
+      if (f.timer < 0) continue;
+      const k = Math.min(1, f.timer / f.duration);
+      f.tick(k);
+      if (k >= 1) { f.dispose(); this.fx.splice(i, 1); }
     }
 
     // Hiệu ứng chớp nổ
