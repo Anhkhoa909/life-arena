@@ -324,6 +324,12 @@
 - Người dùng chọn cách giảm sức mạnh: **bất tử chỉ 2s đầu** của chiêu C, **miễn khống chế vẫn 4s** (`C.undyingDuration` tách khỏi `C.immuneDuration`). Khiên máu đậm khi đang bất tử, mờ đi khi chỉ còn miễn khống chế.
 - Commit không chạy test / giả lập (người dùng yêu cầu).
 
+## Ngày 26/11/2026
+
+### 39. Bạo Quân: giảm sức mạnh chiêu C
+- Người dùng chọn: Thiên Vương Phán Quyết (C đủ Thiên Quang) **x2.5 → x2** (3000 → **2400**, trong Thánh Vực 3900 → **3120**) → một phát không còn chắc giết tướng đầy máu; hồi chiêu C **8 → 10s** (ngoại lệ quy tắc 8s như Thánh Vực).
+- Test "tia siêu buff hạ gục tướng đầy máu" đổi thành kiểm tra đúng lượng sát thương. `test_skills` **449/449**.
+
 ### Việc có thể làm tiếp
 - Ma Quân: bot Khó thắng **100%** sau khi thêm bất tử ở C → quá mạnh. Hướng giảm: bất tử ngắn lại (4 → 2s), giảm số lần gặm khi Huyết Cuồng (3 → 2), hoặc C hồi lâu hơn.
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.

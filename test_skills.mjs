@@ -1376,7 +1376,9 @@ console.log('\n[Bạo Quân] Nội tại Hào Quang');
   ty.cdC = 0; ty.mana.refill();
   ty.castSkill('C', new THREE.Vector3(0, 0, -30), null, world, null);
   runTy(ty, world, TC.chargeTime + 0.05);
-  check(`tia siêu buff hạ gục tướng đầy máu (${Math.round(TC.damage * P.ultMultiplier)} > ${CHAMPION.maxHp})`, target.isDead);
+  const ultDmg = Math.round(TC.damage * P.ultMultiplier);
+  const tookUlt = CHAMPION.maxHp - target.health.current;
+  check(`tia siêu buff gây ${ultDmg} sát thương`, target.isDead || Math.abs(tookUlt - ultDmg) < 1, `(mất: ${tookUlt.toFixed(0)})`);
   check('dùng hết hào quang', ty.radiance === 0 && !ty.isEmpowered);
 }
 {

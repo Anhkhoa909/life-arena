@@ -314,7 +314,7 @@ export const TYRANT_SKILLS = {
   // Tia hình LOA: hẹp ở gần, toả rộng dần ra xa (ý tưởng người dùng: "bắn xa, siêu to").
   // Trong lúc nạp, kẻ địch đứng trong vệt báo bị chậm & không lướt được (người chơi thật né quá dễ).
   C: {
-    cooldown: 8.0,        // 14 -> 8
+    cooldown: 10.0,       // 14 -> 8 -> 10 (người dùng: giảm sức mạnh Bạo Quân)
     manaCost: 120,
     chargeTime: 1.0,      // thời gian nạp trước khi bắn
     length: 34.0,         // chiều dài tia (26 -> 34)
@@ -322,7 +322,7 @@ export const TYRANT_SKILLS = {
     widthFar: 18.0,       // bề rộng ở cuối tia (trước đây tia thẳng rộng 7m)
     chargeSlow: 0.35,     // kẻ địch trong vệt báo lúc nạp: chậm 35% (50 -> 30 -> 35) ...
     chargeLock: true,     // ... và không lướt / nhảy / tốc biến được
-    damage: 1200,         // 1400 -> 1200 (siêu buff x2.5 = 3000; thêm Thánh Vực = 3900)
+    damage: 1200,         // 1400 -> 1200 (siêu buff x2 = 2400; thêm Thánh Vực = 3120)
     beamDuration: 0.5     // tia hiện trên màn hình bao lâu (chỉ gây sát thương 1 lần)
   },
 
@@ -344,7 +344,7 @@ export const TYRANT_SKILLS = {
     hitLossLevels: 1,     // đang tụ mà bị trúng đòn thì mất bao nhiêu bậc
     decayDelay: 4.0,      // thôi tụ bao lâu thì hào quang bắt đầu tắt
     decayPerSecond: 1,    // mỗi giây sau đó mất bao nhiêu bậc
-    ultMultiplier: 2.5    // sát thương chiêu C khi đủ bậc 4 (1200 -> 3000)
+    ultMultiplier: 2.0    // sát thương chiêu C khi đủ bậc 4 (1200 -> 2400; 2.5 -> 2: một phát không còn chắc giết)
   }
 };
 
