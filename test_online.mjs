@@ -290,7 +290,7 @@ console.log('\n[Mạng] Vàng & mua đồ');
   L.step(3);
   const ok = L.G.red.buyItem('armor');
   L.step(6);
-  check('khách mua đồ: chủ phòng áp dụng', ok && L.H.red.items.includes('armor') && L.H.red.health.max === L.H.red.baseMaxHp + 450, `(đồ chủ phòng: ${L.H.red.items.join()})`);
+  check('khách mua đồ: chủ phòng áp dụng', ok && L.H.red.items.includes('armor') && L.H.red.health.max === L.H.red.baseMaxHp + L.H.red.bonus.hp && L.H.red.bonus.hp > 0, `(đồ chủ phòng: ${L.H.red.items.join()})`);
   check('khách thấy đồ & máu tối đa mới của mình', L.G.red.items.join() === 'armor' && L.G.red.health.max === L.H.red.health.max);
   check('khách thấy vàng đã trừ', Math.abs(L.G.red.gold - L.H.red.gold) <= 3 && L.G.red.gold < 2000 - 600);
   L.G.red.sellItem(0);

@@ -24,10 +24,16 @@ export const EMPTY_BONUS = Object.freeze({
   armor: 0, thorns: 0, hp: 0, hpRegen: 0, mana: 0, manaRegen: 0, speed: 0, cdr: 0, lifesteal: 0, tenacity: 0, goldPerSec: 0
 });
 
-// Giới hạn trên để mua trùng không phá game (VD 4 Hộ Tâm Kính không thành bất tử)
-export const BONUS_CAPS = { armor: 0.6, cdr: 0.4, tenacity: 0.6, crit: 1, pen: 0.6, thorns: 0.6 };
+// Giới hạn trên của TỪNG chỉ số khi dồn đồ (mua trùng) - người dùng thấy lên đồ mạnh quá (27/11/2026).
+// VD 4 Đoạt Mệnh Liêm trước đây: 80% chí mạng x2.75 -> đánh thường gấp ~2.4 lần; giờ tối đa 50% chí mạng.
+export const BONUS_CAPS = {
+  damage: 0.3, basicDamage: 0.2, skillDamage: 0.35, minionDamage: 0.8,
+  crit: 0.5, critDamage: 0.5, pen: 0.4, attackSpeed: 0.5,
+  armor: 0.35, thorns: 0.3, hp: 1200, hpRegen: 30, mana: 600, manaRegen: 25,
+  speed: 0.25, cdr: 0.3, lifesteal: 0.2, tenacity: 0.5, goldPerSec: 3
+};
 
-export const CRIT_BASE = 1.75; // chí mạng gốc: x1.75 sát thương (đồ cộng thêm critDamage)
+export const CRIT_BASE = 1.6; // chí mạng gốc: x1.6 sát thương (1.75 -> 1.6; đồ cộng thêm critDamage)
 
 // Cộng chỉ số của danh sách đồ (trùng món thì cộng nhiều lần)
 export function itemBonus(itemIds) {

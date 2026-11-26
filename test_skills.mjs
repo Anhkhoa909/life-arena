@@ -2457,6 +2457,13 @@ console.log('\n[Vàng] Mua trùng món & chỉ số mới');
   check('mua trùng món được', blue.buyItem('sword') && blue.buyItem('sword') && blue.items.filter(i => i === 'sword').length === 2);
   check('2 kiếm cộng dồn +24% sát thương', Math.abs(blue.bonus.damage - 2 * ITEM_BY_ID.sword.stats.damage) < 1e-9);
   check('4 Hộ Tâm Kính: giáp bị giới hạn', (red.gold = 10000, ['mirror', 'mirror', 'mirror', 'mirror'].every(id => red.buyItem(id))) && red.bonus.armor === Math.min(4 * ITEM_BY_ID.mirror.stats.armor, BONUS_CAPS.armor));
+  // Các bộ dồn trùng từng quá mạnh: mọi chỉ số đều có giới hạn
+  const { itemBonus } = await import('./src/economy.js');
+  const stack = (id) => itemBonus([id, id, id, id]);
+  check(`4 Đoạt Mệnh Liêm: chí mạng tối đa ${BONUS_CAPS.crit * 100}%`, stack('scythe').crit === BONUS_CAPS.crit);
+  check(`4 Huyết Long Tâm: máu cộng thêm tối đa ${BONUS_CAPS.hp}`, stack('heart').hp === BONUS_CAPS.hp);
+  check(`4 Gai Vương Giáp: phản sát thương tối đa ${BONUS_CAPS.thorns * 100}%`, stack('thornking').thorns === BONUS_CAPS.thorns);
+  check('mọi chỉ số đồ đều có giới hạn', ITEMS.every(it => Object.keys(it.stats).every(k => BONUS_CAPS[k] !== undefined)));
 }
 {
   // Chí mạng: đánh thường x1.75 (+ sát thương chí mạng), hiện kiểu 'crit'; chiêu không chí mạng
@@ -2466,11 +2473,12 @@ console.log('\n[Vàng] Mua trùng món & chỉ số mới');
   world.onDamage = (t, a, k) => kinds.push(k);
   red.position.set(0, 0, -2.5); blue.position.set(0, 0, 0); blue.facingAngle = Math.PI;
   blue.punch(null, world);
-  check("chí mạng: đánh thường x1.75", Math.abs(CHAMPION.maxHp - red.health.current - SKILLS.M1.damage * 1.75) < 0.01 && kinds[0] === 'crit', `(mất ${CHAMPION.maxHp - red.health.current})`);
+  const { CRIT_BASE: CB } = await import('./src/economy.js');
+  check(`chí mạng: đánh thường x${CB}`, Math.abs(CHAMPION.maxHp - red.health.current - SKILLS.M1.damage * CB) < 0.01 && kinds[0] === 'crit', `(mất ${CHAMPION.maxHp - red.health.current})`);
   blue.bonus = { ...blue.bonus, critDamage: 0.5 };
   const hp = red.health.current;
   red.takeDamage(100, 'basic', blue);
-  check('sát thương chí mạng cộng thêm: x2.25', Math.abs(hp - red.health.current - 225) < 0.01);
+  check(`sát thương chí mạng cộng thêm: x${CB + 0.5}`, Math.abs(hp - red.health.current - 100 * (CB + 0.5)) < 0.01);
   const hp2 = red.health.current;
   red.takeDamage(100, 'skill', blue);
   check('chiêu không chí mạng', Math.abs(hp2 - red.health.current - 100) < 0.01);
@@ -2493,7 +2501,7 @@ console.log('\n[Vàng] Mua trùng món & chỉ số mới');
   blue.gold = 10000; blue.buyItem('staff');
   const hp = red.health.current;
   red.takeDamage(100, 'skill', blue);
-  check(`Pháp Trượng: chiêu +${ITEM_BY_ID.staff.stats.skillDamage * 100}%`, Math.abs(hp - red.health.current - 115) < 0.01);
+  check(`Pháp Trượng: chiêu +${ITEM_BY_ID.staff.stats.skillDamage * 100}%`, Math.abs(hp - red.health.current - 100 * (1 + ITEM_BY_ID.staff.stats.skillDamage)) < 0.01);
   const hp1 = red.health.current;
   red.takeDamage(100, 'basic', blue);
   check('Pháp Trượng: đánh thường không đổi', Math.abs(hp1 - red.health.current - 100) < 0.01);
@@ -2506,7 +2514,8 @@ console.log('\n[Vàng] Mua trùng món & chỉ số mới');
   blue.sellItem(0); blue.buyItem('axe');
   const m = world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(0, 0, -50)));
   m.takeDamage(100, 'basic', blue);
-  check('Phạt Mộc Phủ: +40% sát thương lên lính', Math.abs(m.health.max - m.health.current - 100 * 1.04 * 1.4) < 0.01);
+  const ax = ITEM_BY_ID.axe.stats;
+  check(`Phạt Mộc Phủ: +${ax.minionDamage * 100}% sát thương lên lính`, Math.abs(m.health.max - m.health.current - 100 * (1 + ax.damage) * (1 + ax.minionDamage)) < 0.01);
 }
 {
   // Tốc đánh, kháng khống chế, hồi máu, vàng mỗi giây
@@ -2514,19 +2523,22 @@ console.log('\n[Vàng] Mua trùng món & chỉ số mới');
   blue.gold = 10000; blue.buyItem('bow');
   blue.attackCooldown = 1;
   blue.update(0.5, null, world, null);
-  check('Liên Châu Cung: giãn cách đòn đánh hết nhanh hơn 20%', Math.abs(blue.attackCooldown - (1 - 0.5 * 1.2)) < 1e-6, `(${blue.attackCooldown})`);
+  const as = ITEM_BY_ID.bow.stats.attackSpeed;
+  check(`Liên Châu Cung: giãn cách đòn đánh hết nhanh hơn ${as * 100}%`, Math.abs(blue.attackCooldown - (1 - 0.5 * (1 + as))) < 1e-6, `(${blue.attackCooldown})`);
   red.gold = 10000; red.buyItem('cape');
   red.applyStun(1.0, null);
-  check('Bất Khuất Bào: bị choáng ngắn hơn 25%', Math.abs(red.status.stunTimer - 0.75) < 1e-6, `(${red.status.stunTimer})`);
+  const ten = ITEM_BY_ID.cape.stats.tenacity;
+  check(`Bất Khuất Bào: bị choáng ngắn hơn ${ten * 100}%`, Math.abs(red.status.stunTimer - (1 - ten)) < 1e-6, `(${red.status.stunTimer})`);
   red.applySlow(0.3, 2);
-  check('kháng khống chế giảm cả làm chậm', Math.abs(red.slowTimer - 1.5) < 1e-6);
+  check('kháng khống chế giảm cả làm chậm', Math.abs(red.slowTimer - 2 * (1 - ten)) < 1e-6);
   blue.buyItem('crystal');
-  check('Hồi Xuân Thạch: +6 hồi máu/giây', blue.health.regen === blue.baseHpRegen + 6);
+  check(`Hồi Xuân Thạch: +${ITEM_BY_ID.crystal.stats.hpRegen} hồi máu/giây`, blue.health.regen === blue.baseHpRegen + ITEM_BY_ID.crystal.stats.hpRegen);
   const g0 = blue.gold;
   blue.buyItem('coin');
   const g1 = blue.gold;
   world.update(10);
-  check('Chiêu Tài Phù: +1.5 vàng/giây', Math.abs(blue.gold - g1 - (GOLD.perSecond + 1.5) * 10) < 0.01, `(+${(blue.gold - g1).toFixed(1)})`);
+  const gps = ITEM_BY_ID.coin.stats.goldPerSec;
+  check(`Chiêu Tài Phù: +${gps} vàng/giây`, Math.abs(blue.gold - g1 - (GOLD.perSecond + gps) * 10) < 0.01, `(+${(blue.gold - g1).toFixed(1)})`);
 }
 {
   // Bot mua danh sách có món trùng (Pháp Sư: 2 Pháp Trượng)

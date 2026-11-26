@@ -392,6 +392,17 @@
 ### 48. Sảnh luyện tập: vàng vô hạn
 - Người dùng: ở sảnh cho tiền vô hạn để thử build đồ. `character.infiniteGold` (chỉ bật ở sảnh): mua không cần / không trừ vàng, bỏ đồ không cộng vàng, vẫn tối đa 4 ô; giao diện hiện "💰 ∞". Trận vs bot / qua mạng không đổi. `test_skills` 541/541.
 
+### 49. Giảm sức mạnh đồ (người dùng giao toàn quyền)
+- Người dùng: lên đồ mạnh quá. Đo: bot chỉ mua 3-4 món nên trong giả lập đồ ít tác động (trận 6.0 -> 5.7 phút); chỗ quá mạnh là **dồn trùng** (thử được ở sảnh vàng vô hạn). Tìm bộ 4 món mạnh nhất (mọi tổ hợp kể cả trùng):
+  | | Trước | Sau |
+  |---|---|---|
+  | Đánh thường | x3.10 (Phượng Hoàng + 3 Lôi Đình) | **x2.24** |
+  | Chiêu | x3.00 (4 Đế Vương Quan) | **x1.99** |
+  | Độ trâu (máu / (1 - giáp)) | x4.10 (4 Long Lân Giáp) | **x2.28** |
+- Đã làm: (1) **giới hạn mọi chỉ số** khi dồn đồ (`BONUS_CAPS`): sát thương +30%, đánh thường +20%, chiêu +35%, chí mạng 50%, sát thương chí mạng +50%, tốc đánh +50%, giáp 35%, phản 30%, máu +1200, hút máu 20%, hồi chiêu 30%, kháng khống chế 50%, tốc chạy 25%...; (2) **giảm ~20%** 27 món mạnh (VD Phá Quân Kiếm 12 -> 10%, Đoạt Mệnh Liêm 20% chí mạng -> 15%, Huyền Thiết Giáp 450 -> 380 máu, Gai Vương Giáp phản 25 -> 18%, Pháp Trượng 15 -> 12%); (3) **chí mạng gốc** x1.75 -> **x1.6**. Bộ mạnh nhất giờ tốn ~4800-5200 vàng (một trận thường ~2500-3000).
+- Bot đấu bot (8 trận/cặp): Thường - trận 7.1 phút; Khó - trận 5.7 phút; thứ hạng gần như cũ (Ma Quân, Hộ Vệ đầu; Pháp Sư, Vạn Thú cuối ở mức Thường).
+- `test_skills` **545/545** (4 test mới: giới hạn dồn đồ; bỏ số cứng trong test đồ), `test_online` 63/63.
+
 ### Việc có thể làm tiếp
 - Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).
 - **CHẾ ĐỘ 2v2 (đã bàn 26/11/2026, để làm sau)**. Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi).
