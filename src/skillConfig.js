@@ -801,7 +801,7 @@ export const CHAMPIONS = {
     id: 'golem',
     name: 'Bàn Thạch',
     title: 'Thạch Giáp Hộ Vệ',
-    role: 'Đỡ đòn · rất trâu, khống chế diện rộng',
+    role: 'Đỡ đòn · Hỗ trợ · rất trâu, cõng đồng đội, khống chế diện rộng',
     color: '#c9a27a',
     kit: GOLEM_SKILLS,
     basic: { name: 'Thạch Quyền', desc: 'Đấm đá chậm nhưng đau' },
