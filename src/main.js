@@ -79,6 +79,17 @@ function saveDevice(id) {
 }
 let DEVICE = params.get('device') || loadSavedDevice() || detectDevice();
 if (DEVICE !== 'mobile') DEVICE = 'pc';
+
+// --- CHẤT LƯỢNG ĐỒ HOẠ: 'high' | 'low' (mặc định: điện thoại Thấp, máy tính Cao) ---
+// Thấp: tắt bóng đổ, độ nét 1x (màn điện thoại thường 3x -> vẽ ít điểm ảnh hơn ~9 lần), tắt khử răng cưa.
+function loadSavedQuality() {
+  try { return localStorage.getItem('lifeArena.quality'); } catch { return null; }
+}
+function saveQuality(id) {
+  try { localStorage.setItem('lifeArena.quality', id); } catch { /* bỏ qua */ }
+}
+let QUALITY = params.get('quality') || loadSavedQuality() || (DEVICE === 'mobile' ? 'low' : 'high');
+if (QUALITY !== 'low') QUALITY = 'high';
 document.body.classList.toggle('device-mobile', DEVICE === 'mobile');
 
 function gotoMode(mode, champId = CHAMP_ID) {
@@ -109,10 +120,11 @@ const scene = new THREE.Scene();
 // Màn hình ảo: điện thoại cầm dọc thì cả game xoay ngang (viewport.w/h là kích thước nằm ngang)
 viewport.update(DEVICE === 'mobile');
 const camera = new THREE.PerspectiveCamera(CAMERA_FOV, viewport.w / viewport.h, 0.1, 500);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// Khử răng cưa chỉ chọn được lúc tạo renderer -> đổi chất lượng giữa chừng thì lần tải trang sau mới có hiệu lực
+const renderer = new THREE.WebGLRenderer({ antialias: QUALITY === 'high', powerPreference: 'high-performance' });
 renderer.setSize(viewport.w, viewport.h);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
+renderer.setPixelRatio(QUALITY === 'low' ? 1 : Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = QUALITY === 'high';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
@@ -210,6 +222,7 @@ window.__character = character;
 window.__enemy = enemy;
 window.__bot = bot;
 window.__world = world;
+window.__renderer = renderer;
 window.__match = match;
 window.__spawner = spawner;
 window.__vfx = vfx;
@@ -343,6 +356,29 @@ document.querySelectorAll('.device-btn').forEach(btn => {
   btn.classList.toggle('selected', btn.dataset.device === DEVICE);
   btn.addEventListener('click', (e) => { e.stopPropagation(); setDevice(btn.dataset.device); });
 });
+// Chọn chất lượng đồ hoạ (sảnh hoặc nút trong trận) - đổi ngay, không cần tải lại
+function setQuality(id) {
+  QUALITY = id === 'low' ? 'low' : 'high';
+  saveQuality(QUALITY);
+  renderer.setPixelRatio(QUALITY === 'low' ? 1 : Math.min(window.devicePixelRatio, 2));
+  handleResize();
+  const shadows = QUALITY === 'high';
+  if (renderer.shadowMap.enabled !== shadows) {
+    renderer.shadowMap.enabled = shadows;
+    // Vật liệu phải biên dịch lại để bật / tắt bóng đổ
+    scene.traverse(o => {
+      if (!o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
+    });
+  }
+  document.querySelectorAll('.quality-btn').forEach(b => b.classList.toggle('selected', b.dataset.quality === QUALITY));
+  setText($('quality-toggle'), `⚙ Đồ hoạ: ${QUALITY === 'low' ? 'Thấp' : 'Cao'}`);
+}
+document.querySelectorAll('.quality-btn').forEach(btn => {
+  btn.addEventListener('click', (e) => { e.stopPropagation(); setQuality(btn.dataset.quality); });
+});
+$('quality-toggle')?.addEventListener('click', (e) => { e.stopPropagation(); setQuality(QUALITY === 'low' ? 'high' : 'low'); });
+setQuality(QUALITY);
 // Điện thoại không có phím H: chạm vào ô trạng thái để ẩn/hiện bảng hướng dẫn
 $('status-pill')?.addEventListener('click', () => { if (mobile.enabled) guideOverlay?.classList.toggle('hidden'); });
 $('go-restart')?.addEventListener('click', () => window.location.reload());
@@ -711,7 +747,8 @@ if (IS_ONLINE) {
       hostSync = new HostSync({
         world, match, spawner, towers, healthPacks, projectiles, vfx,
         champs: { blue: character, red: enemy },
-        send: (m) => matchNet.send(m)
+        send: (m) => matchNet.send(m),
+        backlog: () => matchNet.backlog
       });
       showNetOverlay(`Phòng ${ROOM}`, 'Đang chờ bạn của bạn vào trận...', true);
       const remoteName = enemy.name;

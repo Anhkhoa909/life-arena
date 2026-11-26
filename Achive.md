@@ -354,8 +354,15 @@
 - Bot đấu bot (8 trận/cặp): **Thường 10% → 25%**, **Khó 25% → 44%**.
 - `test_skills` **489/489**, `test_online` **51/51**, build OK, Edge headless không lỗi JS.
 
+### 43. Chất lượng đồ hoạ Cao / Thấp + sửa ping lên tới 40 giây
+- **Đồ hoạ**: hàng "Đồ hoạ: Cao / Thấp" ở sảnh + nút "⚙ Đồ hoạ" trong trận (cạnh Về sảnh), đổi ngay, lưu `lifeArena.quality` (hoặc `?quality=low`). Mặc định: điện thoại **Thấp**, máy tính **Cao**. Thấp = tắt bóng đổ, độ nét 1x (màn điện thoại 3x -> vẽ ít điểm ảnh hơn ~9 lần), tắt khử răng cưa (khử răng cưa chỉ đổi được khi tải lại trang).
+- **Ping 40000 ms** (người dùng thấy khi chơi qua mạng): kênh dữ liệu "chắc chắn, đúng thứ tự" + chủ phòng gửi ảnh chụp liên tục -> mạng chậm không gửi kịp thì hàng chờ dồn mãi, mọi thứ sau đó (ping, chiêu, ảnh chụp) trễ theo hàng chục giây. Sửa: hàng chờ > 32KB (`dataChannel.bufferedAmount`) thì **bỏ ảnh chụp lần đó** (chỉ cần cái mới nhất), sự kiện vẫn gửi; kênh chuyển sang định dạng **JSON** (nhẹ máy hơn định dạng nhị phân mặc định của PeerJS).
+- Chưa xử lý: chủ phòng chuyển tab / thu nhỏ trình duyệt thì trận dừng (trình duyệt ngừng vẽ tab ẩn).
+- `test_online` **56/56** (5 test mới), `test_skills` 489/489, build OK, Edge headless bấm nút đổi chất lượng không lỗi.
+
 ### Việc có thể làm tiếp
 - Vạn Thú: chơi thử thật lần 2.
+- Chơi qua mạng sau khi sửa ping: xem còn trễ không (2 máy khác mạng).
 - Ma Quân bot Khó vẫn thắng 98% sau 3 lần giảm → có thể do bot Khó chơi combo quá chuẩn (phản xạ nhanh, choáng X gần như chắc trúng) hơn là chỉ số; cần chơi thật để so.
 - Ma Quân: bot Khó thắng **100%** sau khi thêm bất tử ở C → quá mạnh. Hướng giảm: bất tử ngắn lại (4 → 2s), giảm số lần gặm khi Huyết Cuồng (3 → 2), hoặc C hồi lâu hơn.
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.

@@ -17,6 +17,9 @@ import { Minion } from './minion.js';
 
 const SNAPSHOT_RATE = 20;   // ảnh chụp mỗi giây
 const INPUT_RATE = 30;      // gửi thao tác di chuyển mỗi giây (khi có thay đổi thì gửi ngay)
+// Hàng chờ gửi đang ứ quá chừng này byte (mạng chậm không gửi kịp) thì BỎ ảnh chụp lần này.
+// Ảnh chụp chỉ cần cái mới nhất; để dồn thì mọi thứ sau nó (kể cả ping, sự kiện) trễ theo - từng đo được ping 40 giây.
+const MAX_BACKLOG = 32 * 1024;
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -68,8 +71,10 @@ function champState(c, opp) {
 // ========================================================
 export class HostSync {
   // send(msg): gửi sang máy khách · champs: { blue, red } · remote: tướng do máy khách điều khiển (phe Đỏ)
-  constructor({ world, match, spawner, towers, healthPacks, projectiles, champs, send, vfx }) {
-    Object.assign(this, { world, match, spawner, towers, healthPacks, projectiles, champs, send, vfx });
+  // backlog(): số byte đang chờ gửi trên kênh (không có thì coi như 0)
+  constructor({ world, match, spawner, towers, healthPacks, projectiles, champs, send, vfx, backlog = null }) {
+    Object.assign(this, { world, match, spawner, towers, healthPacks, projectiles, champs, send, vfx, backlog });
+    this.skipped = 0; // số ảnh chụp đã bỏ vì mạng ứ (để kiểm thử / theo dõi)
     this.remote = champs.red;
     this.events = [];
     this.snapTimer = 0;
@@ -236,6 +241,11 @@ export class HostSync {
     this.flush();
     this.snapTimer -= dt;
     if (this.snapTimer <= 0) {
+      if ((this.backlog?.() ?? 0) > MAX_BACKLOG) {
+        this.skipped++;
+        this.snapTimer = 0; // mạng ứ: bỏ lần này, khung hình sau thử lại
+        return;
+      }
       this.snapTimer = 1 / SNAPSHOT_RATE;
       this.send(this.snapshot());
     }

@@ -136,7 +136,8 @@ export class NetRoom {
     this.peer = peer;
     let failed = false;
     peer.on('open', () => {
-      const conn = peer.connect(ID_PREFIX + code, { reliable: true });
+      // JSON: nhẹ máy hơn định dạng nhị phân mặc định (gói nhỏ, gửi 20 lần/giây)
+      const conn = peer.connect(ID_PREFIX + code, { reliable: true, serialization: 'json' });
       this.attach(conn);
       // Không có phản hồi trong 10 giây: coi như không vào được
       setTimeout(() => {
@@ -191,6 +192,11 @@ export class NetRoom {
 
   send(msg) {
     if (this.connected) this.conn.send(msg);
+  }
+
+  // Số byte đang chờ gửi trên kênh dữ liệu (mạng chậm thì tăng dần)
+  get backlog() {
+    return this.conn?.dataChannel?.bufferedAmount ?? 0;
   }
 
   startPing() {

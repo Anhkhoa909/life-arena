@@ -280,6 +280,34 @@ for (const id of IDS) {
   }
 }
 
+console.log('\n[Mạng] Mạng ứ: bỏ ảnh chụp, không dồn hàng chờ');
+{
+  const H = side('brawler', 'mage');
+  const sent = [];
+  let backlog = 0;
+  const host = new HostSync({
+    world: H.world, match: H.match, spawner: H.spawner, towers: H.towers, healthPacks: H.healthPacks,
+    projectiles: H.projectiles, champs: { blue: H.blue, red: H.red }, vfx: null,
+    send: (m) => sent.push(m), backlog: () => backlog
+  });
+  const run = (sec) => { for (let t = 0; t < sec; t += 1 / 60) host.update(1 / 60); };
+  run(1);
+  const normal = sent.filter(m => m.t === 's').length;
+  check('mạng bình thường: 15-20 ảnh chụp mỗi giây', normal >= 14 && normal <= 21, `(${normal})`);
+  sent.length = 0;
+  backlog = 200 * 1024;
+  host.emit({ e: 'fx', w: 'blue', a: 'punch', f: 0, o: [0, 0] });
+  run(1);
+  check('mạng ứ: không gửi ảnh chụp nào', sent.filter(m => m.t === 's').length === 0 && host.skipped > 0);
+  check('mạng ứ: sự kiện (tung chiêu...) vẫn gửi', sent.some(m => m.t === 'ev'));
+  backlog = 0;
+  sent.length = 0;
+  run(0.1);
+  check('hết ứ: gửi ảnh chụp lại ngay', sent.some(m => m.t === 's'));
+  const size = JSON.stringify(host.snapshot()).length;
+  check('ảnh chụp nhỏ (< 4KB)', size < 4096, `(${size} byte)`);
+}
+
 console.log('\n[Mạng] Trạng thái phụ');
 {
   // Choáng: Đấu Sĩ chủ phòng Gầm Thét -> khách bị choáng, không ra đòn được
