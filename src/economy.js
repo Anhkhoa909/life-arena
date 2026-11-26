@@ -77,6 +77,43 @@ export function scaleDamage(amount, source, target) {
   return amount * (1 + (s?.damage || 0)) * (1 - armor);
 }
 
+// GHÉP ĐỒ: mua `id` khi đang có `items` -> { cost, consume } (cost: vàng phải trả, consume: vị trí ô bị dùng làm nguyên liệu).
+// Nguyên liệu lồng nhiều tầng: thiếu món vừa nhưng có nguyên liệu của nó thì dùng luôn nguyên liệu đó
+// (VD có Ưng Nhãn Kính + 2 Đoản Đao, mua Phượng Hoàng Vũ = Đoạt Mệnh Liêm(Ưng Nhãn + Đoản Đao) + Đoản Đao).
+export function planPurchase(items, id) {
+  const it = ITEM_BY_ID[id];
+  if (!it) return null;
+  const left = items.map((x, i) => ({ id: x, i }));
+  const consume = [];
+  let value = 0;
+  const take = (cid) => {
+    const k = left.findIndex(e => e.id === cid);
+    if (k >= 0) {
+      consume.push(left[k].i);
+      value += ITEM_BY_ID[cid]?.price || 0;
+      left.splice(k, 1);
+      return;
+    }
+    for (const g of ITEM_BY_ID[cid]?.from || []) take(g);
+  };
+  for (const c of it.from || []) take(c);
+  return { cost: it.price - value, consume };
+}
+
+// Các món còn thiếu để có `id` (từ món đó xuống nguyên liệu, theo thứ tự trên xuống) - bot dùng để mua dần
+export function missingParts(items, id) {
+  const left = [...items];
+  const out = [];
+  const need = (cid) => {
+    const k = left.indexOf(cid);
+    if (k >= 0) { left.splice(k, 1); return; }
+    out.push(cid);
+    for (const g of ITEM_BY_ID[cid]?.from || []) need(g);
+  };
+  need(id);
+  return out;
+}
+
 function dist(a, b) {
   const dx = a.x - b.x, dz = a.z - b.z;
   return Math.sqrt(dx * dx + dz * dz);

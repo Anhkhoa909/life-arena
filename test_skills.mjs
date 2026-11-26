@@ -2597,6 +2597,62 @@ console.log('\n[Vàng] Mua trùng món & chỉ số mới');
   check('vàng vô hạn: bỏ đồ không cộng vàng', blue.sellItem(0) && blue.gold === 0 && blue.items.length === 3);
 }
 
+console.log('\n[Vàng] Ghép đồ');
+{
+  const { ITEMS, ITEM_BUILDS_INTO, BOT_BUILDS } = await import('./src/skillConfig.js');
+  const { planPurchase } = await import('./src/economy.js');
+  const cheap = ITEMS.filter(i => !i.from);
+  check(`món rẻ nào cũng dùng để ghép được món lớn (${cheap.length} món)`, cheap.every(i => ITEM_BUILDS_INTO[i.id].length > 0), `(thừa: ${cheap.filter(i => !ITEM_BUILDS_INTO[i.id].length).map(i => i.id)})`);
+  check('món ghép không rẻ hơn tổng nguyên liệu', ITEMS.filter(i => i.from).every(i => i.price >= i.from.reduce((s, id) => s + ITEM_BY_ID[id].price, 0)));
+  check('công thức chỉ dùng món có thật', ITEMS.every(i => (i.from || []).every(id => ITEM_BY_ID[id])));
+  // Danh sách đồ của bot: món sau không ghép mất món cuối đã liệt kê trước đó
+  const parts = (id) => (ITEM_BY_ID[id].from || []).flatMap(c => [c, ...parts(c)]);
+  check('danh sách đồ bot không tự ghép mất món đã liệt kê', Object.values(BOT_BUILDS).every(b => b.every((id, k) => !parts(id).some(p => b.slice(0, k).includes(p)))));
+
+  const { blue } = arena();
+  blue.gold = 10000;
+  blue.buyItem('dagger');
+  blue.buyItem('dagger');
+  check('có 2 Đoản Đao: Phá Quân Kiếm chỉ trả phí ghép', blue.buyCost('sword') === ITEM_BY_ID.sword.price - 2 * ITEM_BY_ID.dagger.price);
+  const g0 = blue.gold;
+  blue.buyItem('sword');
+  check('ghép: nguyên liệu biến mất, còn 1 ô', blue.items.join() === 'sword' && g0 - blue.gold === ITEM_BY_ID.sword.price - 2 * ITEM_BY_ID.dagger.price);
+  check('chỉ số đúng món ghép (không cộng nguyên liệu nữa)', Math.abs(blue.bonus.damage - ITEM_BY_ID.sword.stats.damage) < 1e-9);
+  // Nguyên liệu lồng nhiều tầng: Phượng Hoàng Vũ = Đoạt Mệnh Liêm(Ưng Nhãn + Đoản Đao) + Đoản Đao
+  const { blue: b2 } = arena();
+  b2.gold = 10000;
+  ['lens', 'dagger', 'dagger'].forEach(id => b2.buyItem(id));
+  const plan = planPurchase(b2.items, 'phoenix');
+  check('ghép lồng: dùng cả nguyên liệu của món vừa', plan.consume.length === 3 && plan.cost === ITEM_BY_ID.phoenix.price - ITEM_BY_ID.lens.price - 2 * ITEM_BY_ID.dagger.price);
+  b2.buyItem('phoenix');
+  check('ghép lồng xong chỉ còn Phượng Hoàng Vũ', b2.items.join() === 'phoenix');
+  // Đủ 4 ô nhưng có nguyên liệu: vẫn ghép được (ghép xong còn chỗ)
+  const { blue: b3 } = arena();
+  b3.gold = 10000;
+  ['cloth', 'cloth', 'boots', 'sword'].forEach(id => b3.buyItem(id));
+  check('đủ 4 ô: mua món mới không được', b3.buyBlock('tome') !== null);
+  check('đủ 4 ô nhưng có nguyên liệu: ghép được', b3.buyItem('armor') && b3.items.length === 3);
+  // Không có nguyên liệu: mua thẳng giá đầy đủ
+  const { blue: b4 } = arena();
+  b4.gold = 2000;
+  check('không có nguyên liệu: mua thẳng giá đầy đủ', b4.buyCost('heart') === ITEM_BY_ID.heart.price && b4.buyItem('heart') && b4.gold === 2000 - ITEM_BY_ID.heart.price);
+}
+{
+  // Bot mua dần nguyên liệu khi chưa đủ vàng mua món lớn
+  const { BOT_BUILDS } = await import('./src/skillConfig.js');
+  const { world, blue, red } = arena();
+  red.position.set(0, 0, -60);
+  const bot = new BotController(blue, world, 'normal');
+  const target = BOT_BUILDS.brawler[0];
+  blue.gold = ITEM_BY_ID[target].price - 1;
+  bot.update(1.1, null);
+  check(`bot thiếu vàng mua ${target}: mua nguyên liệu trước`, blue.items.length === 1 && (ITEM_BY_ID[target].from || []).includes(blue.items[0]), `(${blue.items.join()})`);
+  blue.gold = 5000;
+  bot.update(1.1, null);
+  check('đủ vàng: ghép thành món lớn', blue.items[0] === target && blue.items.length === 1, `(${blue.items.join()})`);
+}
+
+
 console.log('\n[Vàng] Bot mua đồ');
 {
   const { world, blue, red } = arena();

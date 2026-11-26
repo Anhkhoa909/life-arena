@@ -6,7 +6,7 @@ import { VFXManager } from './vfx.js';
 import { InputManager } from './controls.js';
 import { SkillIndicatorManager } from './indicators.js';
 import { soundFX } from './audio.js';
-import { MAP, MATCH, ITEMS, ITEM_BY_ID, ITEM_CATEGORIES, GOLD } from './skillConfig.js';
+import { MAP, MATCH, ITEMS, ITEM_BY_ID, ITEM_CATEGORIES, ITEM_BUILDS_INTO, GOLD } from './skillConfig.js';
 import { World, Match } from './world.js';
 import { CrystalTower } from './tower.js';
 import { MinionSpawner } from './minion.js';
@@ -429,10 +429,18 @@ function renderEcon() {
   shopGrid.innerHTML = ITEMS.filter(it => shopCat === 'all' || it.cat === shopCat).map(it => {
     const owned = character.items.filter(id => id === it.id).length; // mua trùng được
     const block = character.buyBlock(it.id);
-    return `<button class="shop-item${owned ? ' owned' : ''}" data-id="${it.id}" ${block ? 'disabled' : ''} title="${block || 'Bấm để mua'}">
+    const cost = character.buyCost(it.id); // đã trừ nguyên liệu đang có
+    const icons = (ids) => ids.map(id => `<span title="${ITEM_BY_ID[id].name}">${ITEM_BY_ID[id].icon}</span>`).join(' ');
+    // Công thức: món ghép hiện nguyên liệu; nguyên liệu hiện các món ghép được từ nó
+    const recipe = it.from
+      ? `<span class="si-recipe">Ghép: ${icons(it.from)}</span>`
+      : (ITEM_BUILDS_INTO[it.id]?.length ? `<span class="si-recipe">Dùng ghép: ${icons(ITEM_BUILDS_INTO[it.id])}</span>` : '');
+    const price = cost < it.price ? `💰 ${cost} <s class="si-old">${it.price}</s>` : `💰 ${it.price}`;
+    return `<button class="shop-item${owned ? ' owned' : ''}${cost < it.price ? ' discount' : ''}" data-id="${it.id}" ${block ? 'disabled' : ''} title="${block || (cost < it.price ? 'Có nguyên liệu: bấm để ghép' : 'Bấm để mua')}">
       <span class="si-top"><span class="si-icon">${it.icon}</span>${it.name}${owned ? `<span class="si-count">x${owned}</span>` : ''}</span>
       <span class="si-desc">${it.desc}</span>
-      <span class="si-price">💰 ${it.price}</span>
+      ${recipe}
+      <span class="si-price">${price}</span>
     </button>`;
   }).join('');
   shopOwned.innerHTML = character.items.length

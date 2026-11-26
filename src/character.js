@@ -6,7 +6,7 @@ import { UnitStatus } from './status.js';
 import { horizontalDistance } from './world.js';
 import { box, stdMat, addFace, addBoots } from './modelParts.js';
 import { circleHazard } from './hazards.js';
-import { itemBonus, itemHit, EMPTY_BONUS } from './economy.js';
+import { itemBonus, itemHit, EMPTY_BONUS, planPurchase } from './economy.js';
 import { GOLD, ITEM_BY_ID } from './skillConfig.js';
 
 // Bảng màu theo phe
@@ -404,16 +404,25 @@ export class RobloxCharacter {
   // --- TRANG BỊ ---
   // Lý do không mua được (null: mua được)
   buyBlock(id) {
-    const it = ITEM_BY_ID[id];
-    if (!it) return 'Không có món này';
-    if (this.items.length >= GOLD.maxItems) return `Đã đủ ${GOLD.maxItems} món`;
-    if (!this.infiniteGold && this.gold < it.price) return 'Không đủ vàng';
+    const plan = planPurchase(this.items, id);
+    if (!plan) return 'Không có món này';
+    if (this.items.length - plan.consume.length >= GOLD.maxItems) return `Đã đủ ${GOLD.maxItems} món`;
+    if (!this.infiniteGold && this.gold < plan.cost) return 'Không đủ vàng';
     return null;
   }
 
+  // Giá phải trả để mua `id` lúc này (đã trừ nguyên liệu đang có)
+  buyCost(id) {
+    return planPurchase(this.items, id)?.cost ?? Infinity;
+  }
+
+  // Mua: nguyên liệu đang có (nếu là công thức ghép) biến mất, chỉ trả phần còn thiếu
   buyItem(id) {
     if (this.isPuppet || this.buyBlock(id)) return false;
-    if (!this.infiniteGold) this.gold -= ITEM_BY_ID[id].price;
+    const plan = planPurchase(this.items, id);
+    if (!this.infiniteGold) this.gold -= plan.cost;
+    const used = new Set(plan.consume);
+    this.items = this.items.filter((_, i) => !used.has(i));
     this.items.push(id);
     this.applyItems();
     return true;

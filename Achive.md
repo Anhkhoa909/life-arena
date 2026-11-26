@@ -418,6 +418,18 @@
 - Bot: phi giáo siêu xa ngay khi có (trước đây chỉ phi lần 2 khi đối thủ cách > 3m, mà vừa tốc biến tới thì đứng sát -> bỏ phí).
 - Bot đấu bot Khó: 13% -> **19%**. `test_skills` **549/549** (2 test mới), `test_online` 63/63.
 
+## Ngày 27/11/2026
+
+### 53. Ghép đồ: món rẻ là nguyên liệu của món lớn
+- Người dùng: món rẻ phải cần thiết để lên món lớn, không món nào thừa.
+- Cây đồ 3 bậc (`ITEMS[].from`): 11 món rẻ (nguyên liệu) -> 15 món vừa -> 9 món đắt. Món rẻ nào cũng ghép được ít nhất 1 món (VD Đoản Đao x2 -> Phá Quân Kiếm; Ưng Nhãn Kính + Đoản Đao -> Đoạt Mệnh Liêm; Đoạt Mệnh Liêm + Đoản Đao -> Phượng Hoàng Vũ; Pháp Trượng + Chiêu Tài Phù -> Đế Vương Quan).
+- Mua món lớn khi có nguyên liệu (`planPurchase()` trong economy.js): nguyên liệu biến mất, chỉ trả **giá - giá nguyên liệu**; lồng nhiều tầng (thiếu món vừa nhưng có nguyên liệu của nó cũng dùng được); đủ 4 ô vẫn ghép được nếu ghép xong còn chỗ. Không có nguyên liệu thì mua thẳng giá đầy đủ. Giá món = tổng nguyên liệu + phí ghép (0-300).
+- Chỉnh để ghép không bao giờ lỗ: Phượng Hoàng Vũ chí mạng 10 -> 15%, Nhật Thực Pháp Ấn chiêu 12 -> 15%, Cuồng Huyết Đao hút máu 5 -> 8% (+200 máu), Phong Thần Đao sát thương 8 -> 10%; Lôi Đình Kiếm 1200 -> 1250 vàng (= nguyên liệu).
+- Cửa hàng: món ghép hiện "Ghép: 🔪 🔪", nguyên liệu hiện "Dùng ghép: 🗡️ 🏹…"; có nguyên liệu thì giá hiện số phải trả + gạch giá gốc, viền xanh.
+- Bot: `BOT_BUILDS` = danh sách MÓN CUỐI; bot mua món to nhất mua được trong cây (`missingParts()`), thiếu vàng thì mua nguyên liệu rồi ghép dần.
+- Bot đấu bot (8 trận/cặp): Thường - Hộ Vệ 71%, Tiễn Nữ 69%, Ma Quân 65%, Pháp Sư 33%, Bạo Quân 29%, Vạn Thú 25%, Đấu Sĩ 21%; Khó - Ma Quân 100%, Hộ Vệ 60%, Vạn Thú 52%, Đấu Sĩ 42%, Tiễn Nữ 33%, Pháp Sư 27%, Bạo Quân 13%.
+- `test_skills` **563/563** (14 test mới), `test_online` 63/63, build OK, Edge headless cửa hàng hiện công thức & giá ghép đúng.
+
 ### Việc có thể làm tiếp
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).
 - Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).

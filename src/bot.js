@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, BOT_BUILDS, ITEM_BY_ID, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
+import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, BOT_BUILDS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
+import { missingParts } from './economy.js';
 
 // ========================================================
 // BOT ĐIỀU KHIỂN TƯỚNG ĐỐI THỦ (cả 5 tướng)
@@ -56,14 +57,23 @@ export class BotController {
     this.shopTimer = 1.0;
   }
 
-  // Mua đồ theo danh sách dựng sẵn của tướng (có thể trùng món): đang có N món thì mua món thứ N+1, chưa đủ vàng thì để dành
+  // Mua đồ theo danh sách MÓN CUỐI của tướng (BOT_BUILDS): món cuối đầu tiên chưa có là mục tiêu.
+  // Đủ vàng thì mua thẳng (dùng nguyên liệu đang có); chưa đủ thì mua nguyên liệu to nhất mua được -> ghép dần.
   updateShopping(dt) {
     this.shopTimer -= dt;
     if (this.shopTimer > 0) return;
     this.shopTimer = 1.0;
     const c = this.champ;
-    const next = (BOT_BUILDS[this.kind] || [])[c.items.length];
-    if (next && c.gold >= ITEM_BY_ID[next].price) c.buyItem(next);
+    const build = BOT_BUILDS[this.kind] || [];
+    const seen = {};
+    const target = build.find(id => {
+      seen[id] = (seen[id] || 0) + 1;
+      return c.items.filter(x => x === id).length < seen[id];
+    });
+    if (!target) return;
+    for (const id of missingParts(c.items, target)) {
+      if (!c.buyBlock(id)) { c.buyItem(id); return; }
+    }
   }
 
   // ---------- NÉ CHIÊU ----------
