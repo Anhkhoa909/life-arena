@@ -289,7 +289,7 @@ export const TYRANT_SKILLS = {
   // CHIÊU 1: PHI GIÁO - phi giáo bay thẳng, trúng kẻ địch đầu tiên thì tốc biến tới
   // và được phi thêm 1 lần nữa (trong recastWindow giây).
   Z: {
-    cooldown: 6.0,
+    cooldown: 5.0,        // 6 -> 5: áp sát thường xuyên hơn
     manaCost: 50,
     range: 15.0,          // quãng bay của giáo (13 -> 15 theo góp ý chơi thử)
     speed: 42.0,
@@ -318,7 +318,7 @@ export const TYRANT_SKILLS = {
   // Tia hình LOA: hẹp ở gần, toả rộng dần ra xa (ý tưởng người dùng: "bắn xa, siêu to").
   // Trong lúc nạp, kẻ địch đứng trong vệt báo bị chậm & không lướt được (người chơi thật né quá dễ).
   C: {
-    cooldown: 10.0,       // 14 -> 8 -> 10 (người dùng: giảm sức mạnh Bạo Quân)
+    cooldown: 8.0,        // 14 -> 8 -> 10 -> 8 (pháp sư bắn xa hơn, Bạo Quân bot Khó còn 4%)
     manaCost: 120,
     chargeTime: 1.0,      // thời gian nạp trước khi bắn
     length: 34.0,         // chiều dài tia (26 -> 34)
@@ -354,7 +354,7 @@ export const TYRANT_SKILLS = {
 
 // Chỉ số riêng của Bạo Quân: chạy nhanh gấp 1.5 lần, máu rất mỏng (đổi lấy bộ chiêu mạnh)
 export const TYRANT_STATS = {
-  maxHp: 2500,            // 2000 -> 2500: bot đấu bot chỉ thắng 24%
+  maxHp: 2700,            // 2000 -> 2500 -> 2700: chịu thêm vài phát khi lao vào pháp sư bắn xa
   maxMana: 450,
   manaRegen: 18,
   walkSpeed: CHAMPION.walkSpeed * 1.5,
