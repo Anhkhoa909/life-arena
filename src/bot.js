@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, BOT_BUILDS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
+import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, FLAME_SKILLS, BOT_BUILDS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { missingParts } from './economy.js';
 
@@ -17,6 +17,7 @@ import { missingParts } from './economy.js';
 // - Ma Quân: đóng Huyết Ấn, áp sát thì Nhiếp Hồn (choáng) rồi Huyết Ảnh Phệ gặm 2 lần,
 //   đối thủ chạy thì Huyết Ảnh Bộ đuổi theo
 // - Vạn Thú: thả diều bắn lông vũ, đại bàng làm tê liệt rồi gọi hydra quét; bị áp sát thì sói hất văng ra
+// - Hỏa Quyền: lao vào đấm, rồng lửa để quá nhiệt, xả nhiệt khi nóng / cuối quá nhiệt
 // - Không lao vào trụ địch trừ khi đối thủ gần chết (chỉ ở độ khó cho phép)
 // - Không có ai để đánh: dọn lính, hoặc đứng sau lính phe mình
 // Mọi chỉ số phản xạ / ngắm / combo lấy từ BOT_DIFFICULTY trong skillConfig.js.
@@ -193,7 +194,7 @@ export class BotController {
 
   // Chiêu thoát thân khi bị đuổi lúc rút lui (null: không có)
   get escapeKey() {
-    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C', vampire: 'X', beast: 'X' }[this.kind] ?? null;
+    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C', vampire: 'X', beast: 'X', flame: 'X' }[this.kind] ?? null;
   }
 
   // Chiêu dọn lính tụ đông: { key, radius, range } (null: chỉ đánh thường)
@@ -306,6 +307,7 @@ export class BotController {
         else if (this.kind === 'archer') this.fightArcher(opp, oppDist, vfx);
         else if (this.kind === 'vampire') this.fightVampire(opp, oppDist, vfx);
         else if (this.kind === 'beast') this.fightBeast(opp, oppDist, vfx);
+        else if (this.kind === 'flame') this.fightFlame(opp, oppDist, vfx);
         else this.fight(opp, oppDist, vfx);
         return;
       }
@@ -626,6 +628,36 @@ export class BotController {
       } else if (c.canCast('X') && dist <= K.X.range + 0.5 && c.mana.ratio > 0.5) {
         // Sói táp tới ~10m (tính cả thân mục tiêu): thả diều ở 9m vẫn táp được
         if (this.willCast()) cast = this.cast('X', this.aimAt(opp.position), vfx);
+      }
+      if (cast) this.skillGap = randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // ---------- HỎA QUYỀN ----------
+  // Lao vào (Z), rồng lửa (C) khi đã nóng / đối thủ yếu -> quá nhiệt đánh x2;
+  // Xả Nhiệt (X) khi nhiệt cao, hoặc cuối quá nhiệt / máu thấp để tắt quá nhiệt (dồn sát thương tối đa).
+  fightFlame(opp, dist, vfx) {
+    const c = this.champ;
+    const cfg = this.cfg;
+    const K = FLAME_SKILLS;
+    this.moveGoal = opp.position;
+    this.stopDistance = 2.6;
+    this.sprint = dist > 8;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      const aim = this.aimAt(opp.position);
+      const near = dist <= K.X.radius + (c.isOverheated ? 0.5 : -0.8); // quá nhiệt: xả cả khi đối thủ vừa bị đấm văng ra
+      // Đang quá nhiệt: xả khi sắp hết (dồn tối đa x2) / máu thấp / đối thủ sắp chết; chưa quá nhiệt: xả khi đã khá nóng
+      const ventNow = c.isOverheated ? (c.overheatTimer < 2.5 || c.health.ratio < 0.35 || opp.health.ratio < 0.3) : c.heat >= 55;
+      if (c.canCast('X') && near && ventNow) {
+        if (this.willCast(cfg.comboChance + 0.2)) cast = this.cast('X', null, vfx);
+      } else if (c.canCast('C') && dist <= K.C.length * 0.8 && !c.isOverheated && (c.heat >= 40 || opp.health.ratio < 0.5 || opp.isControlled)) {
+        if (this.willCast()) cast = this.cast('C', aim, vfx);
+      } else if (c.canCast('Z') && dist >= 4 && dist <= K.Z.range + 1) {
+        if (this.willCast()) cast = this.cast('Z', aim, vfx);
       }
       if (cast) this.skillGap = randRange(cfg.skillGap);
     }

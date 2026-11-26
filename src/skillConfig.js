@@ -87,7 +87,7 @@ export const BOT_DIFFICULTY = {
 export const DEFAULT_BOT_DIFFICULTY = 'normal';
 
 // Tướng bot được chọn ngẫu nhiên mỗi trận (cả 6 tướng đều có AI)
-export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast'];
+export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame'];
 
 // --- BẢN ĐỒ 1 ĐƯỜNG (đường chạy dọc trục Z) ---
 // Phe Xanh (người chơi) ở +Z, phe Đỏ (bot) ở -Z
@@ -652,6 +652,80 @@ export const BEAST_STATS = {
 };
 
 // ========================================================
+// TƯỚNG 8: VIÊM LONG QUYỀN SƯ (Hỏa Quyền) - đấu sĩ đấm lửa, thanh nhiệt (người dùng chọn, 27/11/2026)
+// Nhiệt tăng khi đánh trúng; >= nửa thanh thì đòn đánh đốt cháy; đầy thanh thì QUÁ NHIỆT:
+// sát thương x2 nhưng tự đốt máu. X xả nhiệt (an toàn), C đẩy thẳng lên quá nhiệt.
+// ========================================================
+export const FLAME_SKILLS = {
+  // CHIÊU 1: HỎA LONG XUNG - lao tới đấm lửa
+  Z: {
+    cooldown: 6.0,
+    manaCost: 50,
+    range: 8.0,           // quãng lao
+    dashTime: 0.2,
+    hitRadius: 2.2,       // trúng kẻ địch ở cuối cú lao trong bán kính này
+    damage: 300,
+    knockback: 14.0,
+    heat: 20
+  },
+
+  // CHIÊU 2: XẢ NHIỆT - nổ lửa quanh người, càng nhiều nhiệt càng đau, xả sạch nhiệt
+  X: {
+    cooldown: 7.0,
+    manaCost: 50,
+    radius: 5.5,
+    damage: 200,          // gốc
+    damagePerHeat: 4,     // + mỗi điểm nhiệt (đầy 100 nhiệt: 200 + 400 = 600)
+    slow: 0.3,
+    slowDuration: 1.5
+  },
+
+  // CHIÊU CUỐI: VIÊM LONG QUYỀN - rồng lửa bay thẳng, đốt cháy, đẩy nhiệt lên đầy -> quá nhiệt ngay
+  C: {
+    cooldown: 8.0,
+    manaCost: 100,
+    length: 14.0,
+    width: 3.2,
+    speed: 32.0,
+    damage: 450,          // C bật quá nhiệt trước khi rồng trúng -> thực tế x2 = 900
+    burnSeconds: 3.0
+  },
+
+  // ĐÁNH THƯỜNG (M1): đấm lửa
+  M1: {
+    reach: 4.5,
+    interval: 0.48,
+    damage: 190,
+    finisherDamage: 285
+  },
+
+  // NỘI TẠI: NHIỆT HUYẾT
+  PASSIVE: {
+    maxHeat: 100,
+    heatPerHit: 12,         // đánh thường trúng tướng / lính
+    heatPerSkill: 20,       // chiêu trúng
+    burnAt: 50,             // từ mức nhiệt này đòn đánh thường đốt cháy
+    burnDps: 40,            // đốt cháy: sát thương mỗi giây
+    burnSeconds: 2.0,
+    decayDelay: 3.0,        // không đánh trúng ai bấy lâu thì nhiệt nguội dần
+    decayPerSecond: 12,
+    overheatSeconds: 5.0,   // quá nhiệt kéo dài
+    overheatMultiplier: 2.0,
+    overheatSelfBurn: 0.03, // mỗi giây tự mất 3% máu tối đa khi quá nhiệt (không chết vì nó: dừng ở 1 máu)
+    cooldownSeconds: 3.0    // hết quá nhiệt: nguội 3s, không tăng nhiệt
+  }
+};
+
+// Chỉ số riêng: trâu vừa (đấu sĩ), chạy hơi nhanh
+export const FLAME_STATS = {
+  maxHp: 2800,
+  maxMana: 450,
+  manaRegen: 18,
+  walkSpeed: CHAMPION.walkSpeed * 1.05,
+  sprintSpeed: CHAMPION.sprintSpeed * 1.05
+};
+
+// ========================================================
 // VÀNG & TRANG BỊ (người dùng, 26/11/2026): đánh lính / hạ tướng kiếm vàng, mua đồ Ở BẤT CỨ ĐÂU.
 // Không bắt đánh đòn cuối: lính chết gần mình là có vàng; ai ra đòn cuối được thêm một ít.
 // Mua trùng món được (người dùng), tối đa 4 ô. Bán lại được 60% giá.
@@ -735,7 +809,8 @@ export const BOT_BUILDS = {
   golem: ['heart', 'cactus', 'mirror', 'cape'],
   archer: ['bow', 'phoenix', 'bloodgem', 'windblade'],
   vampire: ['boots', 'sword', 'heart', 'blade'],
-  beast: ['tome', 'crown', 'armor', 'eclipse']
+  beast: ['tome', 'crown', 'armor', 'eclipse'],
+  flame: ['boots', 'blade', 'heart', 'cape']
 };
 
 // ========================================================
@@ -857,6 +932,20 @@ export const CHAMPIONS = {
       Z: { name: 'Kim Bằng Kích', desc: `Đại bàng lao thẳng ${BEAST_SKILLS.Z.range}m: ${BEAST_SKILLS.Z.damage} sát thương diện rộng, tê liệt ${BEAST_SKILLS.Z.paralyze}s (vẫn đi được nhưng không đánh, không dùng chiêu)`, indicator: { type: 'line', length: BEAST_SKILLS.Z.range, width: BEAST_SKILLS.Z.hitRadius * 2 } },
       X: { name: 'Lang Nha Táp', desc: `Sói lao từ sau lưng lên táp ${BEAST_SKILLS.X.damage} sát thương, hất kẻ địch văng ra xa`, indicator: { type: 'line', length: BEAST_SKILLS.X.range, width: BEAST_SKILLS.X.hitRadius * 2 } },
       C: { name: 'Tam Đầu Long Diễm', desc: `3 đầu hydra phóng tia dài ${BEAST_SKILLS.C.length}m quét từ trái sang phải, mỗi tia ${BEAST_SKILLS.C.damage} sát thương. Đang phóng thì đứng yên`, indicator: { type: 'sector', length: BEAST_SKILLS.C.length, angle: BEAST_SKILLS.C.sweepAngle } }
+    }
+  },
+  flame: {
+    id: 'flame',
+    name: 'Hỏa Quyền',
+    title: 'Viêm Long Quyền Sư',
+    role: 'Đấu sĩ · đấm lửa, quá nhiệt',
+    color: '#ff7a2e',
+    kit: FLAME_SKILLS,
+    basic: { name: 'Hỏa Quyền', desc: `Đấm lửa. Nội tại Nhiệt Huyết: đánh trúng +${FLAME_SKILLS.PASSIVE.heatPerHit} nhiệt (chiêu +${FLAME_SKILLS.PASSIVE.heatPerSkill}); từ ${FLAME_SKILLS.PASSIVE.burnAt} nhiệt đòn đánh đốt cháy; đầy ${FLAME_SKILLS.PASSIVE.maxHeat} thì QUÁ NHIỆT ${FLAME_SKILLS.PASSIVE.overheatSeconds}s: sát thương x${FLAME_SKILLS.PASSIVE.overheatMultiplier} nhưng mỗi giây tự mất ${FLAME_SKILLS.PASSIVE.overheatSelfBurn * 100}% máu` },
+    skills: {
+      Z: { name: 'Hỏa Long Xung', desc: `Lao tới ${FLAME_SKILLS.Z.range}m đấm lửa ${FLAME_SKILLS.Z.damage} sát thương`, indicator: { type: 'line', length: FLAME_SKILLS.Z.range, width: FLAME_SKILLS.Z.hitRadius * 2 } },
+      X: { name: 'Xả Nhiệt', desc: `Nổ lửa quanh người: ${FLAME_SKILLS.X.damage} + ${FLAME_SKILLS.X.damagePerHeat}/điểm nhiệt (tối đa ${FLAME_SKILLS.X.damage + FLAME_SKILLS.X.damagePerHeat * FLAME_SKILLS.PASSIVE.maxHeat}), làm chậm; xả sạch nhiệt (đang quá nhiệt thì tắt quá nhiệt)`, indicator: { type: 'circle', radius: FLAME_SKILLS.X.radius } },
+      C: { name: 'Viêm Long Quyền', desc: `Rồng lửa bay thẳng ${FLAME_SKILLS.C.length}m: ${FLAME_SKILLS.C.damage} sát thương + đốt cháy; nhiệt lên đầy -> quá nhiệt ngay`, indicator: { type: 'line', length: FLAME_SKILLS.C.length, width: FLAME_SKILLS.C.width } }
     }
   }
 };

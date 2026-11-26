@@ -20,6 +20,7 @@ const { StoneGolem } = await import('./src/golem.js');
 const { WindArcher } = await import('./src/archer.js');
 const { BloodVampire } = await import('./src/vampire.js');
 const { BeastMage } = await import('./src/beast.js');
+const { FlameFist } = await import('./src/flame.js');
 const { World, Match } = await import('./src/world.js');
 const { CrystalTower } = await import('./src/tower.js');
 const { MinionSpawner } = await import('./src/minion.js');
@@ -37,7 +38,7 @@ function check(name, cond, detail = '') {
   else { failed++; console.log(`  ❌ ${name} ${detail}`); }
 }
 
-const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast'];
+const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame'];
 function create(scene, id, opts) {
   if (id === 'mage') return new EraserMage(scene, opts);
   if (id === 'tyrant') return new SunTyrant(scene, opts);
@@ -45,6 +46,7 @@ function create(scene, id, opts) {
   if (id === 'archer') return new WindArcher(scene, opts);
   if (id === 'vampire') return new BloodVampire(scene, opts);
   if (id === 'beast') return new BeastMage(scene, opts);
+  if (id === 'flame') return new FlameFist(scene, opts);
   return new RobloxCharacter(scene, opts);
 }
 
@@ -206,7 +208,8 @@ function visuals(c) {
     zone: !!c.zone, rains: c.rains?.length || 0, arrows: c.arrows?.length || 0,
     marks: c.totalMarks ?? 0, effects: c.effects?.length || 0,
     frenzy: !!c.inFrenzy, mark: !!c.markTarget,
-    eagles: c.eagles?.length || 0, wolves: c.wolves?.length || 0, hydra: !!c.hydra
+    eagles: c.eagles?.length || 0, wolves: c.wolves?.length || 0, hydra: !!c.hydra,
+    rush: !!c.rush, dragons: c.dragons?.length || 0
   };
 }
 // Chiêu -> dấu hiệu phải thấy trên con rối phía khách (v: lúc sau, b: ngay trước khi tung)
@@ -220,7 +223,9 @@ const EXPECT = {
   // Ma Quân: Z có khói tốc biến / dấu nanh, X vào Huyết Cuồng, C có Huyết Ấn
   vampire: { Z: (v, b) => v.effects > b.effects, X: v => v.frenzy, C: v => v.mark },
   // Vạn Thú: đại bàng bay, sói chạy, đầu hydra trồi lên
-  beast: { Z: v => v.eagles > 0, X: v => v.wolves > 0, C: v => v.hydra }
+  beast: { Z: v => v.eagles > 0, X: v => v.wolves > 0, C: v => v.hydra },
+  // Hỏa Quyền: lao đấm, nổ lửa (hiệu ứng), rồng lửa bay
+  flame: { Z: v => v.rush, X: (v, b) => v.effects > b.effects, C: v => v.dragons > 0 }
 };
 // Bước từng khung hình, đạt nếu thấy dấu hiệu ở bất kỳ khung nào trong `frames` khung
 function seen(L, c, test, before, frames = 12) {

@@ -1945,7 +1945,7 @@ console.log('\n[Trận] Bot Tiễn Nữ');
 }
 {
   const { BOT_CHAMPION_POOL } = await import('./src/skillConfig.js');
-  check('bot chọn ngẫu nhiên cả 7 tướng', ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast'].every(id => BOT_CHAMPION_POOL.includes(id)));
+  check('bot chọn ngẫu nhiên cả 8 tướng', ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame'].every(id => BOT_CHAMPION_POOL.includes(id)));
 }
 
 // ================= TƯỚNG 6: HẤP HUYẾT MA QUÂN =================
@@ -2359,6 +2359,150 @@ console.log('\n[Trận] Bot Vạn Thú');
   check('bot làm đối thủ tê liệt', paralyzed);
 }
 
+// ================= TƯỚNG 8: HỎA QUYỀN · VIÊM LONG QUYỀN SƯ =================
+const { FlameFist } = await import('./src/flame.js');
+const { FLAME_SKILLS, FLAME_STATS } = await import('./src/skillConfig.js');
+const FZ = FLAME_SKILLS.Z, FX = FLAME_SKILLS.X, FC = FLAME_SKILLS.C, FM = FLAME_SKILLS.M1, FP = FLAME_SKILLS.PASSIVE;
+function flameArena() {
+  const scene = new THREE.Scene();
+  const world = new World();
+  const fl = world.add(new FlameFist(scene, { team: 'blue', spawnPoint: new THREE.Vector3(0, 0, 0) }));
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red', spawnPoint: new THREE.Vector3(0, 0, -50) }));
+  fl.position.set(0, 0, 0);
+  return { scene, world, fl, foe };
+}
+const lost = (u) => u.health.max - u.health.current;
+const punchAt = (fl, foe, world) => {
+  fl.attackCooldown = 0; fl.isPunching = false; fl.castPoseTimer = 0;
+  fl.faceTowards(foe.position);
+  return fl.punch(null, world);
+};
+
+console.log('\n[Hỏa Quyền] Chỉ số & nội tại Nhiệt Huyết');
+{
+  const { world, fl, foe } = flameArena();
+  check(`máu ${FLAME_STATS.maxHp}`, fl.health.max === FLAME_STATS.maxHp);
+  check('mọi chiêu hồi ≤ 8s', ['Z', 'X', 'C'].every(k => FLAME_SKILLS[k].cooldown <= 8));
+  foe.position.set(0, 0, -2.5);
+  check('đấm trúng', punchAt(fl, foe, world));
+  check(`đánh trúng +${FP.heatPerHit} nhiệt`, fl.heat === FP.heatPerHit);
+  check('nhiệt thấp: chưa đốt cháy', fl.burns.length === 0);
+  fl.heat = FP.burnAt;
+  foe.position.set(0, 0, -2.5);
+  punchAt(fl, foe, world);
+  check(`từ ${FP.burnAt} nhiệt: đòn đánh đốt cháy`, fl.burns.length === 1);
+  const before = lost(foe);
+  runVamp(world, [fl], FP.burnSeconds + 0.1);
+  check(`đốt cháy ${FP.burnDps}/giây trong ${FP.burnSeconds}s`, Math.abs(lost(foe) - before - FP.burnDps * FP.burnSeconds) < 15, `(+${(lost(foe) - before).toFixed(0)})`);
+}
+{
+  const { world, fl, foe } = flameArena();
+  foe.position.set(0, 0, -2.5);
+  fl.heat = FP.maxHeat - 5;
+  punchAt(fl, foe, world);
+  check('đầy nhiệt: QUÁ NHIỆT', fl.isOverheated && fl.overheatTimer === FP.overheatSeconds);
+  const hp0 = foe.health.current;
+  runVamp(world, [fl], 0.6);
+  foe.health.current = foe.health.max; foe.position.set(0, 0, -2.5);
+  fl.comboIndex = 0;
+  punchAt(fl, foe, world);
+  check(`quá nhiệt: sát thương x${FP.overheatMultiplier}`, Math.abs(lost(foe) - FM.damage * FP.overheatMultiplier) < 1, `(mất ${lost(foe)})`);
+  foe.position.set(40, 0, 0);
+  const selfHp = fl.health.current;
+  runVamp(world, [fl], FP.overheatSeconds);
+  check(`quá nhiệt tự đốt ~${FP.overheatSelfBurn * 100}% máu/giây`, selfHp - fl.health.current > fl.health.max * FP.overheatSelfBurn * (FP.overheatSeconds - 1.2), `(mất ${(selfHp - fl.health.current).toFixed(0)})`);
+  check('hết quá nhiệt: nhiệt về 0, nguội', !fl.isOverheated && fl.heat === 0 && fl.coolTimer > 0);
+  fl.addHeat(30);
+  check('đang nguội: không tăng nhiệt', fl.heat === 0);
+  fl.health.current = 5; fl.startOverheat();
+  runVamp(world, [fl], 2);
+  check('quá nhiệt không tự giết mình (dừng ở 1 máu)', !fl.isDead && fl.health.current >= 1);
+}
+{
+  const { world, fl } = flameArena();
+  fl.heat = 60;
+  runVamp(world, [fl], FP.decayDelay + 1);
+  check(`không đánh trúng ai ${FP.decayDelay}s thì nguội dần`, fl.heat < 60 && fl.heat > 0, `(${fl.heat.toFixed(0)})`);
+}
+
+console.log('\n[Hỏa Quyền] Z - Hỏa Long Xung / X - Xả Nhiệt / C - Viêm Long Quyền');
+{
+  const { world, fl, foe } = flameArena();
+  foe.position.set(0, 0, -7);
+  check('lao được', fl.castSkill('Z', new THREE.Vector3(0, 0, -20), null, world, null));
+  runVamp(world, [fl, foe], FZ.dashTime + 0.1);
+  check(`lao tới ~${FZ.range}m`, Math.abs(fl.position.z + FZ.range) < 0.3, `(z: ${fl.position.z.toFixed(2)})`);
+  check(`trúng đường lao -${FZ.damage}`, Math.abs(lost(foe) - FZ.damage) < 6, `(mất ${lost(foe).toFixed(0)})`);
+  check(`chiêu trúng +${FZ.heat} nhiệt`, fl.heat === FZ.heat);
+}
+{
+  const { world, fl, foe } = flameArena();
+  foe.position.set(0, 0, -4);
+  fl.heat = 50;
+  check('xả nhiệt', fl.castSkill('X', null, null, world, null));
+  const want = FX.damage + FX.damagePerHeat * 50;
+  check(`càng nóng càng đau: 50 nhiệt -> ${want}`, Math.abs(lost(foe) - want) < 1, `(mất ${lost(foe)})`);
+  check('xả sạch nhiệt, làm chậm', fl.heat === 0 && foe.isSlowed);
+  const { world: w2, fl: f2, foe: o2 } = flameArena();
+  o2.position.set(0, 0, -4);
+  f2.startOverheat();
+  f2.castSkill('X', null, null, w2, null);
+  check(`đang quá nhiệt: xả tối đa x${FP.overheatMultiplier} rồi tắt quá nhiệt`, Math.abs(lost(o2) - (FX.damage + FX.damagePerHeat * FP.maxHeat) * FP.overheatMultiplier) < 1 && !f2.isOverheated && f2.coolTimer > 0, `(mất ${lost(o2)})`);
+}
+{
+  const { world, fl, foe } = flameArena();
+  foe.position.set(0, 0, -10);
+  check('tung rồng lửa', fl.castSkill('C', new THREE.Vector3(0, 0, -20), null, world, null));
+  check('vào quá nhiệt ngay', fl.isOverheated);
+  runVamp(world, [fl, foe], 0.6);
+  check(`rồng lửa trúng -${FC.damage * FP.overheatMultiplier} (bật quá nhiệt trước khi trúng)`, Math.abs(lost(foe) - FC.damage * FP.overheatMultiplier) < 90, `(mất ${lost(foe).toFixed(0)})`);
+  check('rồng lửa đốt cháy', fl.burns.some(b => b.target === foe));
+}
+
+console.log('\n[Trận] Bot Hỏa Quyền');
+{
+  const { scene, world, blue } = arena();
+  const red = world.add(new FlameFist(scene, { team: 'red' }));
+  const bot = new BotController(red, world, 'hard');
+  blue.position.set(0, 0, 0);
+  red.position.set(0, 0, -12);
+  const p = new ProjectileManager(new THREE.Scene());
+  let usedZ = false, usedX = false, usedC = false, over = false, minHp = Infinity, kills = 0;
+  tick(world, [blue, red], p, 25, (dt) => {
+    bot.update(dt, null);
+    minHp = Math.min(minHp, blue.isDead ? 0 : blue.health.current);
+    if (blue.isDead && blue.respawnTimer > CHAMPION.respawnTime - dt * 1.5) kills++;
+    if (red.cdZ > 0) usedZ = true;
+    if (red.cdX > 0) usedX = true;
+    if (red.cdC > 0) usedC = true;
+    if (red.isOverheated) over = true;
+  });
+  check('bot Hỏa Quyền gây sát thương', minHp < CHAMPION.maxHp - 1000, `(máu thấp nhất ${minHp.toFixed(0)})`);
+  check('bot dùng Z và C', usedZ && usedC, `(Z ${usedZ} C ${usedC})`);
+  check('bot vào quá nhiệt', over);
+}
+{
+  // Quyết định xả nhiệt (có kiểm soát): sắp hết quá nhiệt, đối thủ đứng sát -> bot xả nhiệt dồn sát thương
+  const { scene, world, blue } = arena();
+  const red = world.add(new FlameFist(scene, { team: 'red' }));
+  const bot = new BotController(red, world, 'hard');
+  blue.position.set(0, 0, 0); red.position.set(0, 0, -3);
+  red.startOverheat(); red.overheatTimer = 2.0;
+  bot.engaged = true; bot.reactTimer = 0; bot.skillGap = 0; bot.thinkTimer = 0;
+  bot.update(1 / 60, null);
+  check('bot xả nhiệt khi quá nhiệt sắp hết & đối thủ đứng sát', red.cdX > 0 && !red.isOverheated, `(cdX ${red.cdX})`);
+  // Chưa quá nhiệt nhưng đã nóng: cũng xả
+  const { scene: s2, world: w2, blue: b2 } = arena();
+  const r2 = w2.add(new FlameFist(s2, { team: 'red' }));
+  const bot2 = new BotController(r2, w2, 'hard');
+  b2.position.set(0, 0, 0); r2.position.set(0, 0, -3);
+  r2.heat = 70; r2.cdC = 5; // C đang hồi -> không ưu tiên rồng lửa
+  bot2.engaged = true; bot2.reactTimer = 0; bot2.skillGap = 0; bot2.thinkTimer = 0;
+  bot2.update(1 / 60, null);
+  check('bot xả nhiệt khi đã nóng (70 nhiệt)', r2.cdX > 0 && r2.heat === 0);
+}
+
+
 // ================= VÀNG & TRANG BỊ =================
 const { GOLD, ITEM_BY_ID, BOT_BUILDS } = await import('./src/skillConfig.js');
 console.log('\n[Vàng] Kiếm vàng');
@@ -2677,7 +2821,7 @@ console.log('\n[Chỉ báo] Dựng được vùng ngắm cho cả 7 tướng');
 {
   let ok = true;
   try {
-    for (const id of ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast']) {
+    for (const id of ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame']) {
       const ind = new SkillIndicatorManager(new THREE.Scene(), id);
       for (const k of ['Z', 'X', 'C']) {
         for (const recast of [false, true]) {

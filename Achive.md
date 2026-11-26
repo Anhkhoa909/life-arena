@@ -430,7 +430,20 @@
 - Bot đấu bot (8 trận/cặp): Thường - Hộ Vệ 71%, Tiễn Nữ 69%, Ma Quân 65%, Pháp Sư 33%, Bạo Quân 29%, Vạn Thú 25%, Đấu Sĩ 21%; Khó - Ma Quân 100%, Hộ Vệ 60%, Vạn Thú 52%, Đấu Sĩ 42%, Tiễn Nữ 33%, Pháp Sư 27%, Bạo Quân 13%.
 - `test_skills` **563/563** (14 test mới), `test_online` 63/63, build OK, Edge headless cửa hàng hiện công thức & giá ghép đúng.
 
+### 54. Tướng 8: Hỏa Quyền · Viêm Long Quyền Sư (đấu sĩ đấm lửa, người dùng chọn ý tưởng #5)
+- Đấu sĩ cận chiến **2800 máu**, chạy x1.05. File `src/flame.js` (`FlameFist`), số liệu `FLAME_SKILLS` / `FLAME_STATS`. Bàn Thạch đổi nhãn vai trò thành "Đỡ đòn · Hỗ trợ" (cõng đồng đội).
+- **Nội tại Nhiệt Huyết** (thanh 0-100, số nhiệt hiện ở góc ô X): đánh thường trúng +12, chiêu trúng +20; từ **50** nhiệt đòn đánh thường **đốt cháy** (40/giây, 2s); đầy **100** -> **QUÁ NHIỆT 5s: mọi sát thương x2**, mỗi giây tự mất 3% máu (không tự chết, dừng ở 1 máu); hết quá nhiệt: nhiệt về 0, **nguội 3s** (không tăng nhiệt); 3s không đánh trúng ai thì nguội dần.
+- **Z – Hỏa Long Xung** (6s): lao 8m, trúng mọi kẻ trên đường 300 + đẩy lùi.
+- **X – Xả Nhiệt** (7s): nổ lửa quanh 5.5m, **200 + 4/điểm nhiệt** (đầy 600, quá nhiệt x2 = 1200), làm chậm 30%; **xả sạch nhiệt**, đang quá nhiệt thì tắt quá nhiệt (vào nguội).
+- **C – Viêm Long Quyền** (8s): rồng lửa bay thẳng 14m, rộng 3.2m, **450** (bật quá nhiệt trước khi trúng -> thực tế 900) + đốt 3s; **nhiệt lên đầy -> quá nhiệt ngay**. Bản đầu 600 (thực tế 1200) quá mạnh -> 450.
+- Hình: tóc dựng như lửa, băng đô có đuôi, áo võ hở cổ, nắm đấm quấn băng sáng theo nhiệt; quá nhiệt có quầng lửa + tàn lửa bốc lên; rồng lửa cam đỏ 12 đốt có gai lưng (bản đầu dùng màu cộng sáng bị cháy trắng -> đổi màu đặc). Số sát thương đốt cháy màu cam.
+- Bot: lao vào (Z), rồng lửa khi đã nóng / đối thủ yếu, xả nhiệt khi nóng ≥ 55 hoặc quá nhiệt sắp hết / máu thấp. Đồ bot: Phong Hành Hài, Cuồng Huyết Đao, Huyết Long Tâm, Bất Khuất Bào.
+- Lỗi gặp khi làm: đặt biến `this.dash` cho cú lao đè mất hàm lướt né `dash()` của lớp gốc -> đổi thành `this.rush`.
+- Bot đấu bot (8 trận/cặp, 8 tướng): Hỏa Quyền **Thường 30%, Khó 29%**. Bạo Quân Thường 23%, Khó 13% (cuối).
+- `test_skills` **594/594** (31 test mới), `test_online` **65/65** (2 test mới), build OK, Edge headless đủ chiêu không lỗi JS.
+
 ### Việc có thể làm tiếp
+- Hỏa Quyền: chơi thử thật (bot ~30%).
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).
 - Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).
 - **CHẾ ĐỘ 2v2 (đã bàn 26/11/2026, để làm sau)**. Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi).
