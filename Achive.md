@@ -389,6 +389,9 @@
 - Bot đấu bot (8 trận/cặp): Thường - Hộ Vệ 77%, Ma Quân 73%, Tiễn Nữ 69%, Đấu Sĩ 44%, Bạo Quân 42%, Vạn Thú 21%, Pháp Sư 13%; Khó - Ma Quân 96%, Hộ Vệ 65%, Đấu Sĩ 50%, Tiễn Nữ 46%, Vạn Thú 46%, Bạo Quân 23%, Pháp Sư 17%.
 - `test_skills` **538/538** (19 test mới), `test_online` 63/63, build OK, Edge headless cửa hàng mới không lỗi.
 
+### 48. Sảnh luyện tập: vàng vô hạn
+- Người dùng: ở sảnh cho tiền vô hạn để thử build đồ. `character.infiniteGold` (chỉ bật ở sảnh): mua không cần / không trừ vàng, bỏ đồ không cộng vàng, vẫn tối đa 4 ô; giao diện hiện "💰 ∞". Trận vs bot / qua mạng không đổi. `test_skills` 541/541.
+
 ### Việc có thể làm tiếp
 - Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).
 - **CHẾ ĐỘ 2v2 (đã bàn 26/11/2026, để làm sau)**. Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi).
