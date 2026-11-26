@@ -33,6 +33,12 @@ fletchGeo.translate(0, 0, -0.95);
 const circleGeo = new THREE.CircleGeometry(1, 64);
 const ringGeo = new THREE.RingGeometry(0.94, 1, 64);
 const arcGeo = new THREE.RingGeometry(0.55, 0.62, 32, 1, 0, Math.PI * 0.6); // vệt gió cong
+// Lá (hình thoi dẹt) & đốm gió
+const leafShape = new THREE.Shape();
+leafShape.moveTo(0, -0.5); leafShape.quadraticCurveTo(0.32, 0, 0, 0.5); leafShape.quadraticCurveTo(-0.32, 0, 0, -0.5);
+const leafGeo = new THREE.ShapeGeometry(leafShape);
+const moteGeo = new THREE.SphereGeometry(1, 8, 6);
+const LEAF_COLORS = [0x5fd06a, 0x8ee86a, 0x3fae6a, 0xc8f27a];
 const SHARED_GEOS = new Set([shaftGeo, tipGeo, fletchGeo, circleGeo, ringGeo, arcGeo]);
 
 function glowMat(color, opacity) {
@@ -346,6 +352,8 @@ export class WindArcher extends RobloxCharacter {
     const from = a.mesh.position.clone();
     a.mesh.position.addScaledVector(a.dir, step);
     a.traveled += step;
+    a.trailCd = (a.trailCd ?? 0) - dt;
+    if (a.trailCd <= 0) { a.trailCd = 0.025; this.spawnWindMote(a.mesh.position.clone().addScaledVector(a.dir, -0.8), a.kind === 'crit' ? 0.26 : 0.16); }
 
     // Xét va chạm theo cả đoạn bay trong khung hình (FPS thấp tên bay xa mỗi khung -> không xuyên qua người)
     let hit = null;
@@ -366,6 +374,7 @@ export class WindArcher extends RobloxCharacter {
       if (!t.isDead) this.addMarks(t, 1);
       soundFX.playHitImpact(a.kind === 'crit');
       if (vfx) vfx.spawnHitSparks(a.mesh.position.clone());
+      this.spawnLeaves(a.mesh.position.clone(), a.kind === 'crit' ? 6 : 3, 1.6, 0.6);
       this.removeArrow(i);
       return;
     }
@@ -450,9 +459,33 @@ export class WindArcher extends RobloxCharacter {
       swirl.add(arc);
     }
     group.add(swirl);
+    // Lá bay vòng quanh vùng gió ở nhiều độ cao
+    const orbit = new THREE.Group();
+    for (let i = 0; i < 14; i++) {
+      const leaf = new THREE.Mesh(leafGeo, new THREE.MeshBasicMaterial({ color: LEAF_COLORS[i % LEAF_COLORS.length], transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+      const a = (i / 14) * Math.PI * 2;
+      const r = cfg.radius * (0.35 + (i % 4) * 0.18);
+      leaf.position.set(Math.sin(a) * r, 0.6 + (i % 5) * 0.7, Math.cos(a) * r);
+      leaf.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      leaf.scale.setScalar(1.1);
+      orbit.add(leaf);
+    }
+    group.add(orbit);
+    // 2 lớp xoáy gió trên cao
+    const upper = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const arc = new THREE.Mesh(arcGeo, glowMat(WIND, 0.35));
+      arc.rotation.x = -Math.PI / 2;
+      arc.rotation.z = (i / 4) * Math.PI * 2;
+      arc.scale.setScalar(cfg.radius * (0.4 + (i % 2) * 0.25));
+      arc.position.y = 1.5 + (i % 2) * 1.5;
+      upper.add(arc);
+    }
+    group.add(upper);
     this.scene.add(group);
 
-    this.zone = { center, timer: cfg.duration, group, floor, edge, swirl };
+    this.zone = { center, timer: cfg.duration, group, floor, edge, swirl, orbit, upper };
+    this.spawnLeaves(center.clone().setY(1), 10, cfg.radius * 0.6, 0.9);
     this.castPoseTimer = 0.15;
     this.spawnRingFlash(center.clone(), cfg.radius, 0.35);
     soundFX.playDash();
@@ -466,6 +499,9 @@ export class WindArcher extends RobloxCharacter {
     z.timer -= dt;
     if (z.timer <= 0) { this.removeZone(); return; }
     z.swirl.rotation.y += dt * 2.5;
+    z.orbit.rotation.y += dt * 1.8;
+    z.orbit.children.forEach((l, i) => { l.rotation.x += dt * 3; l.position.y += Math.sin(this.animTime * 3 + i) * 0.01; });
+    z.upper.rotation.y -= dt * 3.2;
     const blink = z.timer < 0.7 ? 0.5 + 0.5 * Math.sin(this.animTime * 30) : 1;
     z.floor.material.opacity = (0.1 + 0.05 * Math.sin(this.animTime * 5)) * blink;
     z.edge.material.opacity = 0.85 * blink;
@@ -490,6 +526,8 @@ export class WindArcher extends RobloxCharacter {
       const from = t.position.clone();
       t.takeDamage(this.dmg(cfg.damagePerArrow * n), 'skill', this);
       this.spawnReturningArrows(from, n);
+      this.spawnSoulChain(this.position, from, 0.35);
+      this.spawnLeaves(from.clone().setY(2.5), 4 + n, 1.8, 0.6);
       this.clearMarks(t);
       if (t.isDead) continue;
 
@@ -530,6 +568,7 @@ export class WindArcher extends RobloxCharacter {
         s.mesh.position.lerpVectors(s.start, end, k * k);
         s.mesh.lookAt(end.x, s.mesh.position.y, end.z);
         s.mesh.rotateY(Math.PI); // đuôi tên bay trước (bị giật ngược)
+        if (Math.random() < 0.5) this.spawnWindMote(s.mesh.position.clone(), 0.2, 0.2);
       }
     }, () => {
       for (const s of shots) this.scene.remove(s.mesh);
@@ -641,7 +680,16 @@ export class WindArcher extends RobloxCharacter {
     }
     this.addEffect(0.45, (k) => {
       const fall = Math.min(1, k / 0.55); // rơi trong ~0.25s rồi cắm lại trên đất
-      for (const d of drops) d.mesh.position.y = THREE.MathUtils.lerp(d.y0, 0.9, fall * fall);
+      for (const d of drops) {
+        d.mesh.position.y = THREE.MathUtils.lerp(d.y0, 0.9, fall * fall);
+        if (fall < 1 && Math.random() < 0.35) this.spawnWindMote(d.mesh.position.clone().setY(d.mesh.position.y + 1.2), 0.2, 0.18);
+        if (fall >= 1 && !d.landed) {
+          d.landed = true;
+          const g = d.mesh.position.clone().setY(0.3);
+          this.spawnWindMote(g, 0.6, 0.3);
+          if (Math.random() < 0.4) this.spawnLeaves(g, 2, 1.2, 0.5);
+        }
+      }
     }, () => {
       for (const d of drops) this.scene.remove(d.mesh);
     });
@@ -650,6 +698,72 @@ export class WindArcher extends RobloxCharacter {
   // ---------- HIỆU ỨNG ----------
   addEffect(duration, tick, dispose) {
     this.effects.push({ timer: 0, duration, tick, dispose });
+  }
+
+  // Lá xanh bay lả tả (bung ra từ pos)
+  spawnLeaves(pos, n = 6, spread = 2, life = 0.8) {
+    for (let i = 0; i < n; i++) {
+      const leaf = new THREE.Mesh(leafGeo, new THREE.MeshBasicMaterial({ color: LEAF_COLORS[i % LEAF_COLORS.length], transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
+      leaf.scale.setScalar(0.9 + Math.random() * 0.5);
+      leaf.position.copy(pos);
+      leaf.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      this.scene.add(leaf);
+      const a = Math.random() * Math.PI * 2;
+      const v = spread * (0.6 + Math.random() * 0.8);
+      const vx = Math.sin(a) * v, vz = Math.cos(a) * v, vy = 1.5 + Math.random() * 2;
+      const spin = (Math.random() - 0.5) * 0.4;
+      const p0 = pos.clone();
+      this.addEffect(life, (k) => {
+        leaf.position.set(p0.x + vx * k, p0.y + vy * k - 2.5 * k * k, p0.z + vz * k);
+        leaf.rotation.x += spin;
+        leaf.rotation.z += spin * 0.7;
+        leaf.material.opacity = 0.95 * (1 - k * k);
+      }, () => { this.scene.remove(leaf); leaf.material.dispose(); });
+    }
+  }
+
+  // Đốm gió mờ (vệt sau tên)
+  spawnWindMote(pos, size = 0.18, life = 0.22) {
+    const m = new THREE.Mesh(moteGeo, glowMat(WIND, 0.6));
+    m.position.copy(pos);
+    m.scale.setScalar(size);
+    this.scene.add(m);
+    this.addEffect(life, (k) => {
+      m.scale.setScalar(size * (1 - 0.6 * k));
+      m.material.opacity = 0.6 * (1 - k);
+    }, () => { this.scene.remove(m); m.material.dispose(); });
+  }
+
+  // Sợi xích hồn xanh nối 2 điểm (Câu Hồn Tiễn)
+  spawnSoulChain(from, to, duration = 0.3) {
+    const a = from.clone().setY(2.6), b = to.clone().setY(2.8);
+    const seg = b.clone().sub(a);
+    const len = Math.max(0.1, seg.length());
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1, 6), glowMat(WIND, 0.9));
+    beam.position.copy(a).addScaledVector(seg, 0.5);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), seg.clone().normalize());
+    beam.scale.y = len;
+    this.scene.add(beam);
+    // Các mắt xích sáng chạy dọc sợi
+    const links = [];
+    for (let i = 0; i < 6; i++) {
+      const l = new THREE.Mesh(moteGeo, glowMat(0xffffff, 0.9));
+      l.scale.setScalar(0.22);
+      this.scene.add(l);
+      links.push(l);
+    }
+    this.addEffect(duration, (k) => {
+      beam.material.opacity = 0.9 * (1 - k);
+      beam.scale.x = beam.scale.z = 1 + Math.sin(k * 30) * 0.3;
+      links.forEach((l, i) => {
+        const t = ((i / links.length) + k * 2) % 1; // chạy từ mục tiêu về tay
+        l.position.lerpVectors(a, b, 1 - t);
+        l.material.opacity = 0.9 * (1 - k);
+      });
+    }, () => {
+      this.scene.remove(beam); beam.geometry.dispose(); beam.material.dispose();
+      for (const l of links) { this.scene.remove(l); l.material.dispose(); }
+    });
   }
 
   spawnRingFlash(pos, radius, duration) {
