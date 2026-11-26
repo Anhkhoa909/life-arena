@@ -25,7 +25,7 @@ export const CHAMPION = {
 
 // --- LUẬT TRẬN 1v1 ---
 export const MATCH = {
-  deathsToLose: 7         // ai chết đủ số mạng này trước là thua
+  deathsToLose: 8         // ai chết đủ số mạng này trước là thua (7 -> 8: có đồ nên trận dài hơn chút)
 };
 
 // --- ĐỘ KHÓ CỦA BOT ---
@@ -640,6 +640,52 @@ export const BEAST_STATS = {
   maxHp: 2500,            // 2200 -> 2500 (ngang Hư Thanh; bản đầu bot chỉ thắng 4-6%)
   maxMana: 600,
   manaRegen: 22
+};
+
+// ========================================================
+// VÀNG & TRANG BỊ (người dùng, 26/11/2026): đánh lính / hạ tướng kiếm vàng, mua đồ Ở BẤT CỨ ĐÂU.
+// Không bắt đánh đòn cuối: lính chết gần mình là có vàng; ai ra đòn cuối được thêm một ít.
+// Mỗi món chỉ mua 1 lần (không gom 4 kiếm), tối đa 4 ô. Bán lại được 60% giá.
+// ========================================================
+export const GOLD = {
+  start: 300,             // vàng đầu trận
+  perSecond: 3,           // vàng tự tăng mỗi giây (người bị ép vẫn mua được đồ)
+  minion: { melee: 22, ranged: 16 },
+  shareRange: 14,         // lính chết cách tướng địch trong khoảng này thì tướng đó có vàng
+  lastHit: 8,             // thêm cho người ra đòn cuối
+  kill: 150,              // hạ tướng địch
+  streakBounty: 40,       // tướng đang chuỗi hạ liên tiếp: mỗi mạng chuỗi +40 cho người hạ được nó
+  maxStreakBounty: 4,
+  assistRange: 20,        // tướng bị trụ / lính / suối kết liễu: tướng địch trong khoảng này vẫn nhận vàng hạ gục
+  tower: 200,             // phá trụ: mọi tướng phe phá được
+  sellRatio: 0.6,
+  maxItems: 4
+};
+
+// Chỉ số đồ (cộng dồn giữa các món khác nhau):
+//   damage: +% sát thương gây ra · armor: -% sát thương nhận vào · hp: +máu tối đa
+//   speed: +% tốc chạy · cdr: -% hồi chiêu · lifesteal: hồi % sát thương gây ra · mana / manaRegen
+export const ITEMS = [
+  { id: 'sword', name: 'Phá Quân Kiếm', icon: '🗡️', price: 750, stats: { damage: 0.12 }, desc: '+12% sát thương' },
+  { id: 'armor', name: 'Huyền Thiết Giáp', icon: '🛡️', price: 700, stats: { hp: 450 }, desc: '+450 máu' },
+  { id: 'mirror', name: 'Hộ Tâm Kính', icon: '🪞', price: 750, stats: { armor: 0.12 }, desc: 'Giảm 12% sát thương nhận vào' },
+  { id: 'boots', name: 'Phong Hành Hài', icon: '👢', price: 500, stats: { speed: 0.12 }, desc: '+12% tốc chạy' },
+  { id: 'tome', name: 'Thiên Cơ Thư', icon: '📜', price: 800, stats: { cdr: 0.15 }, desc: 'Giảm 15% hồi chiêu' },
+  { id: 'bloodgem', name: 'Huyết Ngọc', icon: '🩸', price: 750, stats: { lifesteal: 0.1 }, desc: 'Hồi máu bằng 10% sát thương gây ra' },
+  { id: 'orb', name: 'Linh Lực Châu', icon: '🔮', price: 450, stats: { mana: 250, manaRegen: 8 }, desc: '+250 năng lượng, +8 hồi năng lượng/giây' },
+  { id: 'blade', name: 'Cuồng Huyết Đao', icon: '⚔️', price: 1100, stats: { damage: 0.08, lifesteal: 0.06, hp: 200 }, desc: '+8% sát thương, hút máu 6%, +200 máu' }
+];
+export const ITEM_BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
+
+// Bot mua đồ theo thứ tự này (đủ vàng món kế tiếp thì mua ngay)
+export const BOT_BUILDS = {
+  brawler: ['boots', 'armor', 'sword', 'mirror'],
+  mage: ['sword', 'tome', 'mirror', 'boots'],
+  tyrant: ['boots', 'sword', 'blade', 'mirror'],
+  golem: ['armor', 'mirror', 'boots', 'tome'],
+  archer: ['boots', 'sword', 'bloodgem', 'blade'],
+  vampire: ['boots', 'sword', 'armor', 'mirror'],
+  beast: ['sword', 'tome', 'armor', 'boots']
 };
 
 // ========================================================

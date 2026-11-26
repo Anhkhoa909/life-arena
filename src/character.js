@@ -6,6 +6,8 @@ import { UnitStatus } from './status.js';
 import { horizontalDistance } from './world.js';
 import { box, stdMat, addFace, addBoots } from './modelParts.js';
 import { circleHazard } from './hazards.js';
+import { itemBonus, scaleDamage, EMPTY_BONUS } from './economy.js';
+import { GOLD, ITEM_BY_ID } from './skillConfig.js';
 
 // Bảng màu theo phe
 // (sáng hơn bản đầu để không lẫn vào nền sàn tối)
@@ -110,6 +112,17 @@ export class RobloxCharacter {
       outOfCombatDelay: S.outOfCombatDelay
     });
     this.mana = new Vital({ max: S.maxMana, regen: S.manaRegen, regenWhenEmpty: true });
+    // Chỉ số gốc (đồ cộng thêm lên trên)
+    this.baseMaxHp = S.maxHp;
+    this.baseMaxMana = S.maxMana;
+    this.baseManaRegen = S.manaRegen;
+
+    // VÀNG & TRANG BỊ (economy.js): vàng do World.economy cộng; đồ mua ở bất cứ đâu
+    this.gold = GOLD.start;
+    this.items = [];           // id đồ đang có (tối đa GOLD.maxItems)
+    this.bonus = { ...EMPTY_BONUS };
+    this.killStreak = 0;       // số mạng hạ liên tiếp chưa chết (tiền thưởng cho ai hạ được mình)
+    this.onItems = null;       // () - giao diện vẽ lại ô đồ
     this.isDead = false;
     this.respawnTimer = 0;
 
@@ -270,7 +283,7 @@ export class RobloxCharacter {
     if (!this.isMoving || this.isDashing || this.isLeaping || this.isRoaring || this.isStomping ||
         this.isCharging || this.castPoseTimer > 0) return;
 
-    const speed = (sprint ? this.sprintSpeed : this.walkSpeed) * this.moveSpeedMultiplier * this.slowFactor;
+    const speed = (sprint ? this.sprintSpeed : this.walkSpeed) * this.moveSpeedMultiplier * this.slowFactor * (1 + (this.bonus?.speed || 0));
     this.position.x += moveDir.x * speed * dt;
     this.position.z += moveDir.z * speed * dt;
     this.facingAngle = Math.atan2(moveDir.x, moveDir.z);
@@ -380,15 +393,68 @@ export class RobloxCharacter {
     if (this.replaying) return true; // hồi chiêu / năng lượng do chủ phòng gửi sang
     if (!this.canCast(key)) return false;
     this.mana.spend(this.kit[key].manaCost);
-    if (key === 'Z') this.cdZ = this.cdZMax;
-    if (key === 'X') this.cdX = this.cdXMax;
-    if (key === 'C') this.cdC = this.cdCMax;
+    if (key === 'Z') this.cdZ = this.cdZMax * this.cooldownFactor;
+    if (key === 'X') this.cdX = this.cdXMax * this.cooldownFactor;
+    if (key === 'C') this.cdC = this.cdCMax * this.cooldownFactor;
     return true;
+  }
+
+  // --- TRANG BỊ ---
+  // Lý do không mua được (null: mua được)
+  buyBlock(id) {
+    const it = ITEM_BY_ID[id];
+    if (!it) return 'Không có món này';
+    if (this.items.includes(id)) return 'Đã có món này';
+    if (this.items.length >= GOLD.maxItems) return `Đã đủ ${GOLD.maxItems} món`;
+    if (this.gold < it.price) return 'Không đủ vàng';
+    return null;
+  }
+
+  buyItem(id) {
+    if (this.isPuppet || this.buyBlock(id)) return false;
+    this.gold -= ITEM_BY_ID[id].price;
+    this.items.push(id);
+    this.applyItems();
+    return true;
+  }
+
+  // Bán món ở ô `slot`: lấy lại 60% giá
+  sellItem(slot) {
+    if (this.isPuppet) return false;
+    const id = this.items[slot];
+    if (!id) return false;
+    this.items.splice(slot, 1);
+    this.gold += Math.floor(ITEM_BY_ID[id].price * GOLD.sellRatio);
+    this.applyItems();
+    return true;
+  }
+
+  // Tính lại chỉ số theo đồ. Máu / năng lượng tối đa tăng thì máu hiện tại tăng theo (như vừa được cộng thêm).
+  // keepCurrent: máy khách - máu / năng lượng hiện tại theo ảnh chụp của chủ phòng
+  applyItems(keepCurrent = false) {
+    this.bonus = itemBonus(this.items);
+    const fit = (vital, max) => {
+      const delta = max - vital.max;
+      vital.max = max;
+      if (!keepCurrent && delta > 0 && !this.isDead) vital.current += delta;
+      vital.current = Math.min(vital.current, max);
+      vital.trail = Math.min(Math.max(vital.trail, vital.current), max);
+    };
+    fit(this.health, this.baseMaxHp + this.bonus.hp);
+    fit(this.mana, this.baseMaxMana + this.bonus.mana);
+    this.mana.regen = this.baseManaRegen + this.bonus.manaRegen;
+    this.onItems?.();
+  }
+
+  // Hệ số hồi chiêu từ đồ (Thiên Cơ Thư)
+  get cooldownFactor() {
+    return 1 - (this.bonus?.cdr || 0);
   }
 
   // --- NHẬN SÁT THƯƠNG ---
   takeDamage(amount, kind = 'taken', source = null) {
     if (this.isDead || this.isPuppet) return 0;
+    amount = scaleDamage(amount, source, this); // trang bị: sát thương của người đánh, giáp của mình
     const actual = this.health.damage(amount);
     if (source) this.lastDamageSource = source;
     if (actual > 0) {
@@ -947,6 +1013,12 @@ export class RobloxCharacter {
       this.health.outOfCombatRegen = 0;
     }
     this.netTarget = s;
+    // Vàng & đồ theo chủ phòng (đồ đổi thì tính lại chỉ số trước khi nhận máu)
+    if (s.g !== undefined) this.gold = s.g;
+    if (s.it && s.it.join() !== this.items.join()) {
+      this.items = [...s.it];
+      this.applyItems(true);
+    }
     if (s.dead && !this.isDead) {
       this.isDead = true;
       this.isLeaping = this.isDashing = this.isPunching = false;

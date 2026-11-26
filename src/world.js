@@ -1,4 +1,5 @@
 import { MAP, MINION, FOUNTAIN } from './skillConfig.js';
+import { Economy, applyLifesteal } from './economy.js';
 
 // ========================================================
 // THẾ GIỚI TRẬN ĐẤU
@@ -36,6 +37,9 @@ export class World {
     // Callbacks cho UI / luật chơi
     this.onDamage = null; // (target, amount, kind, source)
     this.onDeath = null;  // (unit, killer)
+
+    // Vàng & trang bị (máy khách chơi qua mạng: tắt, theo chủ phòng)
+    this.economy = new Economy(this);
   }
 
   add(unit) {
@@ -98,10 +102,12 @@ export class World {
     if (source && source.isChampion && target.isChampion && source.team !== target.team) {
       source.aggroUntil = this.time + MINION.championAggroTime;
     }
+    if (!this.puppet) applyLifesteal(source, target, amount);
     if (this.onDamage) this.onDamage(target, amount, kind, source);
   }
 
   notifyDeath(unit, killer) {
+    this.economy?.onDeath(unit, killer);
     if (this.onDeath) this.onDeath(unit, killer);
   }
 
@@ -206,6 +212,7 @@ export class World {
       if (u.revealTimer > 0) u.revealTimer = Math.max(0, u.revealTimer - dt);
     }
     this.updateFountains(dt);
+    this.economy?.update(dt);
   }
 }
 

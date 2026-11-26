@@ -280,6 +280,31 @@ for (const id of IDS) {
   }
 }
 
+console.log('\n[Mạng] Vàng & mua đồ');
+{
+  const L = link('brawler', 'mage');
+  L.place(20, -20);
+  L.step(10);
+  check('khách thấy vàng của mình theo chủ phòng', Math.abs(L.G.red.gold - L.H.red.gold) <= 3, `(khách ${L.G.red.gold}, chủ ${Math.floor(L.H.red.gold)})`);
+  L.H.red.gold = 2000;
+  L.step(3);
+  const ok = L.G.red.buyItem('armor');
+  L.step(6);
+  check('khách mua đồ: chủ phòng áp dụng', ok && L.H.red.items.includes('armor') && L.H.red.health.max === L.H.red.baseMaxHp + 450, `(đồ chủ phòng: ${L.H.red.items.join()})`);
+  check('khách thấy đồ & máu tối đa mới của mình', L.G.red.items.join() === 'armor' && L.G.red.health.max === L.H.red.health.max);
+  check('khách thấy vàng đã trừ', Math.abs(L.G.red.gold - L.H.red.gold) <= 3 && L.G.red.gold < 2000 - 600);
+  L.G.red.sellItem(0);
+  L.step(6);
+  check('khách bán đồ: chủ phòng áp dụng, khách thấy', L.H.red.items.length === 0 && L.G.red.items.length === 0);
+  // Chủ phòng mua: khách thấy đồ của đối thủ
+  L.H.blue.gold = 2000;
+  L.H.blue.buyItem('sword');
+  L.step(6);
+  check('khách thấy đồ của chủ phòng', L.G.blue.items.join() === 'sword');
+  check('khách không tự mua được khi thiếu vàng', (L.G.red.gold = 0, !L.G.red.buyItem('tome')));
+}
+
+
 console.log('\n[Mạng] Mạng ứ: bỏ ảnh chụp, không dồn hàng chờ');
 {
   const H = side('brawler', 'mage');

@@ -370,7 +370,18 @@
 - Sửa lỗi cũ đi kèm: rời cửa sổ / chuyển tab thì **nhả hết phím & chuột** (`InputManager.releaseAll`) - trước đây đang giữ W mà chuyển tab thì nhân vật chạy mãi.
 - Kiểm tra thật bằng 2 tab Edge headless nối qua máy chủ PeerJS (kênh JSON mới chạy tốt): tab chủ phòng ẩn 3s -> trận chủ phòng +3.01s, khách +3.04s, không cảnh báo; đóng băng tab chủ phòng -> khách hiện cảnh báo sau ~3s, chủ phòng chạy lại thì cảnh báo tắt; không lỗi JS.
 
+### 46. Vàng & trang bị
+- Người dùng: đánh lính không để làm gì -> đánh lính được vàng mua đồ; **mua ở bất cứ đâu**, thua khi chết **8 mạng** (7 -> 8). Không bắt đánh đòn cuối (mình chọn, người dùng không phản đối).
+- **Vàng** (`GOLD`, `src/economy.js`): đầu trận 300; +3/giây; lính địch chết cách mình ≤ 14m: cận 22 / xa 16, ra đòn cuối +8; hạ tướng 150 + tiền thưởng chuỗi (mỗi mạng chuỗi của nạn nhân +40, tối đa 4); bị trụ / lính kết liễu thì tướng địch trong 20m vẫn nhận; phá trụ +200. Ước tính ~2500-3000 vàng/trận (3-4 món).
+- **8 món** (`ITEMS`), mỗi món 1 lần, tối đa 4 ô, bán lại 60%: Phá Quân Kiếm (+12% sát thương, 750), Huyền Thiết Giáp (+450 máu, 700), Hộ Tâm Kính (-12% sát thương nhận, 750), Phong Hành Hài (+12% tốc chạy, 500), Thiên Cơ Thư (-15% hồi chiêu, 800), Huyết Ngọc (hút máu 10%, 750), Linh Lực Châu (+250 năng lượng, +8 hồi/giây, 450), Cuồng Huyết Đao (+8% sát thương, hút 6%, +200 máu, 1100).
+- Tác dụng đặt ở chỗ dùng chung: `scaleDamage()` trong mọi `takeDamage` (tướng, lính, trụ, hình nhân, Ma Quân bất tử) -> đồ có tác dụng với mọi chiêu của mọi tướng; hút máu trong `World.notifyDamage`; hồi chiêu trong `beginCast`; tốc chạy trong `applyMovement`; máu / năng lượng trong `applyItems()`.
+- Giao diện: dòng "💰 vàng · 4 ô đồ · 🛒 Cửa hàng (B)" trên thanh máu; bảng cửa hàng (phím **B**, Esc đóng), bấm món để mua, bấm đồ đang có để bán. Số vàng sáng lên khi đủ tiền mua món rẻ nhất.
+- Bot mua đồ theo `BOT_BUILDS` (cả lúc đang chờ hồi sinh). Qua mạng: khách gửi lệnh mua / bán, chủ phòng quyết định; vàng & đồ 2 bên trong ảnh chụp.
+- Bot đấu bot (8 trận/cặp): Thường - Ma Quân 73%, Hộ Vệ 71%, Tiễn Nữ 63%, Bạo Quân 44%, Đấu Sĩ 42%, **Vạn Thú 10%, Pháp Sư 8%**; Khó - Ma Quân 96%, Hộ Vệ 67%, ..., Vạn Thú 38%, Bạo Quân 23%, Pháp Sư 19%. Hai pháp sư tụt ở mức Thường (đổi thứ tự đồ của bot không đổi kết quả) -> cần xem lại.
+- `test_skills` **519/519** (30 test mới), `test_online` **63/63** (7 test mới), build OK, Edge headless mở cửa hàng / mua / đóng không lỗi.
+
 ### Việc có thể làm tiếp
+- Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).
 - **CHẾ ĐỘ 2v2 (đã bàn 26/11/2026, để làm sau)**. Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi).
   - Bản đồ: giữ đường hiện tại (rộng 42m, dài ~180m), nới rộng một chút + thêm bụi cỏ đánh úp; không cần bản đồ mới.
   - Điều kiện thắng: giữ kiểu chết đủ số mạng (có thể 7 → ~10 mạng cho cả đội).

@@ -594,7 +594,7 @@ console.log('\n[Trận] Bot Pháp Sư');
     minDist = Math.min(minDist, Math.hypot(blue.position.x - red.position.x, blue.position.z - red.position.z));
   });
   check('bot Pháp Sư gây sát thương', blue.health.current < CHAMPION.maxHp, `(hp: ${blue.health.current.toFixed(0)})`);
-  check('bot Pháp Sư đã dùng chiêu', red.mana.current < MAGE_STATS.maxMana);
+  check('bot Pháp Sư đã dùng chiêu', red.mana.current < red.mana.max, `(mp ${red.mana.current.toFixed(0)}/${red.mana.max}, đồ: ${red.items.join()}, cd ${red.cdZ.toFixed(1)} ${red.cdX.toFixed(1)} ${red.cdC.toFixed(1)}, vàng ${red.gold.toFixed(0)})`);
   check('bot Pháp Sư giữ khoảng cách (không lao vào đấm)', minDist > 5, `(gần nhất: ${minDist.toFixed(1)}m)`);
 }
 {
@@ -2324,6 +2324,148 @@ console.log('\n[Trận] Bot Vạn Thú');
   check('bot dùng đủ Z, X, C', usedZ && usedX && usedC, `(Z ${usedZ} X ${usedX} C ${usedC})`);
   check('bot làm đối thủ tê liệt', paralyzed);
 }
+
+// ================= VÀNG & TRANG BỊ =================
+const { GOLD, ITEM_BY_ID, BOT_BUILDS } = await import('./src/skillConfig.js');
+console.log('\n[Vàng] Kiếm vàng');
+{
+  const { scene, world, blue, red } = arena();
+  blue.position.set(0, 0, 0); red.position.set(0, 0, -60);
+  check(`đầu trận ${GOLD.start} vàng`, blue.gold === GOLD.start && red.gold === GOLD.start);
+  world.update(10);
+  check(`tự tăng ${GOLD.perSecond} vàng/giây`, Math.abs(blue.gold - (GOLD.start + GOLD.perSecond * 10)) < 0.01, `(${blue.gold})`);
+  // Lính địch chết gần mình (không cần đánh đòn cuối)
+  const g0 = blue.gold;
+  const m = world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(5, 0, 0)));
+  m.takeDamage(99999, 'basic', null);
+  check(`lính cận chết gần mình: +${GOLD.minion.melee} (không cần đòn cuối)`, Math.abs(blue.gold - g0 - GOLD.minion.melee) < 0.01, `(+${blue.gold - g0})`);
+  const g1 = blue.gold;
+  const m2 = world.add(new Minion(scene, 'red', 'ranged', new THREE.Vector3(3, 0, 0)));
+  m2.takeDamage(99999, 'basic', blue);
+  check(`tự ra đòn cuối lính xa: +${GOLD.minion.ranged + GOLD.lastHit}`, Math.abs(blue.gold - g1 - GOLD.minion.ranged - GOLD.lastHit) < 0.01);
+  const g2 = blue.gold;
+  const far = world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(0, 0, -40)));
+  far.takeDamage(99999, 'basic', null);
+  check('lính chết ở xa: không có vàng', blue.gold === g2);
+  const own = world.add(new Minion(scene, 'blue', 'melee', new THREE.Vector3(2, 0, 0)));
+  own.takeDamage(99999, 'basic', null);
+  check('lính phe mình chết: không có vàng', blue.gold === g2);
+}
+{
+  const { blue, red } = arena();
+  blue.position.set(0, 0, 0); red.position.set(0, 0, -6);
+  const g0 = blue.gold;
+  red.takeDamage(99999, 'basic', blue);
+  check(`hạ tướng địch: +${GOLD.kill}`, blue.gold - g0 === GOLD.kill && blue.killStreak === 1);
+  // Tiền thưởng chuỗi: blue đang chuỗi 3 -> red hạ được blue thì thêm vàng
+  blue.killStreak = 3;
+  red.respawn(); red.position.set(0, 0, -6);
+  const r0 = red.gold;
+  blue.takeDamage(99999, 'basic', red);
+  check(`hạ tướng đang chuỗi 3: +${GOLD.kill + 3 * GOLD.streakBounty}`, red.gold - r0 === GOLD.kill + 3 * GOLD.streakBounty, `(+${red.gold - r0})`);
+  check('chết thì mất chuỗi', blue.killStreak === 0);
+  // Bị trụ / lính kết liễu: tướng địch đứng gần vẫn nhận vàng
+  blue.respawn(); blue.position.set(0, 0, 0); red.position.set(0, 0, -10);
+  const r1 = red.gold;
+  blue.takeDamage(99999, 'basic', null);
+  check('bị trụ / lính kết liễu: tướng địch gần đó vẫn nhận vàng hạ gục', red.gold - r1 === GOLD.kill);
+}
+{
+  // Máy khách chơi qua mạng: không tự cộng vàng
+  const { world, blue } = arena();
+  world.puppet = true;
+  const g0 = blue.gold;
+  world.update(5);
+  check('máy khách (con rối): vàng không tự tăng', blue.gold === g0);
+}
+
+console.log('\n[Vàng] Mua / bán đồ & tác dụng');
+{
+  const { world, blue, red } = arena();
+  blue.gold = 0;
+  check('không đủ vàng thì không mua được', !blue.buyItem('sword') && blue.buyBlock('sword') === 'Không đủ vàng');
+  blue.gold = 10000;
+  check('mua được', blue.buyItem('sword') && blue.items.includes('sword') && blue.gold === 10000 - ITEM_BY_ID.sword.price);
+  check('mỗi món chỉ 1 lần', !blue.buyItem('sword'));
+  // +12% sát thương: đấm thường
+  blue.position.set(0, 0, 0); red.position.set(0, 0, -2.5); blue.facingAngle = Math.PI;
+  blue.punch(null, world);
+  const want = SKILLS.M1.damage * (1 + ITEM_BY_ID.sword.stats.damage);
+  check(`Phá Quân Kiếm: đấm +${ITEM_BY_ID.sword.stats.damage * 100}% (${want})`, Math.abs(CHAMPION.maxHp - red.health.current - want) < 0.01, `(mất ${CHAMPION.maxHp - red.health.current})`);
+  // Giáp: giảm sát thương nhận
+  red.gold = 10000; red.buyItem('mirror');
+  const hp = red.health.current;
+  red.takeDamage(100, 'basic', null);
+  check(`Hộ Tâm Kính: nhận ít hơn ${ITEM_BY_ID.mirror.stats.armor * 100}%`, Math.abs(hp - red.health.current - 100 * (1 - ITEM_BY_ID.mirror.stats.armor)) < 0.01);
+  // Máu
+  const max0 = blue.health.max, cur0 = blue.health.current;
+  blue.buyItem('armor');
+  check(`Huyền Thiết Giáp: +${ITEM_BY_ID.armor.stats.hp} máu tối đa và máu hiện tại`, blue.health.max === max0 + ITEM_BY_ID.armor.stats.hp && blue.health.current === cur0 + ITEM_BY_ID.armor.stats.hp);
+  // Giảm hồi chiêu
+  blue.buyItem('tome');
+  blue.mana.refill(); blue.cdZ = 0;
+  blue.castSkill('Z', new THREE.Vector3(0, 0, -8), null, world, null);
+  check(`Thiên Cơ Thư: hồi chiêu -${ITEM_BY_ID.tome.stats.cdr * 100}%`, Math.abs(blue.cdZ - SKILLS.Z.cooldown * (1 - ITEM_BY_ID.tome.stats.cdr)) < 0.01, `(cd ${blue.cdZ})`);
+  check(`tối đa ${GOLD.maxItems} món`, blue.items.length === 3 && blue.buyItem('boots') && !blue.buyItem('orb') && blue.buyBlock('orb').startsWith('Đã đủ'));
+  // Bán lại 60%
+  const gs = blue.gold;
+  check('bán lại 60% giá', blue.sellItem(blue.items.indexOf('armor')) && blue.gold - gs === Math.floor(ITEM_BY_ID.armor.price * GOLD.sellRatio));
+  check('bán giáp thì máu tối đa về như cũ', blue.health.max === max0 && blue.health.current <= max0);
+}
+{
+  // Giày: chạy nhanh hơn
+  const { blue, red } = arena();
+  blue.position.set(0, 0, 0); red.position.set(10, 0, 0);
+  blue.applyMovement(new THREE.Vector3(0, 0, 1), true, false, 1);
+  red.gold = 10000; red.buyItem('boots');
+  red.applyMovement(new THREE.Vector3(0, 0, 1), true, false, 1);
+  check(`Phong Hành Hài: +${ITEM_BY_ID.boots.stats.speed * 100}% tốc chạy`, Math.abs(red.position.z / blue.position.z - (1 + ITEM_BY_ID.boots.stats.speed)) < 0.001);
+}
+{
+  // Hút máu
+  const { world, blue, red } = arena();
+  blue.gold = 10000; blue.buyItem('bloodgem');
+  blue.health.current = 1000;
+  red.takeDamage(500, 'skill', blue);
+  check(`Huyết Ngọc: hút ${ITEM_BY_ID.bloodgem.stats.lifesteal * 100}% sát thương gây ra`, Math.abs(blue.health.current - (1000 + 500 * ITEM_BY_ID.bloodgem.stats.lifesteal)) < 0.01, `(hp ${blue.health.current})`);
+  // Tướng có cách tính sát thương riêng cũng ăn đồ (Vạn Thú: đại bàng)
+  const { BeastMage } = await import('./src/beast.js');
+  const bm = world.add(new BeastMage(new THREE.Scene(), { team: 'blue' }));
+  bm.position.set(0, 0, 30); red.position.set(0, 0, 22); red.health.current = red.health.max;
+  bm.gold = 5000; bm.buyItem('sword');
+  bm.castSkill('Z', new THREE.Vector3(0, 0, 0), null, world, null);
+  for (let t = 0; t < 0.8; t += 1 / 60) bm.update(1 / 60, null, world, null);
+  const lost = red.health.max - red.health.current;
+  const wantZ = BEAST_SKILLS.Z.damage * (1 + ITEM_BY_ID.sword.stats.damage);
+  check(`đồ có tác dụng với chiêu của mọi tướng (đại bàng + kiếm = ${wantZ})`, Math.abs(lost - wantZ) < 15, `(mất ${lost.toFixed(0)})`);
+}
+{
+  // Mua đồ khi đang chết
+  const { blue } = arena();
+  blue.takeDamage(99999, 'basic', null);
+  blue.gold = 1000;
+  check('đang chờ hồi sinh vẫn mua được', blue.isDead && blue.buyItem('boots'));
+}
+
+console.log('\n[Vàng] Bot mua đồ');
+{
+  const { world, blue, red } = arena();
+  red.position.set(0, 0, -60);
+  const bot = new BotController(blue, world, 'normal');
+  blue.gold = 2000;
+  bot.update(1.1, null);
+  const build = BOT_BUILDS.brawler;
+  check('bot mua món đầu tiên trong danh sách', blue.items[0] === build[0], `(${blue.items.join()})`);
+  for (let i = 0; i < 5; i++) bot.update(1.1, null);
+  check('bot mua tiếp theo thứ tự khi đủ vàng', blue.items.join() === build.slice(0, blue.items.length).join() && blue.items.length >= 2, `(${blue.items.join()}, còn ${blue.gold})`);
+  blue.takeDamage(99999, 'basic', null);
+  blue.gold = 5000;
+  for (let i = 0; i < 6; i++) bot.update(1.1, null);
+  check('bot mua cả lúc đang chết, tối đa 4 món', blue.items.length === GOLD.maxItems);
+  check('mọi tướng có danh sách mua đồ hợp lệ', Object.values(BOT_BUILDS).every(b => b.length === GOLD.maxItems && b.every(id => ITEM_BY_ID[id])));
+}
+check(`thua khi chết ${MATCH.deathsToLose} mạng`, MATCH.deathsToLose === 8);
+
 
 console.log('\n[Chỉ báo] Dựng được vùng ngắm cho cả 7 tướng');
 {

@@ -62,6 +62,7 @@ function champState(c, opp) {
     st: !c.isDead && c.status.isStunned ? 1 : 0,
     rv: c.revealTimer > 0, slow: c.slowTimer > 0 ? c.slowRatio : 0,
     pz: c.isParalyzed ? 1 : 0,
+    g: Math.floor(c.gold ?? 0), it: c.items ?? [],
     ext: extState(c, opp)
   };
 }
@@ -184,6 +185,9 @@ export class HostSync {
   handle(msg) {
     const c = this.remote;
     if (msg.t === 'in') { this.input = msg; return; }
+    // Mua / bán đồ: được cả lúc đang chết (mua ở bất cứ đâu, bất cứ lúc nào)
+    if (msg.t === 'cmd' && msg.a === 'buy') { c.buyItem(msg.id); return; }
+    if (msg.t === 'cmd' && msg.a === 'sell') { c.sellItem(msg.slot); return; }
     if (msg.t !== 'cmd' || c.isDead) return;
     const w = this.world;
     if (msg.a === 'cast') {
@@ -311,6 +315,17 @@ export class GuestSync {
       c.dashCooldown = c.dashCooldownMax;
     };
     c.jump = () => this.send({ t: 'cmd', a: 'jump' });
+    // Mua / bán đồ: kiểm tra theo vàng & đồ chủ phòng gửi sang, chủ phòng quyết định
+    c.buyItem = (id) => {
+      if (c.buyBlock(id)) return false;
+      this.send({ t: 'cmd', a: 'buy', id });
+      return true;
+    };
+    c.sellItem = (slot) => {
+      if (!c.items[slot]) return false;
+      this.send({ t: 'cmd', a: 'sell', slot });
+      return true;
+    };
     if (c.setGathering) {
       c.setGathering = (on) => {
         on = !!on;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
+import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, BOT_BUILDS, ITEM_BY_ID, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 
 // ========================================================
@@ -53,6 +53,17 @@ export class BotController {
     this.dodgeRolls = new WeakMap();
     this.dodgeGoal = null;
     this.dodges = 0; // số lần đã bắt đầu né (để thống kê / test)
+    this.shopTimer = 1.0;
+  }
+
+  // Mua đồ theo danh sách dựng sẵn của tướng: món kế tiếp chưa có, đủ vàng thì mua (chưa đủ thì để dành)
+  updateShopping(dt) {
+    this.shopTimer -= dt;
+    if (this.shopTimer > 0) return;
+    this.shopTimer = 1.0;
+    const c = this.champ;
+    const next = (BOT_BUILDS[this.kind] || []).find(id => !c.items.includes(id) && ITEM_BY_ID[id]);
+    if (next && c.gold >= ITEM_BY_ID[next].price) c.buyItem(next);
   }
 
   // ---------- NÉ CHIÊU ----------
@@ -627,6 +638,7 @@ export class BotController {
 
   update(dt, vfx) {
     const c = this.champ;
+    if (this.enabled) this.updateShopping(dt); // mua đồ cả lúc đang chờ hồi sinh
     if (!this.enabled || c.isDead) {
       c.applyMovement(new THREE.Vector3(), false, false, dt);
       return;

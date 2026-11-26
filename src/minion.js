@@ -1,3 +1,4 @@
+import { scaleDamage } from './economy.js';
 import * as THREE from 'three';
 import { MINION, MAP } from './skillConfig.js';
 import { Vital } from './vitals.js';
@@ -117,6 +118,7 @@ export class Minion {
   // ---------- NHẬN SÁT THƯƠNG / KHỐNG CHẾ ----------
   takeDamage(amount, kind = 'basic', source = null) {
     if (this.isDead || this.world?.puppet) return 0; // máy khách chơi qua mạng: chủ phòng tính
+    amount = scaleDamage(amount, source, this); // trang bị của người đánh
     const actual = this.health.damage(amount);
     this.hitFlash = 0.12;
     this.body.material = this.flashMat;

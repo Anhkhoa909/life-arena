@@ -3,6 +3,7 @@ import { RobloxCharacter } from './character.js';
 import { VAMPIRE_SKILLS, VAMPIRE_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
+import { scaleDamage } from './economy.js';
 import { box, stdMat, addFace, addBoots, addCuffs } from './modelParts.js';
 
 // ========================================================
@@ -266,6 +267,7 @@ export class BloodVampire extends RobloxCharacter {
   takeDamage(amount, kind = 'taken', source = null) {
     if (!this.isUndying || this.isPuppet) return super.takeDamage(amount, kind, source);
     if (this.isDead) return 0;
+    amount = scaleDamage(amount, source, this); // trang bị (giáp của mình, sát thương của người đánh)
     const actual = this.health.damage(Math.min(amount, Math.max(0, this.health.current - 1)));
     if (source) this.lastDamageSource = source;
     if (amount > 0) {

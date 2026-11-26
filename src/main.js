@@ -6,7 +6,7 @@ import { VFXManager } from './vfx.js';
 import { InputManager } from './controls.js';
 import { SkillIndicatorManager } from './indicators.js';
 import { soundFX } from './audio.js';
-import { MAP, MATCH } from './skillConfig.js';
+import { MAP, MATCH, ITEMS, ITEM_BY_ID, GOLD } from './skillConfig.js';
 import { World, Match } from './world.js';
 import { CrystalTower } from './tower.js';
 import { MinionSpawner } from './minion.js';
@@ -379,6 +379,69 @@ document.querySelectorAll('.quality-btn').forEach(btn => {
 });
 $('quality-toggle')?.addEventListener('click', (e) => { e.stopPropagation(); setQuality(QUALITY === 'low' ? 'high' : 'low'); });
 setQuality(QUALITY);
+
+// ---------- VÀNG & CỬA HÀNG (mua ở bất cứ đâu, phím B) ----------
+const shopPanel = $('shop-panel');
+const shopGrid = $('shop-grid');
+const shopOwned = $('shop-owned');
+const itemSlotsEl = $('item-slots');
+let shopRenderKey = '';
+function isShopOpen() { return !!shopPanel?.classList.contains('show'); }
+function toggleShop(open = !isShopOpen()) {
+  shopPanel?.classList.toggle('show', open);
+  if (open) input.cancelAiming();
+  shopRenderKey = '';
+}
+// Vẽ lại khi vàng (làm tròn) / đồ thay đổi
+function renderEcon() {
+  const gold = Math.floor(character.gold ?? 0);
+  const key = `${gold}|${character.items.join()}|${isShopOpen()}`;
+  if (key === shopRenderKey) return;
+  shopRenderKey = key;
+  const cheapest = ITEMS.filter(it => !character.items.includes(it.id)).reduce((m, it) => Math.min(m, it.price), Infinity);
+  const gt = $('gold-text');
+  setText(gt, `💰 ${gold}`);
+  gt?.classList.toggle('can-buy', character.items.length < GOLD.maxItems && gold >= cheapest);
+  if (itemSlotsEl) {
+    itemSlotsEl.innerHTML = Array.from({ length: GOLD.maxItems }, (_, i) => {
+      const it = ITEM_BY_ID[character.items[i]];
+      return it ? `<div class="item-slot" title="${it.name}: ${it.desc}">${it.icon}</div>` : '<div class="item-slot empty"></div>';
+    }).join('');
+  }
+  if (!isShopOpen()) return;
+  setText($('shop-gold'), `💰 ${gold}`);
+  shopGrid.innerHTML = ITEMS.map(it => {
+    const owned = character.items.includes(it.id);
+    const block = character.buyBlock(it.id);
+    return `<button class="shop-item${owned ? ' owned' : ''}" data-id="${it.id}" ${block ? 'disabled' : ''} title="${block || 'Bấm để mua'}">
+      <span class="si-top"><span class="si-icon">${it.icon}</span>${it.name}</span>
+      <span class="si-desc">${it.desc}</span>
+      <span class="si-price">${owned ? 'Đã có' : `💰 ${it.price}`}</span>
+    </button>`;
+  }).join('');
+  shopOwned.innerHTML = character.items.length
+    ? character.items.map((id, i) => `<button class="owned-item" data-slot="${i}">${ITEM_BY_ID[id].icon} ${ITEM_BY_ID[id].name} · bán ${Math.floor(ITEM_BY_ID[id].price * GOLD.sellRatio)}</button>`).join('')
+    : '<span class="si-desc">Chưa có món nào</span>';
+}
+shopGrid?.addEventListener('click', (e) => {
+  const b = e.target.closest('.shop-item');
+  if (b && !b.disabled && character.buyItem(b.dataset.id)) { soundFX.playStunChime?.(); shopRenderKey = ''; }
+});
+shopOwned?.addEventListener('click', (e) => {
+  const b = e.target.closest('.owned-item');
+  if (b && character.sellItem(Number(b.dataset.slot))) shopRenderKey = '';
+});
+for (const el of [shopPanel, $('econ-bar')]) {
+  el?.addEventListener('mousedown', (e) => e.stopPropagation()); // bấm cửa hàng không tính là đánh thường
+  el?.addEventListener('pointerdown', (e) => e.stopPropagation());
+}
+$('shop-btn')?.addEventListener('click', (e) => { e.stopPropagation(); toggleShop(); });
+$('shop-close')?.addEventListener('click', (e) => { e.stopPropagation(); toggleShop(false); });
+window.addEventListener('keydown', (e) => {
+  if (e.target?.tagName === 'INPUT') return;
+  if (e.code === 'KeyB' && !e.repeat) toggleShop();
+  else if (e.code === 'Escape' && isShopOpen()) toggleShop(false);
+});
 // Điện thoại không có phím H: chạm vào ô trạng thái để ẩn/hiện bảng hướng dẫn
 $('status-pill')?.addEventListener('click', () => { if (mobile.enabled) guideOverlay?.classList.toggle('hidden'); });
 $('go-restart')?.addEventListener('click', () => window.location.reload());
@@ -620,7 +683,7 @@ if (enemy) hookHeal(enemy);
 const tip = $('guide-tip');
 if (tip) {
   tip.innerHTML = IS_MATCH
-    ? '🏆 <i>Ai chết 7 mạng trước sẽ thua. Đứng trong <b>bụi cỏ</b> để núp; ra đòn sẽ bị lộ. Trụ pha lê ưu tiên bắn lính, nhưng sẽ bắn bạn nếu bạn đánh tướng địch trong tầm trụ!</i>'
+    ? `🏆 <i>Ai chết ${MATCH.deathsToLose} mạng trước sẽ thua. Đánh lính, hạ tướng để kiếm <b>vàng</b>, bấm <b>B</b> mua đồ ở bất cứ đâu. Đứng trong <b>bụi cỏ</b> để núp; ra đòn sẽ bị lộ. Trụ pha lê ưu tiên bắn lính, nhưng sẽ bắn bạn nếu bạn đánh tướng địch trong tầm trụ!</i>`
     : '💡 <i>Hình nhân sẽ đánh trả khi bạn đứng gần (vòng đỏ). Lướt ra khỏi vòng, hoặc dùng X/C khống chế để ngắt đòn! Sẵn sàng thì bấm <b>VÀO TRẬN</b> để chọn tướng.</i>';
 }
 window.addEventListener('keydown', (e) => {
@@ -842,9 +905,9 @@ function formatTime(t) {
 
 // --- Skill Slots UI ---
 const slots = {
-  Z: { slot: $('slot-z'), overlay: $('cd-z'), text: $('cd-text-z'), max: () => character.cdZMax },
-  X: { slot: $('slot-x'), overlay: $('cd-x'), text: $('cd-text-x'), max: () => character.cdXMax },
-  C: { slot: $('slot-c'), overlay: $('cd-c'), text: $('cd-text-c'), max: () => character.cdCMax }
+  Z: { slot: $('slot-z'), overlay: $('cd-z'), text: $('cd-text-z'), max: () => character.cdZMax * (character.cooldownFactor ?? 1) },
+  X: { slot: $('slot-x'), overlay: $('cd-x'), text: $('cd-text-x'), max: () => character.cdXMax * (character.cooldownFactor ?? 1) },
+  C: { slot: $('slot-c'), overlay: $('cd-c'), text: $('cd-text-c'), max: () => character.cdCMax * (character.cooldownFactor ?? 1) }
 };
 const slotDash = $('slot-dash');
 const dashCdOverlay = $('dash-cd');
@@ -1073,6 +1136,7 @@ function animate() {
   }
 
   updateHotbar();
+  renderEcon();
 
   // FPS calculation
   frameCount++;

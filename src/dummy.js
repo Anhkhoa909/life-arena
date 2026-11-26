@@ -1,3 +1,4 @@
+import { scaleDamage } from './economy.js';
 import * as THREE from 'three';
 import { soundFX } from './audio.js';
 import { SKILLS, DUMMY } from './skillConfig.js';
@@ -159,6 +160,7 @@ export class TrainingDummy {
   // kind: 'basic' | 'crit' | 'skill' | 'ult' - quyết định kiểu số sát thương hiển thị
   takeDamage(amount, kind = 'basic', source = null) {
     if (this.isDead) return 0;
+    amount = scaleDamage(amount, source, this); // trang bị của người đánh
     const actual = this.health.damage(amount);
     this.flashHit();
 

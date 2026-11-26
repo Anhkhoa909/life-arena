@@ -1,3 +1,4 @@
+import { scaleDamage } from './economy.js';
 import * as THREE from 'three';
 import { TOWER } from './skillConfig.js';
 import { Vital } from './vitals.js';
@@ -104,6 +105,7 @@ export class CrystalTower {
 
   takeDamage(amount, kind = 'basic', source = null) {
     if (this.isDead || this.world?.puppet) return 0;
+    amount = scaleDamage(amount, source, this); // trang bị của người đánh
     const actual = this.health.damage(amount);
     this.flash = 0.1;
     if (actual > 0) this.world?.notifyDamage(this, amount, kind, source); // hiển thị toàn bộ sát thương
