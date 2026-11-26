@@ -331,36 +331,111 @@ export class BeastMage extends RobloxCharacter {
     }
   }
 
-  // ---------- Z: KIM BẰNG KÍCH - đại bàng ----------
+  // ---------- VÒNG PHÉP TRIỆU HỒI dưới chân (mỗi lần gọi linh thú) ----------
+  spawnSummonCircle(pos, color, duration = 0.6, radius = 2.6) {
+    const g = new THREE.Group();
+    g.position.set(pos.x, 0.07, pos.z);
+    const outer = new THREE.Mesh(ringGeo, glowMat(color, 0.9));
+    outer.rotation.x = -Math.PI / 2;
+    const inner = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 6), glowMat(color, 0.8));
+    inner.rotation.x = -Math.PI / 2;
+    const runes = new THREE.Group();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const r = part(runes, glowMat(color, 0.85), 0.1, 0.02, 0.32, Math.sin(a) * 0.78, 0, Math.cos(a) * 0.78);
+      r.rotation.y = a;
+    }
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(1, 32), solidMat(color, 0.12));
+    floor.rotation.x = -Math.PI / 2;
+    g.add(floor, outer, inner, runes);
+    this.scene.add(g);
+    this.addEffect(duration, (k) => {
+      const grow = Math.min(1, k * 5);
+      g.scale.setScalar(radius * (0.3 + 0.7 * grow));
+      runes.rotation.y += 0.08;
+      inner.rotation.z -= 0.06;
+      const fade = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
+      outer.material.opacity = 0.9 * fade;
+      inner.material.opacity = 0.8 * fade;
+      floor.material.opacity = 0.12 * fade;
+      runes.children.forEach(r => { r.material.opacity = 0.85 * fade; });
+    }, () => { this.scene.remove(g); disposeTree(g); });
+  }
+
+  // ---------- Z: KIM BẰNG KÍCH - đại bàng vàng khổng lồ ----------
   buildEagle() {
     const g = new THREE.Group();
-    const body = solidMat(0x7a4a1c);
-    const gold = solidMat(EAGLE_GOLD);
-    const white = solidMat(0xfaf6ea);
-    part(g, body, 0.9, 0.7, 2.0, 0, 0, 0);                 // thân
-    part(g, white, 0.75, 0.7, 0.7, 0, 0.25, 1.15);         // đầu trắng
-    part(g, gold, 0.3, 0.25, 0.55, 0, 0.15, 1.7);          // mỏ vàng
-    part(g, body, 0.9, 0.12, 0.8, 0, 0.05, -1.3);          // đuôi
+    const body = solidMat(0x5e3512);
+    const dark = solidMat(0x3b210a);
+    const white = solidMat(0xfbf7ea);
+    const beak = solidMat(0xffb81f);
+    const gold = glowMat(EAGLE_GOLD, 0.85);
+    const eye = solidMat(0xff3b1f);
+
+    // Thân thuôn, ngực sáng
+    part(g, body, 1.2, 1.0, 2.6, 0, 0, 0);
+    part(g, solidMat(0x8a5a2a), 1.0, 0.6, 1.6, 0, -0.35, 0.4);
+    // Đầu trắng, mỏ quặp vàng, mắt đỏ, mày dữ
+    const head = new THREE.Group();
+    head.position.set(0, 0.45, 1.55);
+    g.add(head);
+    part(head, white, 0.9, 0.85, 0.95, 0, 0, 0);
+    part(head, beak, 0.36, 0.32, 0.6, 0, -0.05, 0.7);
+    const hook = part(head, beak, 0.3, 0.3, 0.25, 0, -0.25, 0.92);
+    hook.rotation.x = 0.6;
+    for (const s of [-1, 1]) {
+      part(head, eye, 0.12, 0.12, 0.08, s * 0.3, 0.12, 0.45);
+      const brow = part(head, dark, 0.3, 0.08, 0.1, s * 0.28, 0.25, 0.46);
+      brow.rotation.z = s * -0.35;
+    }
+
+    // Cánh: 3 đốt (trong - giữa - ngoài) + lông chính toả ở đầu cánh, viền vàng phát sáng
     const wings = [];
     for (const s of [-1, 1]) {
-      const pivot = new THREE.Group();
-      pivot.position.set(s * 0.45, 0.2, 0.1);
-      g.add(pivot);
-      part(pivot, body, 2.2, 0.1, 1.1, s * 1.1, 0, 0);
-      part(pivot, gold, 0.9, 0.11, 1.0, s * 2.4, 0, -0.1); // đầu cánh vàng
-      wings.push({ pivot, s });
+      const root = new THREE.Group();
+      root.position.set(s * 0.55, 0.25, 0.2);
+      g.add(root);
+      part(root, body, 1.6, 0.14, 1.4, s * 0.8, 0, 0);
+      const mid = new THREE.Group();
+      mid.position.set(s * 1.6, 0, 0);
+      root.add(mid);
+      part(mid, body, 1.6, 0.12, 1.25, s * 0.8, 0, -0.05);
+      part(mid, gold, 1.6, 0.13, 0.18, s * 0.8, 0.01, 0.6);
+      const tip = new THREE.Group();
+      tip.position.set(s * 1.6, 0, 0);
+      mid.add(tip);
+      for (let i = 0; i < 5; i++) {
+        const f = part(tip, i % 2 ? dark : body, 1.5, 0.1, 0.28, s * 0.7, 0, 0.35 - i * 0.28);
+        f.rotation.y = s * (0.15 - i * 0.12);
+        const fg = part(tip, gold, 0.4, 0.11, 0.2, s * 1.35, 0.005, 0.35 - i * 0.28);
+        fg.rotation.y = f.rotation.y;
+      }
+      wings.push({ root, mid, tip, s });
     }
-    // Vệt sáng vàng sau lưng
-    const trail = new THREE.Mesh(boxGeo, glowMat(EAGLE_GOLD, 0.35));
-    trail.scale.set(BEAST_SKILLS.Z.hitRadius * 2, 0.1, 3);
-    trail.position.set(0, -0.6, -2.5);
+
+    // Đuôi xoè hình quạt
+    for (let i = -2; i <= 2; i++) {
+      const t = part(g, i % 2 ? dark : white, 0.3, 0.1, 1.3, i * 0.2, 0.05, -1.75);
+      t.rotation.y = i * 0.18;
+    }
+    // Móng vàng chĩa xuống
+    for (const s of [-1, 1]) part(g, beak, 0.2, 0.45, 0.2, s * 0.3, -0.7, 0.3);
+
+    // Quầng sáng vàng bao quanh + vệt sáng phía sau
+    const aura = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), glowMat(EAGLE_GOLD, 0.18));
+    aura.scale.set(2.2, 1.0, 2.4);
+    g.add(aura);
+    const trail = new THREE.Mesh(boxGeo, glowMat(EAGLE_GOLD, 0.3));
+    trail.scale.set(BEAST_SKILLS.Z.hitRadius * 2, 0.06, 4);
+    trail.position.set(0, -0.5, -3.4);
     g.add(trail);
+
+    g.scale.setScalar(1.35);
     return { group: g, wings };
   }
 
   castEagle(aim, vfx, camera) {
     if (!this.beginCast('Z')) return false;
-    const cfg = BEAST_SKILLS.Z;
     const dir = this.forwardTo(aim);
     this.faceTowards(this.position.clone().add(dir));
     this.castPoseTimer = 0.2;
@@ -368,14 +443,31 @@ export class BeastMage extends RobloxCharacter {
     const origin = this.position.clone().addScaledVector(dir, -1.5).setY(0);
     const { group, wings } = this.buildEagle();
     group.rotation.y = Math.atan2(dir.x, dir.z);
-    group.position.copy(origin).setY(4.5);
+    group.position.copy(origin).setY(5);
     this.scene.add(group);
-    this.eagles.push({ group, wings, dir, origin, traveled: 0, hit: new Set(), time: 0 });
+    this.eagles.push({ group, wings, dir, origin, traveled: 0, hit: new Set(), time: 0, featherCd: 0 });
+    this.spawnSummonCircle(this.position, EAGLE_GOLD);
 
     soundFX.playPullWhoosh();
     soundFX.playDash();
-    camera?.addShake?.(0.08);
+    camera?.addShake?.(0.1);
     return true;
+  }
+
+  // Lông vũ vàng rơi lả tả sau đường bay
+  spawnFeatherDrop(pos) {
+    const f = new THREE.Mesh(featherGeo, glowMat(Math.random() < 0.5 ? EAGLE_GOLD : 0xfff1c2, 0.9));
+    f.scale.set(0.12, 0.04, 0.45);
+    f.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * 3, (Math.random() - 0.5), (Math.random() - 0.5) * 1.5));
+    f.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    this.scene.add(f);
+    const spin = (Math.random() - 0.5) * 0.4;
+    this.addEffect(0.7, (k) => {
+      f.position.y -= 0.04;
+      f.rotation.y += spin;
+      f.rotation.z += spin * 0.5;
+      f.material.opacity = 0.9 * (1 - k);
+    }, () => { this.scene.remove(f); f.material.dispose(); });
   }
 
   updateEagles(dt, vfx, targets) {
@@ -390,8 +482,17 @@ export class BeastMage extends RobloxCharacter {
       const k = e.traveled / total;
       const dive = Math.sin(Math.min(1, k * 1.6) * Math.PI / 2); // 0 -> 1 trong 60% đầu đường bay
       const climb = Math.max(0, k - 0.8) / 0.2;                  // 20% cuối: vút lên
-      e.group.position.set(p.x, 4.5 - 2.2 * dive + 3.0 * climb, p.z);
-      for (const w of e.wings) w.pivot.rotation.z = w.s * Math.sin(e.time * 22) * 0.6;
+      e.group.position.set(p.x, 5 - 2.4 * dive + 3.5 * climb, p.z);
+      e.group.rotation.x = -0.25 * dive + 0.5 * climb; // chúi đầu khi sà, ngóc lên khi vút
+      // Vỗ cánh: đốt trong vỗ mạnh, đốt ngoài trễ pha (cánh mềm)
+      const flap = Math.sin(e.time * 16);
+      for (const w of e.wings) {
+        w.root.rotation.z = w.s * flap * 0.5;
+        w.mid.rotation.z = w.s * Math.sin(e.time * 16 - 0.6) * 0.35;
+        w.tip.rotation.z = w.s * Math.sin(e.time * 16 - 1.2) * 0.3;
+      }
+      e.featherCd -= dt;
+      if (e.featherCd <= 0) { e.featherCd = 0.06; this.spawnFeatherDrop(e.group.position); }
 
       if (e.traveled >= 1.5) {
         for (const t of this.getSkillTargets(targets)) {
@@ -401,6 +502,7 @@ export class BeastMage extends RobloxCharacter {
           e.hit.add(t);
           this.strike(t, cfg.damage, 'skill');
           if (!t.isDead) t.applyParalyze?.(cfg.paralyze);
+          this.spawnClawSlash(t.position, EAGLE_GOLD, Math.atan2(e.dir.x, e.dir.z));
           if (vfx) vfx.spawnHitSparks(t.position.clone().setY(2.8));
           soundFX.playStunChime();
         }
@@ -413,28 +515,103 @@ export class BeastMage extends RobloxCharacter {
     }
   }
 
-  // ---------- X: LANG NHA TÁP - sói ----------
+  // 3 vệt cào sáng chéo trên người trúng đòn
+  spawnClawSlash(pos, color, yaw) {
+    const g = new THREE.Group();
+    g.position.set(pos.x, 2.8, pos.z);
+    g.rotation.y = yaw + Math.PI / 2;
+    const marks = [];
+    for (const off of [-0.4, 0, 0.4]) {
+      const m = new THREE.Mesh(boxGeo, glowMat(color, 1));
+      m.scale.set(0.12, 2.4, 0.05);
+      m.position.set(off, 0, 0.9);
+      m.rotation.z = 0.6;
+      g.add(m);
+      marks.push(m);
+    }
+    this.scene.add(g);
+    this.addEffect(0.3, (k) => {
+      for (const m of marks) {
+        m.scale.y = 2.4 * Math.min(1, k * 4);
+        m.material.opacity = 1 - k * k;
+      }
+    }, () => { this.scene.remove(g); disposeTree(g); });
+  }
+
+  // ---------- X: LANG NHA TÁP - sói linh hồn ----------
   buildWolf() {
     const g = new THREE.Group();
-    const fur = glowMat(WOLF_BLUE, 0.55);
-    const core = solidMat(0x2c3e55, 0.85);
-    const eye = solidMat(0xffffff);
-    part(g, core, 1.1, 1.1, 2.4, 0, 1.6, 0);            // thân
-    part(g, fur, 1.3, 1.3, 2.6, 0, 1.65, 0);            // lớp linh khí bao ngoài
-    part(g, core, 0.9, 0.9, 1.0, 0, 2.2, 1.5);          // đầu
-    part(g, core, 0.55, 0.5, 0.8, 0, 2.0, 2.2);         // mõm
+    const fur = solidMat(0x34506e, 0.95);
+    const light = solidMat(0x9fc7e8, 0.95);
+    const dark = solidMat(0x1b2a3c, 0.95);
+    const glow = glowMat(WOLF_BLUE, 0.35);
+    const eye = glowMat(0x7ff6ff, 1);
+    const fang = solidMat(0xffffff);
+
+    // Thân dài nằm ngang, ngực sâu, lưng hơi dốc về sau
+    const body = new THREE.Group();
+    body.position.y = 1.7;
+    g.add(body);
+    part(body, fur, 1.1, 1.05, 2.9, 0, 0, -0.1);
+    part(body, light, 0.9, 0.5, 2.2, 0, -0.45, 0.1);         // bụng sáng
+    part(body, fur, 1.25, 1.35, 1.0, 0, 0.12, 1.0);           // ngực / vai
+    const mane = part(body, dark, 1.3, 0.5, 1.1, 0, 0.62, 0.85); // bờm gáy
+    mane.rotation.x = -0.25;
+
+    // Đầu: sọ + mõm dài nhọn, tai nhỏ nhọn dựng, mắt sáng
+    const head = new THREE.Group();
+    head.position.set(0, 0.55, 1.75);
+    body.add(head);
+    part(head, fur, 0.85, 0.75, 0.8, 0, 0, 0);
+    part(head, light, 0.48, 0.38, 0.85, 0, -0.15, 0.75);      // mõm
+    part(head, dark, 0.2, 0.16, 0.12, 0, -0.03, 1.18);        // mũi
+    const jaw = part(head, light, 0.4, 0.14, 0.7, 0, -0.38, 0.65);
     for (const s of [-1, 1]) {
-      part(g, core, 0.22, 0.45, 0.2, s * 0.3, 2.8, 1.35); // tai
-      part(g, eye, 0.12, 0.1, 0.05, s * 0.25, 2.35, 2.02);
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.5, 4), fur);
+      ear.position.set(s * 0.25, 0.55, -0.1);
+      ear.rotation.z = s * -0.15;
+      head.add(ear);
+      part(head, eye, 0.14, 0.08, 0.06, s * 0.22, 0.12, 0.41);
+      part(head, fang, 0.06, 0.16, 0.06, s * 0.14, -0.32, 1.0);
     }
-    const jaw = part(g, core, 0.5, 0.18, 0.75, 0, 1.68, 2.15);
+
+    // 4 chân có khớp (đùi + cẳng) để chạy phi nước đại
     const legs = [];
-    for (const [x, z] of [[-0.4, 0.8], [0.4, 0.8], [-0.4, -0.8], [0.4, -0.8]]) {
-      legs.push(part(g, core, 0.3, 1.1, 0.3, x, 0.55, z));
+    for (const [x, z, front] of [[-0.38, 1.0, 1], [0.38, 1.0, 1], [-0.38, -1.1, 0], [0.38, -1.1, 0]]) {
+      const hip = new THREE.Group();
+      hip.position.set(x, 1.35, z);
+      g.add(hip);
+      part(hip, fur, 0.32, 0.8, 0.38, 0, -0.35, 0);
+      const knee = new THREE.Group();
+      knee.position.y = -0.75;
+      hip.add(knee);
+      part(knee, dark, 0.24, 0.65, 0.26, 0, -0.3, front ? 0.05 : -0.05);
+      part(knee, dark, 0.3, 0.12, 0.4, 0, -0.62, 0.1);       // bàn chân
+      legs.push({ hip, knee, front });
     }
-    const tail = part(g, fur, 0.3, 0.3, 1.2, 0, 2.0, -1.6);
-    tail.rotation.x = -0.5;
-    return { group: g, legs, jaw };
+
+    // Đuôi xù cong lên, nhiều đốt
+    const tail = new THREE.Group();
+    tail.position.set(0, 0.25, -1.55);
+    body.add(tail);
+    let seg = tail;
+    for (let i = 0; i < 3; i++) {
+      const piece = new THREE.Group();
+      piece.position.z = i === 0 ? 0 : -0.5;
+      piece.rotation.x = 0.35;
+      seg.add(piece);
+      part(piece, i === 2 ? light : fur, 0.42 - i * 0.06, 0.42 - i * 0.06, 0.6, 0, 0, -0.25);
+      seg = piece;
+    }
+
+    // Linh khí xanh bao quanh
+    const aura = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), glow);
+    aura.scale.set(1.2, 1.3, 2.4);
+    aura.position.y = 1.7;
+    g.add(aura);
+
+    g.scale.setScalar(1.15);
+    return { group: g, body, head, jaw, legs, tail, aura };
   }
 
   castWolf(aim, vfx, camera) {
@@ -445,16 +622,30 @@ export class BeastMage extends RobloxCharacter {
     this.castPoseTimer = 0.2;
 
     const origin = this.position.clone().setY(0); // mốc tính tầm (sói xuất phát sau lưng mốc này)
-    const { group, legs, jaw } = this.buildWolf();
-    group.rotation.y = Math.atan2(dir.x, dir.z);
-    group.position.copy(origin).addScaledVector(dir, -cfg.startBehind);
-    this.scene.add(group);
-    this.wolves.push({ group, legs, jaw, dir, origin, along: -cfg.startBehind, hit: new Set(), time: 0 });
+    const wolf = this.buildWolf();
+    wolf.group.rotation.y = Math.atan2(dir.x, dir.z);
+    wolf.group.position.copy(origin).addScaledVector(dir, -cfg.startBehind);
+    this.scene.add(wolf.group);
+    this.wolves.push({ ...wolf, dir, origin, along: -cfg.startBehind, hit: new Set(), time: 0, ghostCd: 0, biteT: 0 });
+    this.spawnSummonCircle(origin.clone().addScaledVector(dir, -cfg.startBehind), WOLF_BLUE, 0.5, 2.2);
 
     soundFX.playFierceRoar();
     soundFX.playDash();
     camera?.addShake?.(0.1);
     return true;
+  }
+
+  // Bóng mờ của sói để lại sau lưng (chạy rất nhanh)
+  spawnWolfGhost(w) {
+    const ghost = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), glowMat(WOLF_BLUE, 0.25));
+    ghost.scale.set(1.2, 1.1, 2.2);
+    ghost.position.copy(w.group.position).setY(1.9);
+    ghost.rotation.y = w.group.rotation.y;
+    this.scene.add(ghost);
+    this.addEffect(0.25, (k) => {
+      ghost.material.opacity = 0.25 * (1 - k);
+      ghost.scale.x = 1.2 * (1 - 0.5 * k);
+    }, () => { this.scene.remove(ghost); disposeTree(ghost); });
   }
 
   updateWolves(dt, vfx, targets, camera) {
@@ -464,9 +655,23 @@ export class BeastMage extends RobloxCharacter {
       w.time += dt;
       w.along = Math.min(cfg.range, w.along + cfg.speed * dt);
       const p = w.origin.clone().addScaledVector(w.dir, w.along);
-      w.group.position.set(p.x, Math.abs(Math.sin(w.time * 18)) * 0.4, p.z);
-      w.legs.forEach((l, j) => { l.rotation.x = Math.sin(w.time * 24 + (j % 2) * Math.PI) * 0.8; });
-      w.jaw.rotation.x = Math.abs(Math.sin(w.time * 16)) * 0.6;
+      // Phi nước đại: thân nhấp nhô & chúi, chân trước / sau đối pha, đuôi phất
+      const ph = w.time * 20;
+      w.group.position.set(p.x, Math.max(0, Math.sin(ph)) * 0.45, p.z);
+      w.body.rotation.x = Math.sin(ph) * 0.12;
+      for (const l of w.legs) {
+        const a = Math.sin(ph + (l.front ? 0 : Math.PI));
+        l.hip.rotation.x = a * 0.9;
+        l.knee.rotation.x = (l.front ? -1 : 1) * Math.max(0, -a) * 0.9;
+      }
+      w.tail.rotation.y = Math.sin(ph * 0.5) * 0.4;
+      // Táp: há mồm & chồm đầu tới khi vừa cắn trúng
+      if (w.biteT > 0) w.biteT = Math.max(0, w.biteT - dt);
+      w.jaw.rotation.x = w.biteT > 0 ? 0.7 : 0.15 + Math.abs(Math.sin(ph * 0.5)) * 0.15;
+      w.head.rotation.x = w.biteT > 0 ? 0.35 : 0;
+      w.aura.material.opacity = 0.28 + 0.1 * Math.sin(w.time * 30);
+      w.ghostCd -= dt;
+      if (w.ghostCd <= 0) { w.ghostCd = 0.05; this.spawnWolfGhost(w); }
 
       // Chỉ táp kẻ địch ở phía trước pháp sư (sói chạy ngang qua người mình thì chưa tính)
       if (w.along >= 0) {
@@ -478,8 +683,10 @@ export class BeastMage extends RobloxCharacter {
           if (tAlong < -r || tAlong > w.along + 1.2) continue;
           if (Math.abs(tx * w.dir.z - tz * w.dir.x) > cfg.hitRadius + r) continue;
           w.hit.add(t);
+          w.biteT = 0.2;
           this.strike(t, cfg.damage, 'skill');
           if (!t.isDead) t.knockback?.(w.dir, cfg.knockback, 4.0);
+          this.spawnClawSlash(t.position, WOLF_BLUE, Math.atan2(w.dir.x, w.dir.z));
           if (vfx) vfx.spawnHitSparks(t.position.clone().setY(2.6));
           soundFX.playHitImpact(true);
           camera?.addShake?.(0.15);
@@ -500,10 +707,18 @@ export class BeastMage extends RobloxCharacter {
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(pos.x, 0.1, pos.z);
     this.scene.add(ring);
-    this.addEffect(0.35, (k) => {
-      ring.scale.setScalar(0.6 + 2.4 * Math.sqrt(k));
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), glowMat(color, 0.4));
+    puff.position.set(pos.x, 1.6, pos.z);
+    this.scene.add(puff);
+    this.addEffect(0.4, (k) => {
+      ring.scale.setScalar(0.6 + 2.6 * Math.sqrt(k));
       ring.material.opacity = 0.8 * (1 - k);
-    }, () => { this.scene.remove(ring); ring.material.dispose(); });
+      puff.scale.setScalar(0.8 + 1.8 * k);
+      puff.material.opacity = 0.4 * (1 - k);
+    }, () => {
+      this.scene.remove(ring); ring.material.dispose();
+      this.scene.remove(puff); disposeTree(puff);
+    });
   }
 
   // ---------- C: TAM ĐẦU LONG DIỄM - 3 đầu hydra quét tia ----------
@@ -514,23 +729,67 @@ export class BeastMage extends RobloxCharacter {
     return h.baseAngle + cfg.sweepAngle / 2 - k * cfg.sweepAngle + (1 - i) * cfg.headSpread;
   }
 
+  // Một đầu hydra: cổ rắn cong nhiều đốt nhô từ mặt đất, đầu rồng có mào, hàm há, mắt vàng
   buildHydraHead() {
     const g = new THREE.Group();
-    const scale = solidMat(0x1f5a3a);
-    const belly = solidMat(0x8fd19e);
-    const eye = solidMat(0xfff27a);
-    const neck = part(g, scale, 0.8, 4.0, 0.8, 0, 2.0, 0);
-    const head = new THREE.Group();
-    head.position.y = 4.1;
-    g.add(head);
-    part(head, scale, 1.1, 0.8, 1.6, 0, 0, 0.4);
-    part(head, belly, 0.9, 0.25, 1.3, 0, -0.45, 0.5); // hàm dưới
-    for (const s of [-1, 1]) {
-      part(head, eye, 0.18, 0.14, 0.1, s * 0.4, 0.25, 1.15);
-      const horn = part(head, belly, 0.12, 0.6, 0.12, s * 0.35, 0.55, -0.1);
-      horn.rotation.x = -0.6;
+    const scale = solidMat(0x1d5c3c);
+    const scaleDark = solidMat(0x123a26);
+    const belly = solidMat(0xa8e0a0);
+    const eye = glowMat(0xfff27a, 1);
+    const tooth = solidMat(0xffffff);
+    const crest = glowMat(HYDRA_GREEN, 0.8);
+
+    // Cổ: 14 đốt chồng lên nhau theo đường cong chữ S (cúi về sau rồi vươn tới trước) -> trông liền mạch
+    const segs = [];
+    const N = 14;
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1);
+      const r = 0.85 - t * 0.35;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), i % 2 ? scale : scaleDark);
+      m.scale.set(r, r * 0.9, r);
+      g.add(m);
+      const fin = part(g, crest, 0.08, i % 2 ? 0.25 : 0.4, 0.3, 0, 0, 0); // vây lưng phát sáng
+      segs.push({ m, fin, t, r });
     }
-    return { group: g, head, neck };
+
+    const head = new THREE.Group();
+    g.add(head);
+    part(head, scale, 1.1, 0.75, 1.5, 0, 0, 0.3);              // sọ
+    part(head, scale, 0.8, 0.5, 0.9, 0, -0.05, 1.3);           // mõm trên
+    const jaw = new THREE.Group();
+    jaw.position.set(0, -0.35, 0.4);
+    head.add(jaw);
+    part(jaw, belly, 0.75, 0.22, 1.5, 0, 0, 0.55);            // hàm dưới
+    for (const s of [-1, 1]) {
+      part(head, eye, 0.2, 0.14, 0.1, s * 0.42, 0.18, 0.85);
+      for (let k = 0; k < 3; k++) part(head, tooth, 0.07, 0.18, 0.07, s * 0.3, -0.35, 0.9 + k * 0.28);
+      const horn = part(head, scaleDark, 0.14, 0.7, 0.14, s * 0.35, 0.5, -0.2);
+      horn.rotation.x = -0.9;
+    }
+    // Mào sáng sau gáy
+    for (let k = 0; k < 3; k++) part(head, crest, 0.07, 0.4 - k * 0.08, 0.3, 0, 0.45, -0.1 - k * 0.3);
+    // Ánh sáng trong miệng khi phóng
+    const mouthGlow = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), glowMat(HYDRA_GREEN, 0));
+    mouthGlow.scale.setScalar(0.5);
+    mouthGlow.position.set(0, -0.2, 1.7);
+    head.add(mouthGlow);
+
+    head.scale.setScalar(1.35);
+    return { group: g, head, jaw, segs, mouthGlow };
+  }
+
+  // Xếp cổ hydra theo chiều cao vươn lên `rise` (0..1); trả về vị trí miệng (toạ độ cục bộ)
+  poseHydraNeck(hd, rise, sway) {
+    const H = 5.2 * rise;
+    for (const s of hd.segs) {
+      const t = s.t;
+      // Cong chữ S: gốc ngả về sau, phần trên vươn tới trước
+      const z = -0.9 * Math.sin(t * Math.PI) + 1.6 * t * t + Math.sin(sway + t * 3) * 0.15;
+      const y = H * t - 0.4;
+      s.m.position.set(Math.sin(sway * 0.7 + t * 2) * 0.12, y, z);
+      s.fin.position.set(s.m.position.x, y + s.r * 0.85, z - 0.1);
+    }
+    hd.head.position.set(0, H - 0.1, 1.6 + Math.sin(sway) * 0.1);
   }
 
   castHydra(aim, vfx, camera) {
@@ -543,41 +802,47 @@ export class BeastMage extends RobloxCharacter {
     const side = new THREE.Vector3(dir.z, 0, -dir.x);
     const pos = this.position.clone().setY(0);
 
-    // Vệt báo hình quạt trên mặt đất
+    // Vệt báo hình quạt trên mặt đất (nền mờ + viền)
     const tele = new THREE.Group();
     tele.position.set(pos.x, 0.06, pos.z);
     tele.rotation.y = baseAngle;
-    const fan = new THREE.Mesh(
-      new THREE.CircleGeometry(cfg.length, 40, -Math.PI / 2 - cfg.sweepAngle / 2, cfg.sweepAngle),
-      solidMat(HYDRA_GREEN, 0.18)
-    );
+    const start = -Math.PI / 2 - cfg.sweepAngle / 2;
+    const fan = new THREE.Mesh(new THREE.CircleGeometry(cfg.length, 48, start, cfg.sweepAngle), solidMat(HYDRA_GREEN, 0.16));
     fan.rotation.x = -Math.PI / 2;
-    tele.add(fan);
+    const edge = new THREE.Mesh(new THREE.RingGeometry(cfg.length - 0.35, cfg.length, 48, 1, start, cfg.sweepAngle), glowMat(HYDRA_GREEN, 0.7));
+    edge.rotation.x = -Math.PI / 2;
+    edge.position.y = 0.01;
+    tele.add(fan, edge);
     this.scene.add(tele);
+    this.spawnSummonCircle(pos, HYDRA_GREEN, cfg.windup + cfg.sweepTime, 3.6);
 
     // 3 đầu hydra trồi lên sau lưng: trái - giữa - phải
     const heads = [];
     for (let i = 0; i < 3; i++) {
       const h = this.buildHydraHead();
-      const at = pos.clone().addScaledVector(side, (1 - i) * 2.0).addScaledVector(dir, -1.2 - (i === 1 ? 0.6 : 0));
-      h.group.position.set(at.x, -4, at.z);
+      const at = pos.clone().addScaledVector(side, (1 - i) * 2.8).addScaledVector(dir, -2.4 - (i === 1 ? 0.8 : 0));
+      h.group.position.set(at.x, 0, at.z);
       h.group.rotation.y = baseAngle;
+      this.poseHydraNeck(h, 0, 0);
       this.scene.add(h.group);
+      // Tia: lõi trắng xanh + quầng lửa xanh lá + vòng xoáy ở miệng
       const beam = new THREE.Group();
-      const core = new THREE.Mesh(boxGeo, solidMat(BEAM_CORE, 0.95));
-      core.scale.set(cfg.beamHalfWidth * 0.9, 0.5, cfg.length);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, cfg.length, 10, 1, true), solidMat(BEAM_CORE, 0.95));
+      core.rotation.x = Math.PI / 2;
       core.position.z = cfg.length / 2;
-      const glow = new THREE.Mesh(boxGeo, glowMat(HYDRA_GREEN, 0.5));
-      glow.scale.set(cfg.beamHalfWidth * 2, 1.0, cfg.length);
-      glow.position.z = cfg.length / 2;
-      beam.add(core, glow);
-      beam.position.set(at.x, 2.6, at.z);
+      const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.7, cfg.beamHalfWidth * 1.3, cfg.length, 12, 1, true), glowMat(HYDRA_GREEN, 0.45));
+      outer.rotation.x = Math.PI / 2;
+      outer.position.z = cfg.length / 2;
+      const ring = new THREE.Mesh(ringGeo, glowMat(BEAM_CORE, 0.8));
+      ring.scale.setScalar(0.9);
+      beam.add(core, outer, ring);
+      beam.position.set(at.x, 3.0, at.z);
       beam.visible = false;
       this.scene.add(beam);
       heads.push({ ...h, at, beam, hit: new Set(), prevAngle: null });
     }
 
-    this.hydra = { timer: 0, baseAngle, pos, tele, fan, heads, fired: false };
+    this.hydra = { timer: 0, baseAngle, pos, tele, fan, edge, heads, fired: false };
     this.castPoseTimer = cfg.windup + cfg.sweepTime + 0.05;
     soundFX.playFierceRoar();
     soundFX.playEarthStomp();
@@ -608,14 +873,22 @@ export class BeastMage extends RobloxCharacter {
     if (!this.canAct && !this.isPuppet) { this.cancelHydra(); return; }
     h.timer += dt;
 
-    // Trồi lên
+    // Trồi lên (vươn cổ), lắc lư nhẹ
     const rise = Math.min(1, h.timer / cfg.windup);
-    for (const hd of h.heads) hd.group.position.y = -4 + 4 * (1 - (1 - rise) * (1 - rise));
-    h.fan.material.opacity = h.timer < cfg.windup ? 0.12 + 0.12 * Math.abs(Math.sin(h.timer * 14)) : 0.1;
+    const ease = 1 - (1 - rise) * (1 - rise);
+    h.heads.forEach((hd, i) => this.poseHydraNeck(hd, ease, h.timer * 6 + i * 1.7));
+    const blink = 0.5 + 0.5 * Math.abs(Math.sin(h.timer * 14));
+    h.fan.material.opacity = h.timer < cfg.windup ? 0.1 + 0.12 * blink : 0.08;
+    h.edge.material.opacity = h.timer < cfg.windup ? 0.4 + 0.5 * blink : 0.35;
 
     if (h.timer < cfg.windup) {
-      // Đầu hydra ngoảnh về góc bắt đầu quét
-      h.heads.forEach((hd, i) => { hd.group.rotation.y = this.hydraAngle(h, i, 0); });
+      // Đầu hydra ngoảnh về góc bắt đầu quét, miệng tụ sáng dần
+      h.heads.forEach((hd, i) => {
+        hd.group.rotation.y = this.hydraAngle(h, i, 0);
+        hd.jaw.rotation.x = 0.6 * rise;
+        hd.mouthGlow.material.opacity = 0.8 * rise;
+        hd.mouthGlow.scale.setScalar(0.3 + 0.5 * rise);
+      });
       return;
     }
 
@@ -624,10 +897,16 @@ export class BeastMage extends RobloxCharacter {
     h.heads.forEach((hd, i) => {
       const ang = this.hydraAngle(h, i, k);
       hd.group.rotation.y = ang;
-      hd.head.rotation.x = 0.35;
+      hd.jaw.rotation.x = 0.75;
+      hd.head.rotation.x = 0.3;
+      hd.mouthGlow.material.opacity = 0.9;
+      hd.mouthGlow.scale.setScalar(0.7 + 0.15 * Math.sin(h.timer * 50));
       hd.beam.visible = true;
       hd.beam.rotation.y = ang;
-      hd.beam.children[1].material.opacity = 0.4 + 0.2 * Math.sin(h.timer * 40);
+      const flick = Math.sin(h.timer * 45 + i);
+      hd.beam.children[1].material.opacity = 0.4 + 0.15 * flick;
+      hd.beam.children[1].scale.set(1 + 0.12 * flick, 1, 1 + 0.12 * flick);
+      hd.beam.children[2].rotation.z += 0.3;
       // Quét: mục tiêu nằm giữa góc khung trước và góc hiện tại (cộng bề rộng tia) thì trúng
       const prev = hd.prevAngle ?? this.hydraAngle(h, i, 0);
       hd.prevAngle = ang;

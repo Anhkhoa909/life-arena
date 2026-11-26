@@ -348,8 +348,14 @@
 - Cân bằng: bản đầu (2200 máu, M1 170, sói 260, tia 300) bot chỉ thắng **4–6%** → tăng lên số trên. Sau chỉnh (8 trận/cặp): **Khó 25%** (ngang Bạo Quân 23%), **Thường 10%** (gây sát thương nhiều nhất nhưng ít hạ gục — giống Ma Quân trước đây, bot Thường chơi combo kém).
 - `test_skills` **489/489** (37 test mới), `test_online` **51/51** (6 test mới), build OK. Edge headless: tung đủ chiêu, không lỗi JS.
 
+### 42. Vạn Thú: buff + làm lại hình 3 linh thú
+- Người dùng chơi thử: "chiêu hơi xấu, yếu". Chọn: **C tầm rộng hơn** (tia 16 → **19m**, góc quét ~100° → **~130°**); **đại bàng to hơn, đau hơn 2 chiêu kia** (dải quét 3.2 → **4.4m**, sát thương 180 → **420**); sói trông như thỏ → làm lại hình (giữ tên chiêu).
+- Hình mới: **vòng phép triệu hồi** dưới chân mỗi lần gọi thú. **Đại bàng** to x1.35, cánh 3 đốt vỗ lệch pha, đầu trắng mỏ quặp, đuôi xoè, quầng vàng, lông vũ rơi theo đường bay. **Sói linh hồn**: thân dài, mõm dài, tai nhỏ nhọn, bờm, chân có khớp phi nước đại, đuôi xù, mắt sáng, bóng mờ phía sau, há mồm khi táp. Trúng đòn có **3 vệt cào sáng**. **Hydra**: cổ rắn 14 đốt cong chữ S có vây sáng, đầu rồng có sừng, mào, hàm há, miệng tụ sáng trước khi phóng; tia có lõi + quầng lửa xanh nhấp nháy; vệt báo quạt có viền sáng.
+- Bot đấu bot (8 trận/cặp): **Thường 10% → 25%**, **Khó 25% → 44%**.
+- `test_skills` **489/489**, `test_online` **51/51**, build OK, Edge headless không lỗi JS.
+
 ### Việc có thể làm tiếp
-- Vạn Thú: chơi thử thật; bot mức Thường thắng 10% → xem lại AI hoặc số.
+- Vạn Thú: chơi thử thật lần 2.
 - Ma Quân bot Khó vẫn thắng 98% sau 3 lần giảm → có thể do bot Khó chơi combo quá chuẩn (phản xạ nhanh, choáng X gần như chắc trúng) hơn là chỉ số; cần chơi thật để so.
 - Ma Quân: bot Khó thắng **100%** sau khi thêm bất tử ở C → quá mạnh. Hướng giảm: bất tử ngắn lại (4 → 2s), giảm số lần gặm khi Huyết Cuồng (3 → 2), hoặc C hồi lâu hơn.
 - Chơi thử qua mạng thật (2 nhà) trên Netlify; xem độ trễ cảm nhận được. Nếu ping cao khó chịu: thêm dự đoán di chuyển phía khách.

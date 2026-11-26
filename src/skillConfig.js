@@ -575,14 +575,14 @@ export const VAMPIRE_STATS = {
 // ========================================================
 export const BEAST_SKILLS = {
   // CHIÊU 1: KIM BẰNG KÍCH - đại bàng lao thẳng từ sau lưng ra trước, quét diện rộng:
-  // sát thương thấp + TÊ LIỆT (vẫn đi lại / lướt được, nhưng không đánh thường & không dùng chiêu).
+  // sát thương cao nhất bộ chiêu + TÊ LIỆT (vẫn đi lại / lướt được, nhưng không đánh thường & không dùng chiêu).
   Z: {
     cooldown: 7.0,
     manaCost: 60,
     range: 14.0,          // quãng bay
     speed: 30.0,
-    hitRadius: 1.6,       // nửa bề rộng dải quét (rộng 3.2m)
-    damage: 180,          // người dùng: "mất máu ít"
+    hitRadius: 2.2,       // nửa bề rộng dải quét (rộng 4.4m; 1.6 -> 2.2: người dùng muốn đại bàng to hơn)
+    damage: 420,          // 180 -> 420: người dùng muốn đại bàng đau hơn 2 chiêu còn lại
     paralyze: 1.2         // tê liệt bao lâu (người dùng: không choáng hẳn)
   },
 
@@ -605,8 +605,8 @@ export const BEAST_SKILLS = {
   C: {
     cooldown: 8.0,
     manaCost: 110,
-    length: 16.0,         // chiều dài tia
-    sweepAngle: 1.75,     // tổng góc quét (radian, ~100°)
+    length: 19.0,         // chiều dài tia (16 -> 19: người dùng muốn tầm rộng hơn)
+    sweepAngle: 2.3,      // tổng góc quét (radian, ~130°; trước 1.75 ~100°)
     windup: 0.45,         // đầu hydra trồi lên & vệt báo trên đất trước khi phóng
     sweepTime: 1.2,       // thời gian quét từ trái sang phải
     beamHalfWidth: 0.9,   // nửa bề rộng mỗi tia
