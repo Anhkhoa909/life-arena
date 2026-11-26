@@ -2410,7 +2410,9 @@ console.log('\n[Hỏa Quyền] Chỉ số & nội tại Nhiệt Huyết');
   foe.position.set(40, 0, 0);
   const selfHp = fl.health.current;
   runVamp(world, [fl], FP.overheatSeconds);
-  check(`quá nhiệt tự đốt ~${FP.overheatSelfBurn * 100}% máu/giây`, selfHp - fl.health.current > fl.health.max * FP.overheatSelfBurn * (FP.overheatSeconds - 1.2), `(mất ${(selfHp - fl.health.current).toFixed(0)})`);
+  // (trừ phần tự hồi máu ~5/giây)
+  const wantBurn = fl.health.max * FP.overheatSelfBurn * FP.overheatSeconds - CHAMPION.hpRegen * FP.overheatSeconds;
+  check(`quá nhiệt tự đốt ~${FP.overheatSelfBurn * 100}% máu/giây`, Math.abs(selfHp - fl.health.current - wantBurn) < fl.health.max * FP.overheatSelfBurn * 1.2, `(mất ${(selfHp - fl.health.current).toFixed(0)}, ~${wantBurn.toFixed(0)})`);
   check('hết quá nhiệt: nhiệt về 0, nguội', !fl.isOverheated && fl.heat === 0 && fl.coolTimer > 0);
   fl.addHeat(30);
   check('đang nguội: không tăng nhiệt', fl.heat === 0);

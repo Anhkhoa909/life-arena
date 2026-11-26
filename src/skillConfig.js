@@ -664,7 +664,7 @@ export const FLAME_SKILLS = {
     range: 8.0,           // quãng lao
     dashTime: 0.2,
     hitRadius: 2.2,       // trúng kẻ địch ở cuối cú lao trong bán kính này
-    damage: 300,
+    damage: 380,          // 300 -> 380 (người dùng: chiêu yếu)
     knockback: 14.0,
     heat: 20
   },
@@ -674,8 +674,8 @@ export const FLAME_SKILLS = {
     cooldown: 7.0,
     manaCost: 50,
     radius: 5.5,
-    damage: 200,          // gốc
-    damagePerHeat: 4,     // + mỗi điểm nhiệt (đầy 100 nhiệt: 200 + 400 = 600)
+    damage: 250,          // gốc (200 -> 250)
+    damagePerHeat: 5,     // + mỗi điểm nhiệt (4 -> 5; đầy 100 nhiệt: 250 + 500 = 750)
     slow: 0.3,
     slowDuration: 1.5
   },
@@ -705,13 +705,13 @@ export const FLAME_SKILLS = {
     heatPerHit: 12,         // đánh thường trúng tướng / lính
     heatPerSkill: 20,       // chiêu trúng
     burnAt: 50,             // từ mức nhiệt này đòn đánh thường đốt cháy
-    burnDps: 40,            // đốt cháy: sát thương mỗi giây
+    burnDps: 60,            // đốt cháy: sát thương mỗi giây (40 -> 60)
     burnSeconds: 2.0,
     decayDelay: 3.0,        // không đánh trúng ai bấy lâu thì nhiệt nguội dần
     decayPerSecond: 12,
     overheatSeconds: 5.0,   // quá nhiệt kéo dài
     overheatMultiplier: 2.0,
-    overheatSelfBurn: 0.03, // mỗi giây tự mất 3% máu tối đa khi quá nhiệt (không chết vì nó: dừng ở 1 máu)
+    overheatSelfBurn: 0.01, // mỗi giây tự mất 1% máu tối đa khi quá nhiệt (3 -> 1%: người dùng thấy mất máu quá nhiều; không chết vì nó)
     cooldownSeconds: 3.0    // hết quá nhiệt: nguội 3s, không tăng nhiệt
   }
 };

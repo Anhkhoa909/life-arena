@@ -442,8 +442,12 @@
 - Bot đấu bot (8 trận/cặp, 8 tướng): Hỏa Quyền **Thường 30%, Khó 29%**. Bạo Quân Thường 23%, Khó 13% (cuối).
 - `test_skills` **594/594** (31 test mới), `test_online` **65/65** (2 test mới), build OK, Edge headless đủ chiêu không lỗi JS.
 
+### 55. Hỏa Quyền: chiêu mạnh hơn, bớt tự mất máu
+- Người dùng chơi thử: "chiêu yếu mà mất nhiều máu quá". Quá nhiệt tự mất máu **3% -> 1%/giây**; Hỏa Long Xung 300 -> **380**; Xả Nhiệt 200 + 4/nhiệt -> **250 + 5/nhiệt** (đầy 750, quá nhiệt 1500); đốt cháy 40 -> **60/giây**.
+- Bot đấu bot Khó: Hỏa Quyền 29% -> **54%** (thứ 4/8). `test_skills` 594/594, `test_online` 65/65.
+
 ### Việc có thể làm tiếp
-- Hỏa Quyền: chơi thử thật (bot ~30%).
+- Hỏa Quyền: chơi thử lại sau buff.
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).
 - Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).
 - **CHẾ ĐỘ 2v2 (đã bàn 26/11/2026, để làm sau)**. Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi).
