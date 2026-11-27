@@ -381,11 +381,15 @@
     #home-screen {
       position: absolute; inset: 0; z-index: 90; display: none;
       color: #fff; font-family: 'Segoe UI', sans-serif;
-      background:
-        linear-gradient(90deg, rgba(4, 7, 14, 0.92) 0%, rgba(4, 7, 14, 0.55) 30%, rgba(4, 7, 14, 0) 45%,
-                        rgba(4, 7, 14, 0) 55%, rgba(4, 7, 14, 0.6) 68%, rgba(4, 7, 14, 0.94) 100%),
-        linear-gradient(180deg, rgba(4, 7, 14, 0.7) 0%, rgba(4, 7, 14, 0) 18%, rgba(4, 7, 14, 0) 80%, rgba(4, 7, 14, 0.8) 100%);
+      background: #04060f; /* hình nền vẽ bằng code: homeStage.js */
     }
+    /* Lớp: hình nền (0) -> bệ trưng bày tướng 3D (1) -> chữ & nút (2) -> bảng bật lên (5) */
+    #home-screen .hs-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+    #home-screen .hs-stage {
+      position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; cursor: grab; touch-action: none;
+    }
+    #home-screen .hs-stage:active { cursor: grabbing; }
+    .hs-top, .hs-champ, .hs-modes, .hs-foot { z-index: 2; }
     body.view-home #home-screen { display: block; }
     /* Ở màn hình chính: ẩn mọi thứ của sảnh luyện tập / trong trận */
     body.view-home #left-column, body.view-home #hud, body.view-home #status-pill,
@@ -446,7 +450,7 @@
 
     .hs-foot { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 12px; color: #7f8aa3; letter-spacing: 1px; }
 
-    .hs-modal { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(4, 7, 14, 0.72); backdrop-filter: blur(3px); z-index: 2; }
+    .hs-modal { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(4, 7, 14, 0.72); backdrop-filter: blur(3px); z-index: 5; }
     .hs-modal.show { display: flex; }
     #hs-roster-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; max-height: 60vh; overflow-y: auto; }
     .hs-settings-panel { width: min(480px, 100%); }

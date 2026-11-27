@@ -24,6 +24,7 @@ import { BeastMage } from './beast.js';
 import { FlameFist } from './flame.js';
 import { FrostHealer } from './frost.js';
 import { MoonShadow } from './shadow.js';
+import { HomeStage } from './homeStage.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
@@ -108,18 +109,18 @@ function gotoMode(mode, champId = CHAMP_ID, view = null) {
   window.location.href = url.toString();
 }
 
-// Tạo tướng theo id
-function createChampion(id, opts) {
-  if (id === 'mage') return new EraserMage(scene, opts);
-  if (id === 'tyrant') return new SunTyrant(scene, opts);
-  if (id === 'golem') return new StoneGolem(scene, opts);
-  if (id === 'archer') return new WindArcher(scene, opts);
-  if (id === 'vampire') return new BloodVampire(scene, opts);
-  if (id === 'beast') return new BeastMage(scene, opts);
-  if (id === 'flame') return new FlameFist(scene, opts);
-  if (id === 'frost') return new FrostHealer(scene, opts);
-  if (id === 'shadow') return new MoonShadow(scene, opts);
-  return new RobloxCharacter(scene, { ...opts, name: opts.name || CHAMPIONS.brawler.name });
+// Tạo tướng theo id (sc: scene khác, VD bệ trưng bày tướng ở màn hình chính)
+function createChampion(id, opts, sc = scene) {
+  if (id === 'mage') return new EraserMage(sc, opts);
+  if (id === 'tyrant') return new SunTyrant(sc, opts);
+  if (id === 'golem') return new StoneGolem(sc, opts);
+  if (id === 'archer') return new WindArcher(sc, opts);
+  if (id === 'vampire') return new BloodVampire(sc, opts);
+  if (id === 'beast') return new BeastMage(sc, opts);
+  if (id === 'flame') return new FlameFist(sc, opts);
+  if (id === 'frost') return new FrostHealer(sc, opts);
+  if (id === 'shadow') return new MoonShadow(sc, opts);
+  return new RobloxCharacter(sc, { ...opts, name: opts.name || CHAMPIONS.brawler.name });
 }
 
 // --- Scene, Camera, Renderer ---
@@ -680,12 +681,20 @@ window.addEventListener('keydown', (e) => {
 // --- MÀN HÌNH CHÍNH: vào game (sảnh) thấy đầu tiên; chọn Đấu Bot / Chơi với bạn / Đấu tập ---
 // Tướng 3D đang chọn đứng giữa màn hình phía sau. ?view=practice thì vào thẳng sảnh luyện tập.
 const homeScreen = $('home-screen');
+let homeStage = null; // hình nền + bệ trưng bày tướng (homeStage.js), tạo lần đầu mở màn hình chính
 function isHome() {
   return document.body.classList.contains('view-home');
 }
 function setHome(on) {
   if (!homeScreen || MODE !== 'lobby') return;
   document.body.classList.toggle('view-home', on);
+  if (on && !homeStage) {
+    homeStage = new HomeStage({
+      root: homeScreen, color: CHAMP.color, quality: QUALITY,
+      makeChampion: (sc) => createChampion(CHAMP_ID, { team: 'blue', name: CHAMP.name }, sc)
+    });
+  }
+  if (on) homeStage.start(); else homeStage?.stop();
   input.enabled = !on;
   input.cancelAiming();
   if (on) toggleShop(false);
@@ -1250,7 +1259,8 @@ function animate() {
     lastFpsTime = now;
   }
 
-  renderer.render(scene, camera);
+  // Màn hình chính che kín sân: không cần vẽ (bệ trưng bày tự vẽ riêng)
+  if (!isHome()) renderer.render(scene, camera);
 }
 
 animate();

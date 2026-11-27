@@ -537,6 +537,12 @@
 - Sảnh luyện tập có nút "‹ Màn hình chính". `?view=practice` = vào thẳng sảnh luyện tập (đổi tướng trong sảnh, tải lại trang vẫn ở sảnh); rời trận / về sảnh -> màn hình chính. Ở màn hình chính tắt điều khiển nhân vật, phím B không mở cửa hàng; huỷ bảng Đấu Bot / Chơi với bạn thì quay lại màn hình chính.
 - Edge headless (1280x720 & 844x390): không lỗi JS, các nút chuyển đúng.
 
+### 67. Màn hình chính: hình nền & bệ trưng bày tướng
+- Người dùng: thêm hình nền cho màn hình chính đẹp hơn.
+- `src/homeStage.js` (`HomeStage`): hình nền **vẽ bằng code** (canvas 2D, không cần file ảnh) - bầu trời đêm tím hồng, sao, tinh vân, trăng lớn, 3 lớp núi + sương mù, 2 trụ pha lê xanh / đỏ, sàn lưới mờ, tối 2 bên cho dễ đọc chữ; đốm sáng bay lên (động).
+- **Bệ trưng bày**: WebGL riêng nền trong suốt phủ cả màn hình, tướng đang chọn đứng trên bệ kim loại viền sáng màu tướng + cột sáng mờ dần, lắc nhẹ qua lại; kéo chuột / vuốt để xoay. Chỉ chạy khi màn hình chính hiện; lúc đó sân 3D chính không vẽ (đỡ tốn máy).
+- `createChampion(id, opts, sc)` nhận thêm scene để dựng tướng trong bệ trưng bày.
+
 ### Việc có thể làm tiếp
 - Ảnh Sát: chơi thử thật (bot chưa biết hết mẹo ngắm X / Z ra sau lưng); xem Tiễn Nữ có khắc chế quá không (bot 0-10).
 - Hỏa Quyền: chơi thử lại sau buff.

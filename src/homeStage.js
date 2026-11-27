@@ -1,0 +1,385 @@
+import * as THREE from 'three';
+
+// ========================================================
+// MÀN HÌNH CHÍNH: HÌNH NỀN + BỆ TRƯNG BÀY TƯỚNG
+//  - Hình nền vẽ bằng code (canvas 2D, không cần file ảnh): bầu trời đêm, trăng, sao, tinh vân,
+//    3 lớp núi, 2 trụ pha lê 2 phe, sương mù, đốm sáng bay lên (động).
+//  - Bệ trưng bày: WebGL riêng (nền trong suốt) vẽ tướng đang chọn đứng trên bệ phát sáng màu tướng,
+//    lắc nhẹ qua lại; kéo chuột / vuốt để xoay tướng.
+// Chỉ chạy khi màn hình chính đang hiện (start / stop) - không tốn gì lúc chơi.
+// ========================================================
+
+// Số ngẫu nhiên có hạt giống: hình nền giống nhau mỗi lần vẽ lại (đổi kích thước không nhảy sao / núi)
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Đường sống núi: tổng vài sóng sin ngẫu nhiên
+function ridge(rand, w, baseY, amp, roughness) {
+  const waves = Array.from({ length: 5 }, (_, i) => ({
+    f: (0.6 + rand() * 1.4) * (i + 1) * roughness / w,
+    p: rand() * Math.PI * 2,
+    a: amp / (i + 1.2)
+  }));
+  const pts = [];
+  for (let x = 0; x <= w + 8; x += 8) {
+    let y = baseY;
+    for (const v of waves) y -= Math.sin(x * v.f * Math.PI * 2 + v.p) * v.a;
+    pts.push([x, y]);
+  }
+  return pts;
+}
+
+export class HomeStage {
+  // root: #home-screen · makeChampion(scene) -> tướng đã dựng trong scene đó · color: màu tướng · quality: 'high' | 'low'
+  constructor({ root, makeChampion, color = '#5fe3ff', quality = 'high' }) {
+    this.root = root;
+    this.color = new THREE.Color(color);
+    this.quality = quality;
+    this.running = false;
+    this.time = 0;
+
+    // --- Lớp nền 2D ---
+    this.bg = document.createElement('canvas');
+    this.bg.className = 'hs-bg';
+    root.prepend(this.bg);
+    this.bgCtx = this.bg.getContext('2d');
+    this.staticLayer = document.createElement('canvas'); // phần tĩnh vẽ 1 lần mỗi lần đổi kích thước
+    this.motes = [];
+
+    // --- Bệ trưng bày 3D ---
+    this.stageCanvas = document.createElement('canvas');
+    this.stageCanvas.className = 'hs-stage';
+    this.bg.after(this.stageCanvas);
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.stageCanvas, alpha: true, antialias: quality === 'high' });
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.2;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+    this.camera.position.set(0, 6.2, 25);
+    this.camera.lookAt(0, 3.4, 0);
+
+    this.scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1030, 1.1));
+    const key = new THREE.DirectionalLight(0xfff2e0, 1.6);
+    key.position.set(5, 10, 8);
+    this.scene.add(key);
+    const rim = new THREE.DirectionalLight(this.color, 2.2); // viền sáng màu tướng từ phía sau
+    rim.position.set(-6, 6, -8);
+    this.scene.add(rim);
+    const fill = new THREE.PointLight(this.color, 18, 14);
+    fill.position.set(0, 1.2, 3);
+    this.scene.add(fill);
+
+    this.buildPlatform();
+
+    // Tướng đứng giữa bệ
+    this.champ = makeChampion(this.scene);
+    this.champ.group.position.set(0, 0.45, 0);
+    this.yaw = 0;          // góc người chơi kéo xoay
+    this.dragging = null;
+    this.bindDrag();
+
+    this.onResize = () => this.resize();
+    window.addEventListener('resize', this.onResize);
+    this.resize();
+  }
+
+  // Bệ tròn kim loại tối, viền phát sáng màu tướng, cột sáng mờ chiếu lên
+  buildPlatform() {
+    const c = this.color;
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 0.45, 48),
+      new THREE.MeshStandardMaterial({ color: 0x1a2030, roughness: 0.35, metalness: 0.7 }));
+    base.position.y = 0.22;
+    g.add(base);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 0.04, 48),
+      new THREE.MeshStandardMaterial({ color: 0x2a3348, roughness: 0.25, metalness: 0.8 }));
+    top.position.y = 0.46;
+    g.add(top);
+    const glow = (r0, r1, op, y) => {
+      const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 64),
+        new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = y;
+      g.add(m);
+      return m;
+    };
+    this.ringOuter = glow(3.3, 3.55, 0.9, 0.48);
+    this.ringInner = glow(2.2, 2.32, 0.55, 0.49);
+    this.halo = glow(3.6, 5.2, 0.18, 0.05);
+    // Cột sáng mờ dần lên trên (alphaMap dải dọc: sáng ở chân bệ, tắt hẳn ở đỉnh -> không thấy mép)
+    const fade = document.createElement('canvas');
+    fade.width = 4;
+    fade.height = 128;
+    const fctx = fade.getContext('2d');
+    const grad = fctx.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, '#000');
+    grad.addColorStop(0.35, '#000');
+    grad.addColorStop(0.8, '#555');
+    grad.addColorStop(1, '#fff');
+    fctx.fillStyle = grad;
+    fctx.fillRect(0, 0, 4, 128);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: c, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false,
+      blending: THREE.AdditiveBlending, alphaMap: new THREE.CanvasTexture(fade)
+    });
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.3, 9, 40, 1, true), beamMat);
+    this.beam.position.y = 4.9;
+    g.add(this.beam);
+    this.scene.add(g);
+  }
+
+  bindDrag() {
+    const el = this.stageCanvas;
+    el.addEventListener('pointerdown', (e) => { this.dragging = { x: e.clientX, yaw: this.yaw }; el.setPointerCapture?.(e.pointerId); });
+    el.addEventListener('pointermove', (e) => { if (this.dragging) this.yaw = this.dragging.yaw + (e.clientX - this.dragging.x) * 0.012; });
+    const end = () => { this.dragging = null; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+
+  resize() {
+    const w = Math.max(1, this.root.clientWidth), h = Math.max(1, this.root.clientHeight);
+    const dpr = this.quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    this.bg.width = Math.round(w * dpr);
+    this.bg.height = Math.round(h * dpr);
+    this.dpr = dpr;
+    this.w = w;
+    this.h = h;
+    this.drawStatic();
+    this.spawnMotes();
+    // Bệ trưng bày phủ cả màn hình (nền trong suốt) - tướng đứng giữa, không bị cắt mép
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  // ---------- HÌNH NỀN TĨNH ----------
+  drawStatic() {
+    const W = this.bg.width, H = this.bg.height;
+    const L = this.staticLayer;
+    L.width = W;
+    L.height = H;
+    const ctx = L.getContext('2d');
+    const rand = seeded(20261127);
+    const horizon = H * 0.66;
+
+    // Bầu trời: đêm sâu -> tím -> ánh hồng cam ở chân trời
+    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, '#04060f');
+    sky.addColorStop(0.45, '#0d1233');
+    sky.addColorStop(0.8, '#2a1a4a');
+    sky.addColorStop(1, '#7a3560');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Tinh vân / cực quang mờ
+    const blob = (x, y, r, color, a) => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, color.replace('A', a));
+      g.addColorStop(1, color.replace('A', 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    blob(W * 0.22, H * 0.22, W * 0.32, 'rgba(0, 200, 255, A)', 0.12);
+    blob(W * 0.8, H * 0.32, W * 0.3, 'rgba(170, 80, 255, A)', 0.14);
+    blob(W * 0.5, horizon, W * 0.5, 'rgba(255, 120, 90, A)', 0.18);
+
+    // Sao
+    for (let i = 0; i < 260; i++) {
+      const x = rand() * W, y = rand() * horizon * 0.95;
+      const r = (rand() < 0.08 ? 1.6 : 0.4 + rand() * 0.9) * this.dpr;
+      ctx.globalAlpha = 0.25 + rand() * 0.75 * (1 - y / horizon);
+      ctx.fillStyle = rand() < 0.15 ? '#ffe7b8' : '#dfe9ff';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Trăng lớn + quầng sáng + vết lõm mờ
+    const mx = W * 0.64, my = H * 0.2, mr = Math.min(W, H) * 0.085;
+    blob(mx, my, mr * 4.5, 'rgba(255, 230, 190, A)', 0.16);
+    blob(mx, my, mr * 2, 'rgba(255, 240, 210, A)', 0.25);
+    const moon = ctx.createRadialGradient(mx - mr * 0.3, my - mr * 0.3, mr * 0.1, mx, my, mr);
+    moon.addColorStop(0, '#fffaf0');
+    moon.addColorStop(1, '#e9d9bd');
+    ctx.fillStyle = moon;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(180, 160, 140, 0.25)';
+    for (const [dx, dy, rr] of [[-0.3, -0.1, 0.18], [0.25, 0.2, 0.13], [0.05, -0.4, 0.09], [0.35, -0.25, 0.07], [-0.15, 0.4, 0.1]]) {
+      ctx.beginPath();
+      ctx.arc(mx + dx * mr, my + dy * mr, rr * mr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3 lớp núi: xa (mờ, sáng hơn) -> gần (tối)
+    const layers = [
+      { base: horizon - H * 0.02, amp: H * 0.12, rough: 2.2, color: '#2b2350' },
+      { base: horizon + H * 0.05, amp: H * 0.1, rough: 3.0, color: '#1a1736' },
+      { base: horizon + H * 0.13, amp: H * 0.07, rough: 4.0, color: '#0c0d1d' }
+    ];
+    layers.forEach((ly, i) => {
+      const pts = ridge(rand, W, ly.base, ly.amp, ly.rough);
+      ctx.fillStyle = ly.color;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (const [x, y] of pts) ctx.lineTo(x, y);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+      // Sương mù giữa các lớp núi
+      const fog = ctx.createLinearGradient(0, ly.base - ly.amp * 0.3, 0, ly.base + ly.amp);
+      fog.addColorStop(0, 'rgba(120, 90, 170, 0)');
+      fog.addColorStop(1, `rgba(120, 90, 170, ${0.18 - i * 0.04})`);
+      ctx.fillStyle = fog;
+      ctx.fillRect(0, ly.base - ly.amp * 0.3, W, ly.amp * 1.4);
+      // 2 trụ pha lê 2 phe trên lớp núi giữa
+      if (i === 1) {
+        this.drawTower(ctx, W * 0.1, ly.base - ly.amp * 0.2, H * 0.2, '#3fd8ff');
+        this.drawTower(ctx, W * 0.9, ly.base - ly.amp * 0.2, H * 0.2, '#ff4d6d');
+      }
+    });
+
+    // Sàn đấu phía dưới: nền tối + vệt lưới mờ toả từ giữa
+    const ground = ctx.createLinearGradient(0, H * 0.8, 0, H);
+    ground.addColorStop(0, 'rgba(6, 7, 16, 0)');
+    ground.addColorStop(1, '#05060c');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, H * 0.8, W, H * 0.2);
+    ctx.strokeStyle = 'rgba(95, 227, 255, 0.07)';
+    ctx.lineWidth = this.dpr;
+    for (let i = -10; i <= 10; i++) {
+      ctx.beginPath();
+      ctx.moveTo(W / 2 + i * W * 0.02, H * 0.84);
+      ctx.lineTo(W / 2 + i * W * 0.12, H);
+      ctx.stroke();
+    }
+
+    // Tối 2 bên (chữ trên bảng trái / phải dễ đọc) + viền tối 4 góc
+    const side = ctx.createLinearGradient(0, 0, W, 0);
+    side.addColorStop(0, 'rgba(4, 6, 14, 0.82)');
+    side.addColorStop(0.3, 'rgba(4, 6, 14, 0.2)');
+    side.addColorStop(0.45, 'rgba(4, 6, 14, 0)');
+    side.addColorStop(0.55, 'rgba(4, 6, 14, 0)');
+    side.addColorStop(0.7, 'rgba(4, 6, 14, 0.25)');
+    side.addColorStop(1, 'rgba(4, 6, 14, 0.85)');
+    ctx.fillStyle = side;
+    ctx.fillRect(0, 0, W, H);
+    const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Trụ pha lê: thân đá đen + viên pha lê phát sáng màu phe trên đỉnh
+  drawTower(ctx, x, baseY, height, color) {
+    const w = height * 0.18;
+    ctx.fillStyle = '#0a0b18';
+    ctx.beginPath();
+    ctx.moveTo(x - w, baseY + height * 0.1);
+    ctx.lineTo(x - w * 0.55, baseY - height * 0.75);
+    ctx.lineTo(x + w * 0.55, baseY - height * 0.75);
+    ctx.lineTo(x + w, baseY + height * 0.1);
+    ctx.closePath();
+    ctx.fill();
+    const cy = baseY - height * 0.95;
+    const glow = ctx.createRadialGradient(x, cy, 0, x, cy, height * 0.6);
+    glow.addColorStop(0, color + 'aa');
+    glow.addColorStop(1, color + '00');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - height * 0.6, cy - height * 0.6, height * 1.2, height * 1.2);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, cy - height * 0.22);
+    ctx.lineTo(x + w * 0.5, cy);
+    ctx.lineTo(x, cy + height * 0.18);
+    ctx.lineTo(x - w * 0.5, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.beginPath();
+    ctx.moveTo(x, cy - height * 0.18);
+    ctx.lineTo(x + w * 0.18, cy - height * 0.02);
+    ctx.lineTo(x, cy + height * 0.05);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Đốm sáng bay lên chậm (đom đóm / tàn lửa)
+  spawnMotes() {
+    const rand = seeded(7);
+    const n = this.quality === 'low' ? 35 : 70;
+    this.motes = Array.from({ length: n }, () => ({
+      x: rand(), y: rand(), r: 0.6 + rand() * 1.8, sp: 0.01 + rand() * 0.025,
+      sway: rand() * Math.PI * 2, warm: rand() < 0.4, tw: rand() * Math.PI * 2
+    }));
+  }
+
+  drawFrame(dt) {
+    const ctx = this.bgCtx;
+    const W = this.bg.width, H = this.bg.height;
+    ctx.drawImage(this.staticLayer, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const m of this.motes) {
+      m.y -= m.sp * dt;
+      if (m.y < -0.02) { m.y = 1.02; }
+      const x = (m.x + Math.sin(this.time * 0.6 + m.sway) * 0.01) * W;
+      const y = m.y * H;
+      const a = 0.35 + 0.35 * Math.sin(this.time * 2 + m.tw);
+      const r = m.r * this.dpr;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+      g.addColorStop(0, m.warm ? `rgba(255, 210, 140, ${a})` : `rgba(140, 230, 255, ${a})`);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // ---------- VÒNG LẶP ----------
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now();
+    this.resize();
+    const loop = (now) => {
+      if (!this.running) return;
+      const dt = Math.min(0.1, (now - this.last) / 1000);
+      this.last = now;
+      this.time += dt;
+      this.drawFrame(dt);
+      // Tướng lắc nhẹ qua lại + hít thở (hoạt ảnh đứng yên của tướng)
+      const c = this.champ;
+      c.animTime += dt;
+      c.isMoving = false;
+      c.updateAnimations?.(dt);
+      c.root.rotation.y = this.yaw + Math.sin(this.time * 0.5) * 0.35;
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 2.2);
+      this.ringOuter.material.opacity = 0.65 + 0.3 * pulse;
+      this.halo.material.opacity = 0.12 + 0.1 * pulse;
+      this.ringInner.rotation.z += dt * 0.6;
+      this.beam.material.opacity = 0.18 + 0.1 * pulse;
+      this.renderer.render(this.scene, this.camera);
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  stop() {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+  }
+}
