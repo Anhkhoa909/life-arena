@@ -1310,5 +1310,6 @@ export class RobloxCharacter {
     }
     for (const s of this.skinSpin ?? []) s.obj.rotation.z += dt * s.speed; // vòng hào quang xoay
     this.skinFx?.update(dt);
+    for (const f of this.skinTicks ?? []) f(dt, t); // hoạt ảnh riêng của skin (cờ bay, xích lắc...)
   }
 }

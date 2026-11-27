@@ -638,6 +638,59 @@
       .pr-cell .n, .pr-cell .s { display: none; }
     }
 
+    /* ===== HỒ SƠ NGƯỜI CHƠI (tên + khung tên + danh hiệu) ===== */
+    .hs-top-left { display: flex; align-items: center; gap: 18px; }
+    .hs-profile { display: flex; align-items: center; gap: 10px; padding: 4px 12px 4px 4px; cursor: pointer; font-family: inherit; text-align: left;
+      color: #fff; background: rgba(10, 14, 24, 0.7); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 30px; }
+    .hs-profile:hover { border-color: rgba(255, 215, 120, 0.6); }
+    .pf-avatar { position: relative; width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font: 900 17px 'Segoe UI', sans-serif; color: #eaf7ff; background: radial-gradient(circle at 35% 30%, #2b3a5a, #111827); border: 2px solid rgba(255, 255, 255, 0.25); }
+    /* Khung "Thiên Cùng Bạo Quân": vòng tròn rỗng vàng (phù hiệu bậc 8 LIFEQUEST) */
+    .pf-avatar.frame-tyrant { border: 3px solid #ffd76a; box-shadow: 0 0 0 2px rgba(40, 26, 4, 0.9), 0 0 0 5px rgba(255, 215, 106, 0.55), 0 0 18px rgba(255, 215, 106, 0.7); }
+    .pf-avatar.frame-tyrant::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; border: 1px solid rgba(255, 233, 168, 0.6); animation: pfSpin 6s linear infinite; border-top-color: transparent; border-bottom-color: transparent; }
+    @keyframes pfSpin { to { transform: rotate(360deg); } }
+    .pf-text { display: flex; flex-direction: column; line-height: 1.15; }
+    .pf-name { font-size: 14px; font-weight: 800; }
+    .pf-title { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #ffd76a; }
+    .pf-title:empty { display: none; }
+    .pf-panel .ms-row { align-items: flex-start; }
+    .pf-preview { display: flex; align-items: center; gap: 14px; padding: 10px 12px; background: rgba(12, 10, 22, 0.7); border-radius: 6px; }
+    .pf-preview .pf-avatar { width: 56px; height: 56px; font-size: 24px; }
+    .pf-preview .pf-name { font-size: 18px; }
+    .pf-input { flex: 1; padding: 8px 10px; font: 700 14px 'Segoe UI', sans-serif; color: #fff; background: rgba(10, 14, 24, 0.9); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; }
+    .hs-seg.wrap { flex-wrap: wrap; }
+    .hs-seg button.locked { opacity: 0.45; cursor: not-allowed; }
+
+    /* ===== CỬA HÀNG NGỤC ===== */
+    .pr-tabs { display: flex; gap: 6px; margin-left: auto; }
+    .pr-tabs button { padding: 7px 14px; font: 800 12px 'Segoe UI', sans-serif; letter-spacing: 1px; cursor: pointer; color: #cfc6dc;
+      background: rgba(20, 14, 32, 0.9); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 4px; }
+    .pr-tabs button.on { color: #1a1206; background: linear-gradient(180deg, #ffe08a, #f0b53a); border-color: #ffe9a8; }
+    .pr-shop { display: none; flex: 1; min-height: 0; overflow-y: auto; flex-direction: column; gap: 12px; }
+    .pr-panel.tab-shop .pr-body { display: none; }
+    .pr-panel.tab-shop .pr-shop { display: flex; }
+    .ps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+    .ps-card { display: flex; flex-direction: column; gap: 6px; padding: 14px; background: rgba(12, 10, 22, 0.88); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; }
+    .ps-card.owned { border-color: rgba(255, 215, 120, 0.55); background: linear-gradient(160deg, rgba(60, 45, 15, 0.85), rgba(12, 10, 22, 0.9)); }
+    .ps-kind { font-size: 10px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #9f92b8; }
+    .ps-name { font-size: 17px; font-weight: 900; color: #ffe9a8; }
+    .ps-desc { font-size: 12px; color: #c8bcd8; line-height: 1.4; flex: 1; }
+    .ps-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .ps-buy { padding: 6px 12px; font: 800 12px 'Segoe UI', sans-serif; cursor: pointer; color: #fff; background: linear-gradient(180deg, #8a5cff, #5a2fc8); border: 1px solid #c8b0ff; border-radius: 4px; }
+    .ps-buy:disabled { opacity: 0.4; cursor: not-allowed; }
+    .ps-owned { font-size: 12px; font-weight: 800; color: #ffd76a; }
+    .ps-ex { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #dcd2ea; }
+    .ps-msg { font-size: 12px; font-weight: 700; color: #ff9aae; min-height: 16px; }
+    .ps-msg.ok { color: #9dffb0; }
+    .ps-note { font-size: 12px; color: #b8aac8; }
+    @media (max-width: 760px), (max-height: 480px) {
+      .pf-text { display: none; }
+      .hs-profile { padding: 2px; }
+      .pf-avatar { width: 30px; height: 30px; font-size: 13px; }
+      .pr-tabs button { padding: 5px 8px; font-size: 11px; }
+      .ps-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+    }
+
     /* Nút về màn hình chính trong sảnh luyện tập */
     .lb-home { align-self: flex-start; padding: 6px 12px; font-size: 11px; letter-spacing: 2px; }
 
@@ -1487,7 +1540,13 @@
   <!-- MÀN HÌNH CHÍNH: vào game thấy đầu tiên - chọn chế độ (Đấu Bot / Chơi với bạn / Đấu tập) -->
   <div id="home-screen">
     <div class="hs-top">
-      <div class="hs-logo">LIFE <span>ARENA</span></div>
+      <div class="hs-top-left">
+        <div class="hs-logo">LIFE <span>ARENA</span></div>
+        <button id="hs-profile" class="hs-profile" title="Hồ sơ: đổi tên, khung tên, giao diện, danh hiệu">
+          <span class="pf-avatar" id="pf-avatar"></span>
+          <span class="pf-text"><span class="pf-name" id="pf-name"></span><span class="pf-title" id="pf-title"></span></span>
+        </button>
+      </div>
       <div class="hs-top-right">
         <div class="hs-ruby" title="Ruby: thắng bot Dễ / Thường / Khó +50 / 100 / 150 · thắng người chơi +300 · thua +10">
           <span class="ruby-gem"></span><span id="hs-ruby-count">0</span>
@@ -1556,7 +1615,11 @@
             <div class="pr-title">Ngục Linh Hồn Các Vị Vua</div>
           </div>
           <div class="pr-head-right">
-            <div class="pr-seals" title="Linh Hồn Ấn: đổi quà ở Cửa hàng Ngục (sắp có)">✦ <span id="pr-seals">0</span> Linh Hồn Ấn</div>
+            <div class="pr-tabs" id="pr-tabs">
+              <button data-tab="map" class="on">⛓ Bản đồ ngục</button>
+              <button data-tab="shop">🛒 Cửa hàng Ngục</button>
+            </div>
+            <div class="pr-seals" title="Linh Hồn Ấn: nhận từ nhiệm vụ hằng ngày & quà phòng, đổi quà ở Cửa hàng Ngục">✦ <span id="pr-seals">0</span> Linh Hồn Ấn</div>
             <button id="pr-close" class="btn-ghost">Đóng</button>
           </div>
         </div>
@@ -1580,6 +1643,8 @@
             <div class="pr-box pr-final" id="pr-final"></div>
           </div>
         </div>
+        <!-- Cửa hàng Ngục: tiêu Linh Hồn Ấn -->
+        <div class="pr-shop" id="pr-shop"></div>
         <!-- Lời mở đầu (lần đầu vào sự kiện) -->
         <div class="pr-intro" id="pr-intro">
           <div class="pr-intro-card">
@@ -1590,6 +1655,26 @@
             <button id="pr-intro-go" class="btn-primary"><span class="bp-main">Vào ngục</span><span class="bp-arrow">›</span></button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Hồ sơ người chơi: tên, khung tên, giao diện màn hình chính, danh hiệu -->
+    <div id="hs-profile-modal" class="hs-modal">
+      <div class="ms-panel pf-panel">
+        <div class="ms-head">
+          <div class="ms-kicker">Hồ sơ</div>
+          <div class="ms-title">Người chơi</div>
+        </div>
+        <div class="pf-preview">
+          <span class="pf-avatar" id="pfm-avatar"></span>
+          <span class="pf-text"><span class="pf-name" id="pfm-name"></span><span class="pf-title" id="pfm-title"></span></span>
+        </div>
+        <div class="ms-row"><span class="ms-label">Tên</span><input id="pf-input" class="pf-input" maxlength="16" placeholder="Người chơi"></div>
+        <div class="ms-row"><span class="ms-label">Khung tên</span><div class="hs-seg wrap" id="pf-frames"></div></div>
+        <div class="ms-row"><span class="ms-label">Giao diện</span><div class="hs-seg wrap" id="pf-themes"></div></div>
+        <div class="ms-row"><span class="ms-label">Danh hiệu</span><div class="hs-seg wrap" id="pf-titles"></div></div>
+        <div class="ps-note">Khung tên, giao diện và danh hiệu nhận từ sự kiện Ngục Linh Hồn (Cửa hàng Ngục, giải phóng Aris).</div>
+        <div class="ms-actions"><button id="hs-profile-close" class="btn-ghost">Xong</button></div>
       </div>
     </div>
 

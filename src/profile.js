@@ -1,0 +1,74 @@
+// ========================================================
+// HỒ SƠ NGƯỜI CHƠI (27/11/2026): tên, khung tên, giao diện màn hình chính, danh hiệu.
+// Đồ trang trí lấy từ sự kiện (Cửa hàng Ngục, phần thưởng giải phóng Aris). Lưu trên máy (localStorage).
+// ========================================================
+
+export const COSMETICS = {
+  // Khung tên: vòng tròn rỗng màu vàng = phù hiệu bậc 8 "Thiên Cùng Bạo Quân" bên LIFEQUEST (chỉ Aris mang)
+  'frame-tyrant': {
+    id: 'frame-tyrant', kind: 'frame', name: 'Khung "Thiên Cùng Bạo Quân"',
+    desc: 'Vòng tròn rỗng màu vàng: phù hiệu bậc 8, bậc được lập ra cho riêng Oriaris Aris.'
+  },
+  // Giao diện màn hình chính: ngục tối có xích treo, ánh sáng vàng rọi xuống bệ. Mỗi xích đứt nền sáng thêm.
+  'theme-prison': {
+    id: 'theme-prison', kind: 'theme', name: 'Giao diện "Ngục Linh Hồn"',
+    desc: 'Ngục đá tối, 7 sợi xích treo, ánh vàng rọi xuống bệ tướng. Mỗi xích bạn phá, ngục sáng thêm một chút.'
+  },
+  // Danh hiệu: giải phóng đủ 7 vị vua
+  'title-liberator': {
+    id: 'title-liberator', kind: 'title', name: 'Người Giải Phóng',
+    desc: 'Đã giải phóng Hoàng đế Oriaris Aris khỏi Ngục Linh Hồn Các Vị Vua.'
+  }
+};
+
+export const DEFAULT_NAME = 'Người chơi';
+const KEY = 'lifeArena.profile';
+
+function fresh() {
+  return { name: DEFAULT_NAME, owned: [], frame: null, theme: null, title: null };
+}
+export function loadProfile() {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!v || typeof v !== 'object') return fresh();
+    const p = { ...fresh(), ...v };
+    if (!Array.isArray(p.owned)) p.owned = [];
+    // Chỉ giữ đồ đang dùng nếu thật sự có
+    for (const kind of ['frame', 'theme', 'title']) if (p[kind] && !p.owned.includes(p[kind])) p[kind] = null;
+    return p;
+  } catch { return fresh(); }
+}
+function save(p) {
+  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* bỏ qua */ }
+}
+
+export const ownsCosmetic = (id) => loadProfile().owned.includes(id);
+
+// Nhận đồ trang trí. Lần đầu nhận thì tự dùng luôn. Trả về true nếu là đồ mới.
+export function grantCosmetic(id) {
+  const c = COSMETICS[id];
+  if (!c) return false;
+  const p = loadProfile();
+  if (p.owned.includes(id)) return false;
+  p.owned.push(id);
+  if (!p[c.kind]) p[c.kind] = id;
+  save(p);
+  return true;
+}
+
+// Dùng / bỏ đồ trang trí (id = null: bỏ loại đó)
+export function equipCosmetic(kind, id) {
+  const p = loadProfile();
+  if (id && (!COSMETICS[id] || COSMETICS[id].kind !== kind || !p.owned.includes(id))) return false;
+  p[kind] = id;
+  save(p);
+  return true;
+}
+
+// Đổi tên: cắt khoảng trắng, tối đa 16 ký tự, rỗng thì về tên mặc định
+export function setPlayerName(name) {
+  const p = loadProfile();
+  p.name = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 16) || DEFAULT_NAME;
+  save(p);
+  return p.name;
+}

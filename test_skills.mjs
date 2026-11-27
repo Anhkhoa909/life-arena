@@ -3265,6 +3265,98 @@ console.log('\n[Sự kiện] Ngục Linh Hồn: 7 phòng, nhiệm vụ, xích đ
   globalThis.localStorage = prevLS;
 }
 
+console.log('\n[Sự kiện đợt 2] 5 skin mới, Cửa hàng Ngục, đổi Ruby, hồ sơ (khung tên / giao diện / danh hiệu)');
+{
+  const store = new Map();
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  const EV = await import('./src/prisonEvent.js');
+  const SK = await import('./src/skins.js');
+  const PF = await import('./src/profile.js');
+  const W = await import('./src/wallet.js');
+  const base = { win: false, online: false, diff: 'normal', champ: 'mage', kills: 0, deaths: 8, champDamage: 0, towers: 0, items: 0 };
+
+  check('quà phòng 1 / 3 / 5 là skin Tường Đá, Thuật Gia Hoàng Gia, Người Mang Cờ', EV.KINGS[0].reward.skin === 'golem-wall' && EV.KINGS[2].reward.skin === 'mage-royal' && EV.KINGS[4].reward.skin === 'archer-banner');
+  // Giải phóng phòng 1 -> nhận skin Bàn Thạch
+  EV.recordMatch({ ...base, win: true, kills: 5, towers: 1 });
+  check('giải phóng phòng 1: nhận skin Tường Đá Oriaris', EV.loadEvent().freed === 1 && SK.ownsSkin('golem-wall'));
+  // Người chơi đợt 1 đã qua phòng 5 trước khi có skin: vào game là nhận bù
+  const st = EV.loadEvent(); st.freed = 5; store.set('lifeArena.event.prison', JSON.stringify(st));
+  check('chưa có skin phòng 3, 5', !SK.ownsSkin('mage-royal') && !SK.ownsSkin('archer-banner'));
+  EV.checkInDaily();
+  check('vào game: nhận bù skin phòng 3, 5 (không nhận skin cửa hàng / Aris)', SK.ownsSkin('mage-royal') && SK.ownsSkin('archer-banner') && !SK.ownsSkin('vampire-vocalt') && !SK.ownsSkin('tyrant-aris'));
+
+  // Cửa hàng Ngục
+  check('Aris không bán trong cửa hàng', !EV.PRISON_SHOP.some(x => x.id === 'tyrant-aris'));
+  const setSeals = (n) => { const s = EV.loadEvent(); s.seals = n; store.set('lifeArena.event.prison', JSON.stringify(s)); };
+  setSeals(10);
+  check('thiếu Ấn: không mua được Vua Đen Vocalt', !EV.buyShopItem('vampire-vocalt').ok && !SK.ownsSkin('vampire-vocalt') && EV.loadEvent().seals === 10);
+  setSeals(75);
+  check('đủ 40 Ấn: mua Vua Đen Vocalt, trừ 40', EV.buyShopItem('vampire-vocalt').ok && SK.ownsSkin('vampire-vocalt') && EV.loadEvent().seals === 35);
+  check('mua lại món đã có: không trừ Ấn', !EV.buyShopItem('vampire-vocalt').ok && EV.loadEvent().seals === 35);
+  check('mua Sứ Giả Vocalt 30 Ấn', EV.buyShopItem('shadow-envoy').ok && SK.ownsSkin('shadow-envoy') && EV.loadEvent().seals === 5);
+  check('mặc được skin mua ở cửa hàng', SK.equipSkin('shadow', 'shadow-envoy') && SK.equippedSkin('shadow')?.id === 'shadow-envoy');
+  check('thiếu Ấn mua giao diện 15', !EV.buyShopItem('theme-prison').ok && !PF.ownsCosmetic('theme-prison'));
+  // Đổi Ruby lấy Ấn
+  W.addRuby(-W.getRuby()); W.addRuby(1050);
+  check(`đổi ${EV.RUBY_PER_SEAL} Ruby -> 1 Ấn`, EV.exchangeRuby(1).ok && W.getRuby() === 950 && EV.loadEvent().seals === 6);
+  check('không đủ Ruby: không đổi', !EV.exchangeRuby(10).ok && W.getRuby() === 950);
+  EV.exchangeRuby(9);
+  check('mua giao diện Ngục Linh Hồn: có & tự dùng luôn', EV.buyShopItem('theme-prison').ok && PF.loadProfile().theme === 'theme-prison');
+  // Hồ sơ
+  check('chưa có khung: không dùng được', !PF.equipCosmetic('frame', 'frame-tyrant') && PF.loadProfile().frame === null);
+  PF.grantCosmetic('frame-tyrant');
+  check('nhận khung Thiên Cùng Bạo Quân: tự dùng; bỏ khung được', PF.loadProfile().frame === 'frame-tyrant' && PF.equipCosmetic('frame', null) && PF.loadProfile().frame === null);
+  check('khung không dùng vào ô giao diện', !PF.equipCosmetic('theme', 'frame-tyrant'));
+  check('đổi tên: cắt khoảng trắng, tối đa 16 ký tự, rỗng về mặc định', PF.setPlayerName('  Life   Studio  ') === 'Life Studio' && PF.setPlayerName('x'.repeat(30)).length === 16 && PF.setPlayerName('   ') === PF.DEFAULT_NAME);
+  // Giải phóng đủ 7: danh hiệu Người Giải Phóng
+  const s7 = EV.loadEvent(); s7.freed = 6; s7.progress = { 'r7-hard3': 2, 'r7-streak': 2 }; s7.streak = 2; store.set('lifeArena.event.prison', JSON.stringify(s7));
+  const r7 = EV.recordMatch({ ...base, win: true, diff: 'hard', champ: 'brawler' });
+  check('đứt đủ 7 xích: nhận danh hiệu Người Giải Phóng', PF.ownsCosmetic('title-liberator') && PF.loadProfile().title === 'title-liberator' && r7.rewards.some(x => x.type === 'final' && x.title));
+
+  // Skin dựng lên tướng không lỗi
+  const { StoneGolem } = await import('./src/golem.js');
+  const { WindArcher } = await import('./src/archer.js');
+  const { BloodVampire } = await import('./src/vampire.js');
+  const { MoonShadow } = await import('./src/shadow.js');
+  const tick = (c) => { for (let i = 0; i < 10; i++) c.updateAnimations(0.016); };
+  const gw = new StoneGolem(new THREE.Scene(), { team: 'red', skin: SK.SKINS['golem-wall'] });
+  tick(gw);
+  check('Tường Đá: đá xám nâu, viền vàng (đè màu phe)', gw.palette.accent === SK.SKINS['golem-wall'].palette.accent && gw.materials.some(m => m.color?.getHex?.() === 0x9a8670) && !gw.materials.some(m => m.color?.getHex?.() === 0x8d8a86));
+  const mr = new EraserMage(new THREE.Scene(), { team: 'blue', skin: SK.SKINS['mage-royal'] });
+  tick(mr);
+  check('Thuật Gia Hoàng Gia: áo trắng, bỏ mũ phù thuỷ', mr.palette.torso === 0xfbfbff && mr.head.children.filter(o => o.material?.color?.getHex?.() === 0x241c38).every(o => !o.visible));
+  const ab = new WindArcher(new THREE.Scene(), { team: 'blue', skin: SK.SKINS['archer-banner'] });
+  tick(ab);
+  const arrow = ab.makeArrow();
+  check('Người Mang Cờ: có cờ sau lưng bay (skinTicks) & mũi tên gắn cờ', ab.skinTicks?.length === 1 && arrow.children.length === 4);
+  const vv = new BloodVampire(new THREE.Scene(), { team: 'blue', skin: SK.SKINS['vampire-vocalt'] });
+  tick(vv);
+  check('Vua Đen Vocalt: xích lắc, khí quỷ toả ra', vv.skinTicks?.length === 2 && !!vv.skinFx);
+  const scene = new THREE.Scene();
+  const world = new World();
+  const se = world.add(new MoonShadow(scene, { team: 'blue', skin: SK.SKINS['shadow-envoy'] }));
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+  foe.position.set(0, 0, -6);
+  foe.health.max = foe.health.current = 99999;
+  check('Sứ Giả Vocalt: phi tiêu trên tay là mắt xích', !!se.shotGeo && se.handStar.geometry === se.shotGeo);
+  let disposed = false;
+  const origDispose = se.shotGeo.dispose.bind(se.shotGeo);
+  se.shotGeo.dispose = () => { disposed = true; origDispose(); };
+  const dt = 1 / 60;
+  for (let n = 0; n < 3; n++) {
+    se.attackCooldown = 0; se.isPunching = false; se.castPoseTimer = 0; se.comboIndex = 0;
+    se.faceTowards(foe.position); se.punch(null, world);
+    for (let t = 0; t < 0.6; t += dt) { se.update(dt, null, world, null); foe.update(dt, null, world, null); world.update(dt); }
+  }
+  check('phi tiêu xích bay & trúng mà không huỷ hình dùng chung', foe.health.current < foe.health.max && !disposed);
+  se.setMarks(foe, 2);
+  check('Ảnh Ấn thành ổ khoá đỏ', se.marks.get(foe)?.meshes.every(m => m.geometry === se.markGeo && m.material.color.getHex() === 0xff3a5a));
+  se.setForm('full');
+  check('Trăng Tròn: áo tím nhạt thay vì trắng tinh', se.torso.material.color.getHex() === 0xebe3f5);
+  globalThis.localStorage = prevLS;
+}
+
 console.log('\n[Bot Pháp Sư] Combo kết liễu: Z ngắm ra sau lưng để lao lên, rồi Xóa Trắng');
 {
   const run = (oppHp, dist, diff = 'hard') => {

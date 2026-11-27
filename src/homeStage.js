@@ -39,8 +39,11 @@ function ridge(rand, w, baseY, amp, roughness) {
 
 export class HomeStage {
   // root: #home-screen · makeChampion(scene) -> tướng đã dựng trong scene đó · color: màu tướng · quality: 'high' | 'low'
-  constructor({ root, makeChampion, color = '#5fe3ff', quality = 'high' }) {
+  // theme: null (mặc định) | 'prison' (Ngục Linh Hồn) · light: số xích đã đứt 0..7 (ngục sáng dần)
+  constructor({ root, makeChampion, color = '#5fe3ff', quality = 'high', theme = null, light = 0 }) {
     this.root = root;
+    this.theme = theme;
+    this.light = light;
     this.color = new THREE.Color(color);
     this.quality = quality;
     this.running = false;
@@ -211,6 +214,13 @@ export class HomeStage {
     this.camera.updateProjectionMatrix();
   }
 
+  // Đổi giao diện màn hình chính (vẽ lại nền)
+  setTheme(theme, light = this.light) {
+    this.theme = theme;
+    this.light = light;
+    this.drawStatic();
+  }
+
   // ---------- HÌNH NỀN TĨNH ----------
   drawStatic() {
     const W = this.bg.width, H = this.bg.height;
@@ -218,6 +228,7 @@ export class HomeStage {
     L.width = W;
     L.height = H;
     const ctx = L.getContext('2d');
+    if (this.theme === 'prison') { this.drawPrison(ctx, W, H); this.drawShade(ctx, W, H); return; }
     const rand = seeded(20261127);
     const horizon = H * 0.66;
 
@@ -315,7 +326,11 @@ export class HomeStage {
       ctx.stroke();
     }
 
-    // Tối 2 bên (chữ trên bảng trái / phải dễ đọc) + viền tối 4 góc
+    this.drawShade(ctx, W, H);
+  }
+
+  // Tối 2 bên (chữ trên bảng trái / phải dễ đọc) + viền tối 4 góc
+  drawShade(ctx, W, H) {
     const side = ctx.createLinearGradient(0, 0, W, 0);
     side.addColorStop(0, 'rgba(4, 6, 14, 0.82)');
     side.addColorStop(0.3, 'rgba(4, 6, 14, 0.2)');
@@ -366,6 +381,155 @@ export class HomeStage {
     ctx.fill();
   }
 
+  // ---------- GIAO DIỆN "NGỤC LINH HỒN" (Cửa hàng Ngục) ----------
+  // Tường đá ngục tối, 2 cửa phòng giam song sắt, 7 sợi xích treo từ trần (xích đã đứt: gãy ngắn, ánh vàng),
+  // cột sáng vàng rọi từ trần xuống bệ tướng. Mỗi xích đứt (light) cả ngục sáng thêm.
+  drawPrison(ctx, W, H) {
+    const rand = seeded(1127);
+    const k = Math.min(1, this.light / 7);
+    const d = this.dpr;
+    const mix = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+    const rgb = (c, a = 1) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
+
+    // Nền đá tối (ấm dần lên theo số xích đứt)
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, rgb(mix([6, 5, 10], [20, 15, 18])));
+    bg.addColorStop(0.7, rgb(mix([16, 12, 22], [42, 32, 32])));
+    bg.addColorStop(1, rgb([5, 4, 8]));
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Gạch đá: hàng so le, mỗi viên đậm nhạt khác nhau; gần cột sáng thì sáng hơn. Khe giữa các viên = vữa tối
+    const floorY = H * 0.74;
+    const bh = H * 0.055, bw = bh * 2.3;
+    const lx = W / 2, ly = H * 0.45, reach = Math.max(W, H) * (0.35 + 0.3 * k);
+    for (let row = 0, y = 0; y < floorY; row++, y += bh) {
+      for (let x = -(row % 2) * bw / 2; x < W; x += bw) {
+        const near = Math.max(0, 1 - Math.hypot(x + bw / 2 - lx, y + bh / 2 - ly) / reach);
+        const v = 18 + rand() * 12 + near * (30 + 45 * k);
+        ctx.fillStyle = `rgb(${Math.round(v * 1.1)}, ${Math.round(v * 0.95)}, ${Math.round(v * 1.15)})`;
+        ctx.fillRect(x + d, y + d, bw - 2 * d, bh - 2 * d);
+      }
+    }
+
+    // 2 cửa phòng giam vòm có song sắt, 2 bên
+    for (const cx of [W * 0.16, W * 0.84]) {
+      const w = W * 0.12, top = H * 0.3, bot = floorY;
+      ctx.fillStyle = '#030206';
+      ctx.beginPath();
+      ctx.moveTo(cx - w / 2, bot);
+      ctx.lineTo(cx - w / 2, top + w / 2);
+      ctx.arc(cx, top + w / 2, w / 2, Math.PI, 0);
+      ctx.lineTo(cx + w / 2, bot);
+      ctx.closePath();
+      ctx.fill();
+      // Đốm lửa linh hồn mờ trong phòng giam
+      const g = ctx.createRadialGradient(cx, (top + bot) / 2, 0, cx, (top + bot) / 2, w * 0.6);
+      g.addColorStop(0, 'rgba(150, 110, 255, 0.22)');
+      g.addColorStop(1, 'rgba(150, 110, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - w, top, w * 2, bot - top);
+      ctx.strokeStyle = 'rgba(70, 64, 80, 0.9)';
+      ctx.lineWidth = 3 * d;
+      ctx.beginPath();
+      ctx.moveTo(cx - w / 2, bot);
+      ctx.lineTo(cx - w / 2, top + w / 2);
+      ctx.arc(cx, top + w / 2, w / 2, Math.PI, 0);
+      ctx.lineTo(cx + w / 2, bot);
+      ctx.stroke();
+      ctx.lineWidth = 2.2 * d;
+      for (let i = 1; i < 6; i++) {
+        const x = cx - w / 2 + (w * i) / 6;
+        ctx.beginPath();
+        ctx.moveTo(x, top + w / 2 - Math.sqrt(Math.max(0, (w / 2) ** 2 - (x - cx) ** 2)));
+        ctx.lineTo(x, bot);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(cx - w / 2, top + w * 0.9);
+      ctx.lineTo(cx + w / 2, top + w * 0.9);
+      ctx.stroke();
+    }
+
+    // Sàn đá + vệt ghép đá toả ra
+    const fl = ctx.createLinearGradient(0, floorY, 0, H);
+    fl.addColorStop(0, rgb(mix([24, 18, 28], [52, 40, 34])));
+    fl.addColorStop(1, '#040306');
+    ctx.fillStyle = fl;
+    ctx.fillRect(0, floorY, W, H - floorY);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.lineWidth = d;
+    for (let i = -12; i <= 12; i++) {
+      ctx.beginPath();
+      ctx.moveTo(W / 2 + i * W * 0.03, floorY);
+      ctx.lineTo(W / 2 + i * W * 0.11, H);
+      ctx.stroke();
+    }
+
+    // Cột sáng vàng rọi từ trần xuống bệ + vũng sáng dưới bệ
+    const beamA = 0.12 + 0.2 * k;
+    const beam = ctx.createLinearGradient(0, 0, 0, H * 0.78);
+    beam.addColorStop(0, `rgba(255, 220, 140, ${beamA * 1.4})`);
+    beam.addColorStop(1, `rgba(255, 210, 120, ${beamA * 0.5})`);
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.46, 0);
+    ctx.lineTo(W * 0.54, 0);
+    ctx.lineTo(W * 0.66, H * 0.78);
+    ctx.lineTo(W * 0.34, H * 0.78);
+    ctx.closePath();
+    ctx.fill();
+    const pool = ctx.createRadialGradient(W / 2, H * 0.74, 0, W / 2, H * 0.74, W * 0.28);
+    pool.addColorStop(0, `rgba(255, 215, 130, ${0.25 + 0.3 * k})`);
+    pool.addColorStop(1, 'rgba(255, 215, 130, 0)');
+    ctx.save();
+    ctx.translate(0, H * 0.74);
+    ctx.scale(1, 0.3);
+    ctx.translate(0, -H * 0.74);
+    ctx.fillStyle = pool;
+    ctx.fillRect(0, H * 0.74 - W * 0.3, W, W * 0.6);
+    ctx.restore();
+
+    // 7 sợi xích treo từ trần: xích đã đứt gãy ngắn, ánh vàng; xích còn lại dài, sắt tối, cùm ở cuối
+    const xs = [0.07, 0.19, 0.3, 0.5, 0.7, 0.81, 0.93];
+    const ends = [0.56, 0.5, 0.6, 0.16, 0.58, 0.48, 0.55];
+    xs.forEach((fx, i) => {
+      const broken = i < this.light;
+      const x = W * fx;
+      const end = H * (broken ? 0.1 + 0.05 * (i % 3) : ends[i]);
+      const lh = H * 0.032, lw = lh * 0.55;
+      let y = -lh * 0.3, n = 0;
+      while (y < end) {
+        const last = y + lh * 0.8 >= end;
+        ctx.save();
+        ctx.translate(x, y);
+        if (broken && last) ctx.rotate(0.6);
+        ctx.strokeStyle = broken ? '#d9b25a' : '#5a5466';
+        ctx.lineWidth = (n % 2 ? 2 : 3.2) * d;
+        ctx.beginPath();
+        if (n % 2) { ctx.moveTo(0, 0); ctx.lineTo(0, lh); }                                    // mắt xích nhìn nghiêng
+        else if (broken && last) ctx.ellipse(0, lh / 2, lw / 2, lh / 2, 0, Math.PI * 0.15, Math.PI * 1.55); // mắt xích gãy hở
+        else ctx.ellipse(0, lh / 2, lw / 2, lh / 2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        y += lh * 0.8;
+        n++;
+      }
+      if (broken) {
+        const g = ctx.createRadialGradient(x, end, 0, x, end, lh * 2.2);
+        g.addColorStop(0, 'rgba(255, 220, 130, 0.55)');
+        g.addColorStop(1, 'rgba(255, 220, 130, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - lh * 2.2, end - lh * 2.2, lh * 4.4, lh * 4.4);
+      } else {
+        ctx.fillStyle = '#3a3542';             // cùm sắt cuối xích + vệt hồn tím
+        ctx.fillRect(x - lw * 1.1, y, lw * 2.2, lh * 0.7);
+        ctx.fillStyle = 'rgba(160, 110, 255, 0.5)';
+        ctx.fillRect(x - lw * 0.3, y + lh * 0.2, lw * 0.6, lh * 0.25);
+      }
+    });
+  }
+
   // Đốm sáng bay lên chậm (đom đóm / tàn lửa)
   spawnMotes() {
     const rand = seeded(7);
@@ -389,7 +553,8 @@ export class HomeStage {
       const a = 0.35 + 0.35 * Math.sin(this.time * 2 + m.tw);
       const r = m.r * this.dpr;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
-      g.addColorStop(0, m.warm ? `rgba(255, 210, 140, ${a})` : `rgba(140, 230, 255, ${a})`);
+      const cold = this.theme === 'prison' ? `rgba(170, 130, 255, ${a})` : `rgba(140, 230, 255, ${a})`; // ngục: hồn tím
+      g.addColorStop(0, m.warm ? `rgba(255, 210, 140, ${a})` : cold);
       g.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = g;
       ctx.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);

@@ -63,7 +63,7 @@ function glowMat(color, opacity) {
 function disposeTree(obj) {
   const mats = new Set();
   obj.traverse(o => {
-    if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose();
+    if (o.geometry && !SHARED.has(o.geometry) && !o.geometry.userData.shared) o.geometry.dispose();
     if (o.material && !o.material.userData.shared) mats.add(o.material);
   });
   for (const m of mats) m.dispose();
@@ -281,7 +281,7 @@ export class MoonShadow extends RobloxCharacter {
 
     const full = this.isFullMoon;
     const finisher = this.comboIndex === 3;
-    const mesh = new THREE.Mesh(starGeo, full ? this.starMats.full : this.starMats.dark);
+    const mesh = new THREE.Mesh(this.shotGeo ?? starGeo, full ? this.starMats.full : this.starMats.dark);
     mesh.scale.setScalar(finisher ? 0.62 : 0.45);
     const muzzle = 1.2;
     mesh.position.copy(this.position).addScaledVector(dir, muzzle).setY(2.8);
@@ -388,7 +388,7 @@ export class MoonShadow extends RobloxCharacter {
     m.count = n;
     m.timer = SHADOW_SKILLS.PASSIVE.duration;
     while (m.meshes.length < n) {
-      const c = new THREE.Mesh(crescentGeo, glowMat(DARK, 0.95));
+      const c = new THREE.Mesh(this.markGeo ?? crescentGeo, glowMat(this.markColor ?? DARK, 0.95)); // skin có thể đổi hình ấn
       c.scale.setScalar(0.42);
       m.group.add(c);
       m.meshes.push(c);
@@ -508,7 +508,7 @@ export class MoonShadow extends RobloxCharacter {
   }
 
   spawnBlade(origin, ang, maxTravel, cfg, damage, hitSet, slow, full, targets) {
-    const mesh = new THREE.Mesh(starGeo, full ? this.starMats.full : this.starMats.dark);
+    const mesh = new THREE.Mesh(this.shotGeo ?? starGeo, full ? this.starMats.full : this.starMats.dark);
     mesh.scale.setScalar(0.5);
     mesh.position.copy(origin);
     this.scene.add(mesh);

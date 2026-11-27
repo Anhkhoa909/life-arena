@@ -27,7 +27,8 @@ import { MoonShadow } from './shadow.js';
 import { HomeStage } from './homeStage.js';
 import { getRuby, addRuby, rubyReward } from './wallet.js';
 import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin } from './skins.js';
-import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen } from './prisonEvent.js';
+import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen, PRISON_SHOP, RUBY_PER_SEAL, shopOwned as prisonOwned, buyShopItem, exchangeRuby } from './prisonEvent.js';
+import { COSMETICS, loadProfile, equipCosmetic, setPlayerName } from './profile.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
@@ -731,7 +732,7 @@ function setHome(on) {
   document.body.classList.toggle('view-home', on);
   if (on && !homeStage) {
     homeStage = new HomeStage({
-      root: homeScreen, color: CHAMP.color, quality: QUALITY,
+      root: homeScreen, color: CHAMP.color, quality: QUALITY, theme: homeTheme(), light: loadEvent().freed,
       makeChampion: (sc) => createChampion(CHAMP_ID, { team: 'blue', name: CHAMP.name, skin: MY_SKIN }, sc)
     });
   }
@@ -859,8 +860,8 @@ function renderPrison(breaking = new Set()) {
       <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / d.target) * 100}%"></div></div></div>`;
   }).join('');
   $('pr-final').innerHTML = (allFreed(st)
-    ? `👑 Aris đã được tự do! Bạn đã nhận skin <b>${SKINS['tyrant-aris'].name}</b> cho Thiên Cung Bạo Quân.`
-    : `👑 Đứt đủ 7 xích: skin <b>${SKINS['tyrant-aris'].name}</b> (Thiên Cung Bạo Quân · ${SKINS['tyrant-aris'].tier}). Ánh sáng tự tìm đến ngài.`)
+    ? `👑 Aris đã được tự do! Bạn đã nhận skin <b>${SKINS['tyrant-aris'].name}</b> cho Thiên Cung Bạo Quân và danh hiệu <b>${COSMETICS['title-liberator'].name}</b>.`
+    : `👑 Đứt đủ 7 xích: skin <b>${SKINS['tyrant-aris'].name}</b> (Thiên Cung Bạo Quân · ${SKINS['tyrant-aris'].tier}) + danh hiệu <b>${COSMETICS['title-liberator'].name}</b>. Ánh sáng tự tìm đến ngài.`)
     + ` <button class="pr-try" data-try="tyrant-aris">👁 Xem thử</button>`;
   bindTryButtons($('pr-final'));
 }
@@ -874,7 +875,7 @@ function renderPrisonDetail(st) {
       <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / m.target) * 100}%"></div></div></div>`;
   }).join('');
   const r = k.reward;
-  const reward = [r.ruby ? `${r.ruby} Ruby` : '', r.seals ? `${r.seals} Linh Hồn Ấn` : '', r.skin ? `skin ${SKINS[r.skin].name} (Hùng Chấn)` : ''].filter(Boolean).join(' · ');
+  const reward = [r.ruby ? `${r.ruby} Ruby` : '', r.seals ? `${r.seals} Linh Hồn Ấn` : '', r.skin ? `skin ${SKINS[r.skin].name} (${CHAMPIONS[SKINS[r.skin].champ].name})` : ''].filter(Boolean).join(' · ');
   $('pr-detail').innerHTML = `<div class="pr-d-era">Phòng ${i + 1} · ${k.era}</div><div class="pr-d-name">${k.name}</div>
     <div class="pr-d-lie">Lời tiên tri giả của quỷ: "${k.lie}"</div>${k.note ? `<div class="pr-d-note">${k.note}</div>` : ''}
     ${state === 'locked' ? '<div class="pr-d-note">🔒 Giải phóng các phòng trước để mở phòng này.</div>' : ''}${missions}
@@ -910,6 +911,8 @@ function playChainBreaks() {
 }
 function openPrison() {
   const st = loadEvent();
+  shopMsg = { text: '', ok: false };
+  setPrisonTab('map');
   prisonSel = Math.min(st.freed, KINGS.length - 1);
   renderPrison(new Set(Array.from({ length: st.freed - (st.seenBreaks ?? 0) }, (_, k) => (st.seenBreaks ?? 0) + k)));
   $('hs-prison').classList.add('show');
@@ -919,17 +922,142 @@ function openPrison() {
 function closePrison() {
   $('hs-prison').classList.remove('show');
   renderEventBanner();
+  homeStage?.setTheme(homeTheme(), loadEvent().freed); // xích vừa đứt: ngục sáng thêm
 }
+
+// --- HỒ SƠ NGƯỜI CHƠI: tên + khung tên + danh hiệu (góc trên trái), đổi giao diện màn hình chính ---
+const homeTheme = () => (loadProfile().theme === 'theme-prison' ? 'prison' : null);
+function paintAvatar(el, prof) {
+  if (!el) return;
+  el.textContent = (prof.name.trim()[0] || '?').toUpperCase();
+  el.className = `pf-avatar${prof.frame ? ' ' + prof.frame : ''}`;
+}
+function renderProfile() {
+  const prof = loadProfile();
+  const title = prof.title ? COSMETICS[prof.title]?.name ?? '' : '';
+  for (const [a, n, t] of [['pf-avatar', 'pf-name', 'pf-title'], ['pfm-avatar', 'pfm-name', 'pfm-title']]) {
+    paintAvatar($(a), prof);
+    setText($(n), prof.name);
+    setText($(t), title);
+  }
+}
+// Nút chọn trong bảng hồ sơ: "Không" + mọi đồ cùng loại (chưa có thì mờ, ghi cách nhận)
+function renderCosmeticChoices(boxId, kind) {
+  const box = $(boxId);
+  if (!box) return;
+  const prof = loadProfile();
+  const items = Object.values(COSMETICS).filter(c => c.kind === kind);
+  const noneLabel = kind === 'theme' ? 'Mặc định' : 'Không';
+  box.innerHTML = [`<button data-id="" class="${!prof[kind] ? 'selected' : ''}">${noneLabel}</button>`,
+    ...items.map(c => {
+      const own = prof.owned.includes(c.id);
+      return `<button data-id="${c.id}" class="${prof[kind] === c.id ? 'selected' : ''}${own ? '' : ' locked'}" title="${own ? c.desc : 'Chưa có · ' + c.desc}">${own ? '' : '🔒 '}${c.name.replace(/^(Khung|Giao diện) /, '')}</button>`;
+    })].join('');
+  box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if (b.classList.contains('locked')) return;
+    if (!equipCosmetic(kind, b.dataset.id || null)) return;
+    if (kind === 'theme') homeStage?.setTheme(homeTheme(), loadEvent().freed);
+    renderProfileModal();
+  }));
+}
+function renderProfileModal() {
+  renderProfile();
+  renderCosmeticChoices('pf-frames', 'frame');
+  renderCosmeticChoices('pf-themes', 'theme');
+  renderCosmeticChoices('pf-titles', 'title');
+}
+function openProfile() {
+  $('pf-input').value = loadProfile().name;
+  renderProfileModal();
+  $('hs-profile-modal').classList.add('show');
+}
+function closeProfile() {
+  setPlayerName($('pf-input').value);
+  renderProfile();
+  $('hs-profile-modal').classList.remove('show');
+}
+
+// --- CỬA HÀNG NGỤC: tiêu Linh Hồn Ấn (skin Vocalt, khung tên, giao diện) + đổi Ruby lấy Ấn ---
+let shopMsg = { text: '', ok: false };
+function setPrisonTab(tab) {
+  document.querySelector('#hs-prison .pr-panel')?.classList.toggle('tab-shop', tab === 'shop');
+  $('pr-tabs')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'shop') renderShop();
+}
+function renderShop() {
+  const box = $('pr-shop');
+  if (!box) return;
+  const st = loadEvent();
+  setText($('pr-seals'), st.seals);
+  const ruby = getRuby();
+  const cards = PRISON_SHOP.map(item => {
+    const owned = prisonOwned(item);
+    let kind, name, desc, extra = '';
+    if (item.type === 'skin') {
+      const sk = SKINS[item.id];
+      kind = `Skin ${sk.tier} · ${CHAMPIONS[sk.champ].name}`;
+      name = sk.name;
+      desc = sk.desc;
+      extra = `<button class="pr-try" data-try="${sk.id}">👁 Xem thử</button>`;
+    } else {
+      const c = COSMETICS[item.id];
+      kind = c.kind === 'frame' ? 'Khung tên' : c.kind === 'theme' ? 'Giao diện màn hình chính' : 'Danh hiệu';
+      name = c.name.replace(/^(Khung|Giao diện) /, '');
+      desc = c.desc;
+    }
+    return `<div class="ps-card${owned ? ' owned' : ''}">
+      <div class="ps-kind">${kind}</div><div class="ps-name">${name}</div><div class="ps-desc">${desc}</div>
+      <div class="ps-actions">${owned ? '<span class="ps-owned">✓ Đã có</span>'
+        : `<button class="ps-buy" data-buy="${item.id}"${st.seals < item.price ? ' disabled' : ''}>✦ ${item.price} · Đổi</button>`}${extra}</div>
+    </div>`;
+  }).join('');
+  box.innerHTML = `<div class="ps-grid">${cards}</div>
+    <div class="pr-box">
+      <div class="pr-box-title">Thiếu Linh Hồn Ấn?</div>
+      <div class="ps-ex">Đổi <b>${RUBY_PER_SEAL} Ruby → 1 ✦</b> · bạn có <span class="ruby-gem"></span><b>${ruby.toLocaleString('vi-VN')}</b> Ruby
+        <button class="ps-buy" data-ex="1"${ruby < RUBY_PER_SEAL ? ' disabled' : ''}>Đổi 1 ✦</button>
+        <button class="ps-buy" data-ex="5"${ruby < RUBY_PER_SEAL * 5 ? ' disabled' : ''}>Đổi 5 ✦</button></div>
+      <div class="ps-msg${shopMsg.ok ? ' ok' : ''}">${shopMsg.text}</div>
+      <div class="ps-note">👑 Shine Emperor Aris không bán: chỉ nhận khi tự tay giải phóng đủ 7 vị vua. Skin Tường Đá, Thuật Gia Hoàng Gia, Người Mang Cờ là quà phòng 1, 3, 5.</div>
+    </div>`;
+  bindTryButtons(box);
+  box.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
+    const r = buyShopItem(b.dataset.buy);
+    const item = PRISON_SHOP.find(x => x.id === b.dataset.buy);
+    const name = item.type === 'skin' ? SKINS[item.id].name : COSMETICS[item.id].name;
+    shopMsg = r.ok ? { text: `✓ Đã nhận ${name}!`, ok: true } : { text: r.reason, ok: false };
+    if (r.ok) {
+      soundFX.playStunChime?.();
+      if (item.id === 'theme-prison') homeStage?.setTheme(homeTheme(), loadEvent().freed);
+      renderProfile();
+      if (item.type === 'skin' && SKINS[item.id].champ === CHAMP_ID) renderHomeSkins();
+    }
+    renderShop();
+  }));
+  box.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => {
+    const r = exchangeRuby(Number(b.dataset.ex));
+    shopMsg = r.ok ? { text: `✓ +${b.dataset.ex} Linh Hồn Ấn`, ok: true } : { text: r.reason, ok: false };
+    setText($('hs-ruby-count'), getRuby().toLocaleString('vi-VN'));
+    renderShop();
+  }));
+}
+
 
 if (homeScreen && MODE === 'lobby') {
   const ids = Object.keys(CHAMPIONS);
   const step = (d) => gotoMode('lobby', ids[(ids.indexOf(CHAMP_ID) + d + ids.length) % ids.length]);
+  checkInDaily(); // nhiệm vụ hằng ngày "Vào game" (+ nhận bù skin quà phòng của đợt 2)
   renderHomeChamp();
   renderHomeSkins();
-  checkInDaily(); // nhiệm vụ hằng ngày "Vào game"
   renderEventBanner();
   $('hs-event')?.addEventListener('click', openPrison);
   $('pr-close')?.addEventListener('click', closePrison);
+  $('pr-tabs')?.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setPrisonTab(b.dataset.tab)));
+  renderProfile();
+  $('hs-profile')?.addEventListener('click', openProfile);
+  $('hs-profile-close')?.addEventListener('click', closeProfile);
+  $('pf-input')?.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') closeProfile(); });
+  $('pf-input')?.addEventListener('input', () => { setText($('pfm-name'), $('pf-input').value.trim() || 'Người chơi'); paintAvatar($('pfm-avatar'), { ...loadProfile(), name: $('pf-input').value || 'Người chơi' }); });
   $('pr-intro-go')?.addEventListener('click', () => { markIntroSeen(); $('pr-intro').classList.remove('show'); playChainBreaks(); });
   setText($('hs-ruby-count'), getRuby().toLocaleString('vi-VN'));
   homeScreen.addEventListener('mousedown', (e) => e.stopPropagation());
@@ -947,6 +1075,7 @@ if (homeScreen && MODE === 'lobby') {
   window.addEventListener('keydown', (e) => {
     if (!isHome() || e.code !== 'Escape') return;
     for (const id of ['hs-roster', 'hs-settings']) $(id)?.classList.remove('show');
+    if ($('hs-profile-modal')?.classList.contains('show')) closeProfile();
     if ($('hs-prison')?.classList.contains('show')) closePrison();
   });
   setHome(params.get('view') !== 'practice');
@@ -1115,7 +1244,7 @@ function endMatch() {
       for (const r of ev.rewards) {
         if (r.type === 'daily') lines.push(`<div class="ge-line">📅 Hằng ngày: ${r.text} <b>+${r.seals} Linh Hồn Ấn</b></div>`);
         if (r.type === 'room') lines.push(`<div class="ge-line ge-big">🔓 ${r.king} đã yên nghỉ · 1 xiềng xích đứt! ${[r.ruby ? `+${r.ruby} Ruby` : '', r.seals ? `+${r.seals} Linh Hồn Ấn` : '', r.skinName ? `skin <b>${r.skinName}</b>` : ''].filter(Boolean).join(' · ')}</div>`);
-        if (r.type === 'final') lines.push(`<div class="ge-line ge-big">👑 Aris được tự do! Nhận skin <b>${r.skinName}</b></div>`);
+        if (r.type === 'final') lines.push(`<div class="ge-line ge-big">👑 Aris được tự do! Nhận skin <b>${r.skinName}</b> và danh hiệu <b>${r.title}</b></div>`);
       }
       evBox.innerHTML = `<div class="ge-title">Sự kiện · Ngục Linh Hồn</div>${lines.join('')}`;
       evBox.classList.add('show');

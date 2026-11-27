@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, stdMat } from './modelParts.js';
 
 // ========================================================
@@ -41,8 +42,42 @@ function addOriarisCrest(champ, parent, y = 0.2, z = 0.53, scale = 1) {
   for (const x of [-0.12, 0, 0.12]) box(shield, brown, 0.08, 0.1, 0.08, x, 0.3, 0.02); // răng cưa đỉnh tháp
 }
 
+// Xích sắt: chuỗi mắt xích xen kẽ 2 hướng dọc đoạn a -> b (toạ độ trong parent)
+const UP = new THREE.Vector3(0, 1, 0);
+const linkGeo = new THREE.TorusGeometry(0.13, 0.045, 6, 12);
+linkGeo.scale(1, 1.55, 1);
+function addChain(parent, mat, a, b, size = 1) {
+  const g = new THREE.Group();
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  dir.normalize();
+  const n = Math.max(1, Math.round(len / (0.34 * size)));
+  const q = new THREE.Quaternion().setFromUnitVectors(UP, dir);
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(linkGeo, mat);
+    m.scale.setScalar(size);
+    m.position.copy(a).addScaledVector(dir, ((i + 0.5) / n) * len);
+    m.quaternion.copy(q);
+    if (i % 2) m.rotateY(Math.PI / 2);
+    g.add(m);
+  }
+  parent.add(g);
+  return g;
+}
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// Xích quấn quanh thân (vòng quanh eo ở độ cao y) - thân tướng 2 x 2 x 1
+function wrapChain(champ, mat, y, size = 1) {
+  const t = champ.torso, w = 1.06, d = 0.56;
+  addChain(t, mat, V(-w, y, d), V(w, y, d), size);
+  addChain(t, mat, V(w, y, d), V(w, y, -d), size);
+  addChain(t, mat, V(w, y, -d), V(-w, y, -d), size);
+  addChain(t, mat, V(-w, y, -d), V(-w, y, d), size);
+}
+
 // Hào quang: đốm sáng tự bay về phía tướng (Aris: "ánh sáng cứ tìm đến mà chiếu vào ngài")
-function makeAura(champ, color) {
+// outward: đốm sáng toả RA từ người (Vocalt: khí quỷ)
+function makeAura(champ, color, outward = false) {
   const group = new THREE.Group();
   champ.group.add(group);
   // Đốm sáng nhỏ hình thoi lấp lánh (bản đầu là cầu trắng to -> thô)
@@ -64,7 +99,8 @@ function makeAura(champ, color) {
       t += dt;
       group.visible = !champ.isDead && champ.opacity > 0.5;
       for (const d of motes) {
-        const k = (t * 0.35 + d.phase) % 1;           // 0: ở xa -> 1: chạm vào người
+        const k0 = (t * 0.35 + d.phase) % 1;          // 0: ở xa -> 1: chạm vào người
+        const k = outward ? 1 - k0 : k0;
         const r = 4.0 * (1 - k) + 0.7;
         const a = d.ang + k * 1.6;
         d.m.position.set(Math.sin(a) * r, d.h + (3.4 - d.h) * k, Math.cos(a) * r);
@@ -336,8 +372,225 @@ export const SKINS = {
       addCape(champ, 0xa3161f, GOLD);
       addOriarisCrest(champ, champ.torso, 0.25, 0.55, 0.85);
     }
+  },
+
+  // ---------- ĐỢT 2 (27/11/2026) ----------
+  // Phòng 1: bức tường đá cổ của Oriaris (Chương 2 LIFEQUEST) - đá xám nâu, mạch vữa, lỗ châu mai, huy hiệu vàng
+  'golem-wall': {
+    id: 'golem-wall', champ: 'golem', name: 'Tường Đá Oriaris', tier: 'Hiếm',
+    desc: 'Bức tường đá cổ đã đứng che Old Oriaris suốt bao thế kỷ. Rêu phủ, mạch vữa nứt, nhưng chưa từng đổ.',
+    source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 1',
+    palette: { torso: 0x857563, legs: 0x5e5040, skin: 0x8f8070, accent: 0xffc83d, accentEmissive: 0x7a5200 },
+    build(champ) {
+      // Đá xám nâu thay đá xám
+      for (const m of champ.materials) if (m.color?.getHex?.() === 0x8d8a86) m.color.setHex(0x9a8670);
+      const stone = stdMat(champ, 0x9a8670, { roughness: 0.95, flatShading: true });
+      const mortar = stdMat(champ, 0x3e342a, { roughness: 1 });
+      // Mạch vữa: hàng gạch ngang quanh thân + mạch dọc so le phía trước & sau
+      for (const y of [-0.55, 0.05, 0.62]) box(champ.torso, mortar, 2.03, 0.05, 1.03, 0, y, 0);
+      for (const [x, y] of [[-0.5, -0.25], [0.45, -0.25], [0, 0.34], [-0.7, 0.34], [0.72, 0.34], [-0.2, -0.8], [0.6, -0.8], [0.25, 0.82]]) {
+        box(champ.torso, mortar, 0.05, 0.58, 1.03, x, y, 0);
+      }
+      for (const arm of [champ.leftArm, champ.rightArm]) for (const y of [0.4, -0.1]) box(arm, mortar, 1.03, 0.05, 1.03, 0, y, 0);
+      // Lỗ châu mai: răng tường trên 2 vai & quanh đỉnh đầu (đầu như một tháp canh)
+      for (const sh of [champ.leftShoulder, champ.rightShoulder]) {
+        for (const [x, z] of [[-0.38, -0.38], [0.38, -0.38], [-0.38, 0.38], [0.38, 0.38]]) box(sh, stone, 0.32, 0.36, 0.32, x, 0.9, z);
+        box(sh, stone, 1.15, 0.18, 1.15, 0, 0.66, 0);
+      }
+      for (const [x, z] of [[-0.55, -0.55], [0, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55], [-0.55, 0], [0.55, 0]]) box(champ.head, stone, 0.3, 0.34, 0.3, x, 0.86, z);
+      // Huy hiệu Oriaris khắc vàng trên ngực
+      addOriarisCrest(champ, champ.torso, 0.22, 0.57, 0.9);
+    }
+  },
+
+  // Phòng 3: đồng phục trường chuyên thuật gia (LIFEQUEST): áo trắng cổ đứng khoanh cao viền vàng,
+  // tà áo chéo từ cổ xuống sườn trái, cổ tay viền vàng, phù hiệu chức tước 3 chấm trên ngực phải. Không áo choàng, không mũ.
+  'mage-royal': {
+    id: 'mage-royal', champ: 'mage', name: 'Thuật Gia Hoàng Gia', tier: 'Sử Thi',
+    desc: 'Đồng phục trắng viền vàng của trường chuyên thuật gia Oriaris. Phù hiệu 3 chấm trên ngực.',
+    source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 3',
+    palette: { torso: 0xfbfbff, legs: 0xf0f0f6, accent: 0xffcf4a, accentEmissive: 0x7a5200 },
+    build(champ) {
+      const gold = stdMat(champ, 0xffd34d, { emissive: 0x8a5a00, emissiveIntensity: 0.5, metalness: 0.3, roughness: 0.3 });
+      const white = stdMat(champ, 0xfbfbff, { roughness: 0.55 });
+      const hairMat = stdMat(champ, 0xdfe6f2, { roughness: 0.7 });
+      // Bỏ mũ phù thuỷ (vành, chóp, dải mũ) -> tóc bạc gọn gàng rẽ ngôi
+      for (const o of champ.head.children) {
+        const hex = o.material?.color?.getHex?.();
+        if (hex === 0x241c38 || (o.geometry?.type === 'CylinderGeometry' && Math.abs(o.position.y - 0.82) < 0.01)) o.visible = false;
+      }
+      box(champ.head, hairMat, 1.38, 0.3, 1.38, 0, 0.72, 0);
+      const part = box(champ.head, hairMat, 0.9, 0.22, 0.5, -0.22, 0.88, 0.2);
+      part.rotation.z = 0.12;
+      // Bỏ viền vạt giữa ngực của áo gốc -> tà áo chéo từ cổ xuống sườn trái
+      for (const o of champ.torso.children) {
+        if (Math.abs(o.scale.x - 0.14) < 0.001 && Math.abs(o.scale.y - 1.7) < 0.001) o.visible = false; // box() = khối đơn vị co giãn
+      }
+      const flap = box(champ.torso, gold, 0.13, 2.1, 0.06, -0.32, 0.05, 0.54);
+      flap.rotation.z = -0.42;
+      // Cổ đứng khoanh cao, viền vàng trên mép
+      box(champ.torso, white, 1.3, 0.55, 1.05, 0, 1.18, 0);
+      box(champ.torso, gold, 1.34, 0.08, 1.09, 0, 1.46, 0);
+      // Phù hiệu chức tước trên ngực phải: tấm xanh đậm + 3 chấm vàng
+      box(champ.torso, stdMat(champ, 0x1d2a66, { roughness: 0.5 }), 0.62, 0.3, 0.05, 0.55, 0.55, 0.54);
+      for (const x of [-0.18, 0, 0.18]) box(champ.torso, gold, 0.1, 0.1, 0.05, 0.55 + x, 0.55, 0.57);
+      // Cổ tay áo viền vàng dày hơn
+      for (const arm of [champ.leftArm, champ.rightArm]) box(arm, gold, 1.36, 0.16, 1.36, 0, -0.56, 0);
+    }
+  },
+
+  // Phòng 5: người mang cờ Oriaris - lá cờ nâu vàng huy hiệu tháp sau lưng (bay phấp phới), mũi tên gắn cờ nhỏ
+  'archer-banner': {
+    id: 'archer-banner', champ: 'archer', name: 'Người Mang Cờ Quyết Thắng', tier: 'Sử Thi',
+    desc: 'Lá cờ Oriaris chưa từng rơi xuống đất. Mỗi mũi tên đều mang theo một lá cờ nhỏ.',
+    source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 5',
+    palette: { torso: 0x7a4a24, legs: 0x3e2a18, accent: GOLD, accentEmissive: 0x6a4a00 },
+    build(champ) {
+      const gold = stdMat(champ, 0xffd34d, { emissive: 0x8a5a00, emissiveIntensity: 0.5, metalness: 0.3, roughness: 0.3 });
+      const wood = stdMat(champ, 0x5a3a1c, { roughness: 0.6 });
+      const cloth = stdMat(champ, 0x8a5428, { roughness: 0.8, side: THREE.DoubleSide });
+      // Cán cờ sau lưng (cắm cạnh ống tên) + đầu cán vàng
+      const pole = new THREE.Group();
+      pole.position.set(-0.75, -0.6, -0.7);
+      pole.rotation.z = 0.15;              // hơi nghiêng ra ngoài vai trái
+      champ.torso.add(pole);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 4.6, 6), wood);
+      shaft.position.y = 2.3;
+      pole.add(shaft);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 4), gold);
+      tip.position.y = 4.8;
+      pole.add(tip);
+      // Lá cờ: xoè ngang ra ngoài từ đỉnh cán (nhìn từ trước / camera trận đều thấy), phấp phới (skinTicks)
+      const flag = new THREE.Group();
+      flag.position.y = 4.45;
+      pole.add(flag);
+      box(flag, cloth, 1.9, 1.3, 0.06, -0.98, -0.65, 0);
+      box(flag, gold, 1.94, 0.12, 0.08, -0.98, -0.02, 0);
+      box(flag, gold, 1.94, 0.12, 0.08, -0.98, -1.28, 0);
+      box(flag, gold, 0.12, 1.3, 0.08, -1.93, -0.65, 0);
+      // Huy hiệu tháp Oriaris giữa lá cờ, cả 2 mặt
+      for (const ry of [0, Math.PI]) {
+        const face = new THREE.Group();
+        face.position.set(-0.98, -0.65, 0);
+        face.rotation.y = ry;
+        flag.add(face);
+        addOriarisCrest(champ, face, 0, 0.05, 0.8);
+      }
+      (champ.skinTicks ??= []).push((dt, t) => {
+        flag.rotation.y = Math.sin(t * 2.6) * 0.3 + (champ.isMoving ? 0.35 : 0);
+        flag.rotation.z = Math.sin(t * 3.7) * 0.04;
+      });
+      // Mũi tên: lông đuôi vàng + lá cờ nhỏ trên thân tên
+      if (champ.arrowMats) {
+        champ.arrowMats.fletch.color.setHex(GOLD);
+        const flagGeo = new THREE.BoxGeometry(0.03, 0.3, 0.46);
+        flagGeo.translate(0, 0.2, -0.45);
+        flagGeo.userData.shared = true;
+        const flagMat = new THREE.MeshBasicMaterial({ color: 0xc8862e });
+        flagMat.userData.shared = true;
+        champ.arrowExtra = (g) => g.add(new THREE.Mesh(flagGeo, flagMat));
+      }
+    }
+  },
+
+  // Cửa hàng Ngục (40 Linh Hồn Ấn): skin phản diện - vua đen của xứ quỷ trong giấc mơ bàn cờ.
+  // Áo đen tím, vương miện quân vua đen có thập tự, xích quấn người, xích lủng lẳng 2 cổ tay, khí quỷ toả ra.
+  'vampire-vocalt': {
+    id: 'vampire-vocalt', champ: 'vampire', name: 'Vua Đen Vocalt', tier: 'Sử Thi',
+    desc: '"The emperor will come…" Vua đen trong giấc mơ bàn cờ, kẻ đã bịa lời tiên tri giả để giam Aris.',
+    source: 'Cửa hàng Ngục: 40 Linh Hồn Ấn',
+    palette: { torso: 0x170d20, legs: 0x0b0710, accent: 0xa64dff, accentEmissive: 0x3a0a66, lining: 0x2c1048, skin: 0xd9d2e2 },
+    build(champ) {
+      const iron = stdMat(champ, 0x2a2530, { metalness: 0.6, roughness: 0.4 });
+      const crownMat = stdMat(champ, 0x15101c, { metalness: 0.5, roughness: 0.3, emissive: 0x2a0a44, emissiveIntensity: 0.6 });
+      const gem = stdMat(champ, 0xb35cff, { emissive: 0x8a2cff, emissiveIntensity: 1 });
+      // Vương miện quân vua đen: vành + thân loe + thập tự trên đỉnh
+      box(champ.head, crownMat, 1.5, 0.24, 1.5, 0, 0.86, 0);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.48, 0.5, 8), crownMat);
+      top.position.y = 1.2;
+      champ.head.add(top);
+      box(champ.head, crownMat, 0.16, 0.7, 0.16, 0, 1.75, 0);
+      box(champ.head, crownMat, 0.55, 0.16, 0.16, 0, 1.82, 0);
+      box(champ.head, gem, 0.2, 0.2, 0.08, 0, 0.86, 0.76);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const g = box(champ.head, gem, 0.1, 0.1, 0.1, Math.sin(a) * 0.6, 1.36, Math.cos(a) * 0.6);
+        g.rotation.set(Math.PI / 4, a, Math.PI / 4);
+      }
+      // Xích quấn người: chéo ngực + vòng eo; cùm sắt 2 cổ tay, xích lủng lẳng
+      addChain(champ.torso, iron, V(-1.05, 0.95, 0.56), V(1.0, -0.85, 0.56), 1);
+      addChain(champ.torso, iron, V(1.05, 0.95, -0.6), V(-1.0, -0.85, -0.6), 1);
+      wrapChain(champ, iron, -0.55, 1);
+      for (const arm of [champ.leftArm, champ.rightArm]) {
+        box(arm, iron, 1.14, 0.3, 1.14, 0, -0.55, 0);
+        const hang = addChain(arm, iron, V(0, -0.7, 0.58), V(0, -2.2, 0.75), 0.9);
+        const ph = arm === champ.leftArm ? 0 : 1.5;
+        (champ.skinTicks ??= []).push((dt, t) => { hang.rotation.x = Math.sin(t * 2 + ph) * 0.1; });
+      }
+    },
+    aura: 0x8a3cff,
+    auraOut: true
+  },
+
+  // Cửa hàng Ngục (30 Linh Hồn Ấn): sứ giả của quỷ. Phi tiêu là 2 mắt xích lồng nhau, Ảnh Ấn thành ổ khoá đỏ.
+  // Trăng Tròn vẫn đổi áo sáng (tím nhạt thay vì trắng tinh).
+  'shadow-envoy': {
+    id: 'shadow-envoy', champ: 'shadow', name: 'Sứ Giả Vocalt', tier: 'Sử Thi',
+    desc: 'Kẻ mang xiềng xích của quỷ đi khắp thế gian. Ai trúng đủ 3 ổ khoá sẽ bị xích siết lại.',
+    source: 'Cửa hàng Ngục: 30 Linh Hồn Ấn',
+    palette: { torso: 0x1d1426, legs: 0x0f0a14, hood: 0x150e1c, accent: 0xd02a4a, accentEmissive: 0x4a0612 },
+    build(champ) {
+      const iron = stdMat(champ, 0x3a3440, { metalness: 0.6, roughness: 0.35 });
+      champ.shotGeo = ENVOY_SHOT;
+      champ.markGeo = LOCK_GEO;
+      champ.markColor = 0xff3a5a;
+      if (champ.handStar) champ.handStar.geometry = ENVOY_SHOT;
+      if (champ.frontStar) champ.frontStar.geometry = ENVOY_SHOT;
+      if (champ.starMats) {
+        champ.starMats.dark.color.setHex(0xff3a5a);
+        champ.starMats.full.color.setHex(0xf0e2ff);
+      }
+      // Xích chéo ngực & quấn eo
+      addChain(champ.torso, iron, V(-1.05, 0.9, 0.56), V(1.0, -0.6, 0.56), 0.85);
+      wrapChain(champ, iron, -0.45, 0.85);
+      // Trăng Tròn: áo tím nhạt
+      const FULL = [0xebe3f5, 0xd2c8e0, 0xf4eefb, 0xebe3f5, 0xd2c8e0];
+      champ.outfit?.forEach((o, i) => { o.full = FULL[i] ?? o.full; });
+      champ.applyFormLook?.();
+    }
   }
 };
+
+// Phi tiêu Sứ Giả Vocalt: 2 mắt xích lồng nhau (1 nằm ngang, 1 dựng đứng) - quay quanh trục đứng như phi tiêu
+const ENVOY_SHOT = (() => {
+  const a = new THREE.TorusGeometry(0.42, 0.12, 6, 16);
+  a.scale(1.35, 1, 1);
+  a.rotateX(-Math.PI / 2);
+  a.translate(-0.38, 0, 0);
+  const b = new THREE.TorusGeometry(0.42, 0.12, 6, 16);
+  b.scale(1.35, 1, 1);
+  b.translate(0.38, 0, 0);
+  const g = mergeGeometries([a, b]);
+  a.dispose(); b.dispose();
+  g.userData.shared = true;
+  return g;
+})();
+// Ổ khoá (Ảnh Ấn của Sứ Giả): thân chữ nhật có lỗ khoá + quai cong
+const LOCK_GEO = (() => {
+  const body = new THREE.Shape();
+  body.moveTo(-0.62, -0.75); body.lineTo(0.62, -0.75); body.lineTo(0.62, 0.2); body.lineTo(-0.62, 0.2); body.closePath();
+  const hole = new THREE.Path();
+  hole.absarc(0, -0.2, 0.14, 0, Math.PI * 2, true);
+  body.holes.push(hole);
+  const shackle = new THREE.Shape();
+  shackle.absarc(0, 0.2, 0.46, 0, Math.PI, false);
+  shackle.lineTo(-0.3, 0.2);
+  shackle.absarc(0, 0.2, 0.3, Math.PI, 0, true);
+  shackle.closePath();
+  const g = new THREE.ShapeGeometry([body, shackle], 16);
+  g.userData.shared = true;
+  return g;
+})();
 
 export const skinsOf = (champId) => Object.values(SKINS).filter(s => s.champ === champId);
 
@@ -383,5 +636,5 @@ export function equippedSkin(champId) {
 // Gắn đồ & hào quang của skin vào tướng (RobloxCharacter gọi sau buildModel)
 export function applySkinExtras(champ, skin) {
   skin.build?.(champ);
-  if (skin.aura) champ.skinFx = makeAura(champ, skin.aura);
+  if (skin.aura) champ.skinFx = makeAura(champ, skin.aura, !!skin.auraOut);
 }

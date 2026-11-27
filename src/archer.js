@@ -49,7 +49,7 @@ function glowMat(color, opacity) {
 
 function disposeTree(obj) {
   obj.traverse(o => {
-    if (o.geometry && !SHARED_GEOS.has(o.geometry)) o.geometry.dispose();
+    if (o.geometry && !SHARED_GEOS.has(o.geometry) && !o.geometry.userData.shared) o.geometry.dispose();
     if (o.material && !o.material.userData.shared) o.material.dispose();
   });
 }
@@ -296,6 +296,7 @@ export class WindArcher extends RobloxCharacter {
     g.add(new THREE.Mesh(shaftGeo, this.arrowMats.shaft));
     g.add(new THREE.Mesh(tipGeo, this.arrowMats.tip));
     g.add(new THREE.Mesh(fletchGeo, this.arrowMats.fletch));
+    this.arrowExtra?.(g); // skin gắn thêm đồ lên mũi tên (VD lá cờ)
     g.scale.setScalar(scale);
     return g;
   }

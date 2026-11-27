@@ -1,12 +1,13 @@
-import { addRuby } from './wallet.js';
-import { grantSkin, SKINS } from './skins.js';
+import { addRuby, getRuby } from './wallet.js';
+import { grantSkin, ownsSkin, SKINS } from './skins.js';
+import { grantCosmetic, ownsCosmetic, COSMETICS } from './profile.js';
 
 // ========================================================
 // SỰ KIỆN HỢP TÁC LIFEQUEST × LIFE ARENA: NGỤC LINH HỒN CÁC VỊ VUA (đợt 1, 27/11/2026)
 // Hoàng đế Oriaris Aris bị quỷ Vocalt nhốt bằng 7 xiềng xích, mỗi xích giữ bởi linh hồn một vị vua.
 // 7 phòng giam lần lượt: mỗi phòng 3 nhiệm vụ, xong cả 3 thì vị vua yên nghỉ -> 1 xích đứt + quà.
 // Chỉ phòng đang mở (phòng đầu tiên chưa giải phóng) mới tính tiến độ. Đứt đủ 7 xích: skin Shine Emperor Aris.
-// Nhiệm vụ hằng ngày cho Linh Hồn Ấn (đợt 2 mới có Cửa hàng Ngục để đổi).
+// Nhiệm vụ hằng ngày cho Linh Hồn Ấn, đổi quà ở Cửa hàng Ngục (đợt 2: thêm 5 skin, cửa hàng, giao diện, khung tên).
 // Tiến độ lưu trên máy (localStorage).
 // ========================================================
 
@@ -18,7 +19,7 @@ const hardBot = (s) => !s.online && s.diff === 'hard';
 export const KINGS = [
   {
     name: 'Vua Phương Bắc', era: 'Thế kỷ IV', lie: 'He will freeze the north.',
-    reward: { ruby: 150, seals: 2 },
+    reward: { ruby: 150, seals: 2, skin: 'golem-wall' },
     missions: [
       { id: 'r1-win', text: 'Thắng 1 trận bất kỳ', target: 1, gain: (s) => s.win ? 1 : 0 },
       { id: 'r1-kills', text: 'Hạ 5 tướng địch', target: 5, gain: (s) => s.kills },
@@ -36,7 +37,7 @@ export const KINGS = [
   },
   {
     name: 'Vua Biển Băng', era: 'Thế kỷ IX', lie: 'He will sink the islands.',
-    reward: { ruby: 250, seals: 3 },
+    reward: { ruby: 250, seals: 3, skin: 'mage-royal' },
     missions: [
       { id: 'r3-icewater', text: 'Thắng 1 trận bằng Băng Tâm hoặc Hư Thanh', target: 1, gain: (s) => s.win && (s.champ === 'frost' || s.champ === 'mage') ? 1 : 0 },
       { id: 'r3-kills', text: 'Hạ 10 tướng địch', target: 10, gain: (s) => s.kills },
@@ -54,7 +55,7 @@ export const KINGS = [
   },
   {
     name: 'Vua Hỏa Sơn', era: 'Thế kỷ XIV', lie: 'He will wake the volcanoes.',
-    reward: { ruby: 350, seals: 4 },
+    reward: { ruby: 350, seals: 4, skin: 'archer-banner' },
     missions: [
       { id: 'r5-champs', text: 'Thắng bằng 3 tướng khác nhau', target: 3, mode: 'set', key: (s) => s.win ? s.champ : null },
       { id: 'r5-kills', text: 'Hạ 20 tướng địch', target: 20, gain: (s) => s.kills },
@@ -81,7 +82,7 @@ export const KINGS = [
     ]
   }
 ];
-export const FINAL_REWARD = { skin: 'tyrant-aris' };
+export const FINAL_REWARD = { skin: 'tyrant-aris', cosmetic: 'title-liberator' };
 
 // Nhiệm vụ hằng ngày -> Linh Hồn Ấn
 export const DAILY = [
@@ -134,7 +135,14 @@ export function checkInDaily() {
   const out = [];
   bumpDaily(st, 'login', 1, out);
   saveEvent(st);
+  syncRewards(st);
   return out;
+}
+
+// Đợt 2 thêm skin vào quà phòng 1 / 3 / 5: ai đã giải phóng các phòng đó từ đợt 1 thì nhận bù
+export function syncRewards(st = loadEvent()) {
+  for (let i = 0; i < Math.min(st.freed, KINGS.length); i++) if (KINGS[i].reward.skin) grantSkin(KINGS[i].reward.skin);
+  if (allFreed(st)) { grantSkin(FINAL_REWARD.skin); grantCosmetic(FINAL_REWARD.cosmetic); }
 }
 
 // Giải phóng các phòng đã đủ nhiệm vụ (lần lượt), phát quà. Trả về danh sách quà.
@@ -149,7 +157,8 @@ function freeRooms(st, out) {
     st.freed++;
     if (st.freed === KINGS.length) {
       grantSkin(FINAL_REWARD.skin);
-      out.push({ type: 'final', skin: FINAL_REWARD.skin, skinName: SKINS[FINAL_REWARD.skin].name });
+      grantCosmetic(FINAL_REWARD.cosmetic);
+      out.push({ type: 'final', skin: FINAL_REWARD.skin, skinName: SKINS[FINAL_REWARD.skin].name, title: COSMETICS[FINAL_REWARD.cosmetic].name });
     }
   }
 }
@@ -203,4 +212,42 @@ export function markIntroSeen() {
   const st = loadEvent();
   st.introSeen = true;
   saveEvent(st);
+}
+
+// ---------- CỬA HÀNG NGỤC: tiêu Linh Hồn Ấn ----------
+// Shine Emperor Aris KHÔNG bán: chỉ nhận khi tự tay giải phóng đủ 7 vị vua.
+export const PRISON_SHOP = [
+  { id: 'vampire-vocalt', type: 'skin', price: 40 },
+  { id: 'shadow-envoy', type: 'skin', price: 30 },
+  { id: 'frame-tyrant', type: 'cosmetic', price: 20 },
+  { id: 'theme-prison', type: 'cosmetic', price: 15 }
+];
+// Thiếu Ấn thì đổi Ruby lấy Ấn
+export const RUBY_PER_SEAL = 100;
+
+export const shopOwned = (item) => item.type === 'skin' ? ownsSkin(item.id) : ownsCosmetic(item.id);
+
+// Mua 1 món. Trả về { ok, reason }
+export function buyShopItem(id) {
+  const item = PRISON_SHOP.find(x => x.id === id);
+  if (!item) return { ok: false, reason: 'Không có món này' };
+  if (shopOwned(item)) return { ok: false, reason: 'Đã có rồi' };
+  const st = loadEvent();
+  if (st.seals < item.price) return { ok: false, reason: `Thiếu ${item.price - st.seals} Linh Hồn Ấn` };
+  st.seals -= item.price;
+  saveEvent(st);
+  if (item.type === 'skin') grantSkin(item.id); else grantCosmetic(item.id);
+  return { ok: true };
+}
+
+// Đổi n Linh Hồn Ấn bằng Ruby
+export function exchangeRuby(n = 1) {
+  n = Math.max(1, Math.floor(n));
+  const cost = n * RUBY_PER_SEAL;
+  if (getRuby() < cost) return { ok: false, reason: `Cần ${cost} Ruby` };
+  addRuby(-cost);
+  const st = loadEvent();
+  st.seals += n;
+  saveEvent(st);
+  return { ok: true, seals: st.seals };
 }

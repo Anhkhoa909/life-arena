@@ -577,8 +577,26 @@
 - `arisShowcase` (`skins.js`, `skin.showcase`), chiếu trên bệ trưng bày màn hình chính (`HomeStage.playShowcase`), ~5.8s: camera tiến gần, Aris cúi đầu, 2 vòng mặt trời tắt -> 46 đốm sáng từ khắp nơi đổ về ngực (quầng ngực lớn dần) -> giơ giáo lên trời, **cột sáng từ trời giáng xuống + chớp trắng** -> **2 vòng mặt trời bùng ra** (vượt cỡ rồi co về, vòng ngoài quay nhanh gấp 10 rồi chậm dần), áo choàng tung, sóng vàng loang trên bệ, đốm sáng bung ra -> chữ **SHINE EMPEROR ARIS · "Ánh sáng tự tìm đến ngài"** -> camera lùi về, trở về đứng.
 - Tự chiếu 1 lần khi vừa bấm xem thử / mặc skin (hẹn qua `sessionStorage lifeArena.showcase`); nút **▶ Hoạt cảnh** ở hàng Trang phục để xem lại; bấm vào màn hình để bỏ qua. Lúc chiếu ẩn chữ & nút màn hình chính.
 
+### 73. Sự kiện Ngục Linh Hồn: đợt 2 (5 skin, Cửa hàng Ngục, giao diện ngục, khung tên, danh hiệu)
+- Người dùng: "làm đợt 2 đi".
+- **5 skin mới** (`skins.js`):
+  - **Tường Đá Oriaris** (Bàn Thạch, Hiếm, quà phòng 1): đá xám nâu, mạch vữa so le, lỗ châu mai trên 2 vai & quanh đầu (như tháp canh), huy hiệu Oriaris vàng, vết nứt vàng.
+  - **Thuật Gia Hoàng Gia** (Hư Thanh, Sử Thi, quà phòng 3): đồng phục trường chuyên thuật gia LIFEQUEST - áo trắng, cổ đứng khoanh cao viền vàng, tà áo chéo từ cổ xuống sườn trái, cổ tay viền vàng, phù hiệu 3 chấm ngực phải; bỏ mũ phù thuỷ, tóc bạc rẽ ngôi; cầu phép vàng.
+  - **Người Mang Cờ Quyết Thắng** (Phong Linh, Sử Thi, quà phòng 5): áo nâu vàng, cờ Oriaris sau lưng xoè ngang (huy hiệu 2 mặt, bay phấp phới), mũi tên lông vàng gắn cờ nhỏ (`champ.arrowExtra`).
+  - **Vua Đen Vocalt** (Huyết Dạ, Sử Thi, 40 Linh Hồn Ấn): đen tím, vương miện quân vua đen có thập tự, xích chéo ngực + quấn eo, cùm & xích lủng lẳng 2 cổ tay, khí quỷ tím toả RA (`makeAura(..., outward)`).
+  - **Sứ Giả Vocalt** (Ảnh Sát, Sử Thi, 30 Linh Hồn Ấn): đen đỏ, phi tiêu = 2 mắt xích lồng nhau (`champ.shotGeo`), Ảnh Ấn thành **ổ khoá đỏ** (`markGeo/markColor`), xích quấn người; Trăng Tròn đổi áo tím nhạt.
+  - Móc nối mới cho skin: `champ.skinTicks` (hoạt ảnh riêng mỗi khung hình), hình dùng chung đánh dấu `geometry.userData.shared` để không bị huỷ theo phi tiêu / mũi tên.
+- Người đã qua phòng 1/3/5 từ đợt 1: vào game là **nhận bù** skin (`syncRewards` trong `checkInDaily`).
+- **Cửa hàng Ngục** (tab trong màn hình ngục, `PRISON_SHOP`): Vua Đen Vocalt 40 ✦, Sứ Giả Vocalt 30 ✦, Khung "Thiên Cùng Bạo Quân" 20 ✦, Giao diện "Ngục Linh Hồn" 15 ✦ (tổng 105 ✦ ≈ 14 ngày nhiệm vụ hằng ngày + quà phòng). Thiếu Ấn: **đổi 100 Ruby -> 1 ✦**. Aris **không bán**.
+- **Hồ sơ người chơi** (`src/profile.js`, `localStorage lifeArena.profile`): thẻ góc trên trái (chữ cái đầu tên trong khung tròn + tên + danh hiệu); bấm mở bảng đổi tên (≤16 ký tự), chọn khung / giao diện / danh hiệu. Đồ trang trí mới nhận tự dùng luôn.
+  - **Khung "Thiên Cùng Bạo Quân"**: vòng tròn rỗng vàng phát sáng + vòng mảnh xoay (phù hiệu bậc 8 LIFEQUEST).
+  - **Danh hiệu "Người Giải Phóng"**: thêm vào phần thưởng cuối (đứt đủ 7 xích).
+  - **Giao diện "Ngục Linh Hồn"** (`HomeStage.drawPrison`): tường gạch đá tối, 2 cửa phòng giam song sắt có lửa hồn tím, 7 xích treo từ trần (xích đã đứt: gãy ngắn, ánh vàng), cột sáng vàng rọi xuống bệ; mỗi xích đứt cả ngục ấm & sáng hơn; đốm hồn tím bay lên.
+- `test_skills` **709/709** (27 test mới), `test_online` 69/69, build OK. Edge headless: 5 skin trên bệ, giao diện ngục, mua ở cửa hàng, bảng hồ sơ - không lỗi JS.
+
 ### Việc có thể làm tiếp
-- Sự kiện Ngục Linh Hồn **đợt 2**: 5 skin còn lại (Thuật Gia Hoàng Gia, Tường Đá Oriaris, Vua Đen Vocalt, Sứ Giả Vocalt, Người Mang Cờ), Cửa hàng Ngục (đổi Linh Hồn Ấn), giao diện màn hình chính & khung tên. **Đợt 3**: Thử Thách Vua (bot tăng sức + luật riêng), mã quà tặng chéo với LIFEQUEST. Chờ người dùng đặt tên / tính cách 7 vị vua.
+- Sự kiện Ngục Linh Hồn **đợt 3**: Thử Thách Vua (bot tăng sức + luật riêng), mã quà tặng chéo với LIFEQUEST, hiệu ứng hạ gục "Xích Đứt". Chờ người dùng đặt tên / tính cách 7 vị vua.
+- Khung tên / danh hiệu mới chỉ hiện ở màn hình chính (chưa hiện trong trận / cho đối thủ qua mạng).
 - Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.
 - Ảnh Sát: chơi thử thật (bot chưa biết hết mẹo ngắm X / Z ra sau lưng); xem Tiễn Nữ có khắc chế quá không (bot 0-10).
 - Hỏa Quyền: chơi thử lại sau buff.
