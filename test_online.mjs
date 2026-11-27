@@ -21,6 +21,7 @@ const { WindArcher } = await import('./src/archer.js');
 const { BloodVampire } = await import('./src/vampire.js');
 const { BeastMage } = await import('./src/beast.js');
 const { FlameFist } = await import('./src/flame.js');
+const { FrostHealer } = await import('./src/frost.js');
 const { World, Match } = await import('./src/world.js');
 const { CrystalTower } = await import('./src/tower.js');
 const { MinionSpawner } = await import('./src/minion.js');
@@ -38,7 +39,7 @@ function check(name, cond, detail = '') {
   else { failed++; console.log(`  ❌ ${name} ${detail}`); }
 }
 
-const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame'];
+const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost'];
 function create(scene, id, opts) {
   if (id === 'mage') return new EraserMage(scene, opts);
   if (id === 'tyrant') return new SunTyrant(scene, opts);
@@ -47,6 +48,7 @@ function create(scene, id, opts) {
   if (id === 'vampire') return new BloodVampire(scene, opts);
   if (id === 'beast') return new BeastMage(scene, opts);
   if (id === 'flame') return new FlameFist(scene, opts);
+  if (id === 'frost') return new FrostHealer(scene, opts);
   return new RobloxCharacter(scene, opts);
 }
 
@@ -209,7 +211,8 @@ function visuals(c) {
     marks: c.totalMarks ?? 0, effects: c.effects?.length || 0,
     frenzy: !!c.inFrenzy, mark: !!c.markTarget,
     eagles: c.eagles?.length || 0, wolves: c.wolves?.length || 0, hydra: !!c.hydra,
-    rush: !!c.rush, dragons: c.dragons?.length || 0
+    rush: !!c.rush, dragons: c.dragons?.length || 0,
+    fields: c.fields?.length || 0, lotuses: c.lotuses?.length || 0, tides: c.tides?.length || 0
   };
 }
 // Chiêu -> dấu hiệu phải thấy trên con rối phía khách (v: lúc sau, b: ngay trước khi tung)
@@ -225,7 +228,9 @@ const EXPECT = {
   // Vạn Thú: đại bàng bay, sói chạy, đầu hydra trồi lên
   beast: { Z: v => v.eagles > 0, X: v => v.wolves > 0, C: v => v.hydra },
   // Hỏa Quyền: lao đấm, nổ lửa (hiệu ứng), rồng lửa bay
-  flame: { Z: v => v.rush, X: (v, b) => v.effects > b.effects, C: v => v.dragons > 0 }
+  flame: { Z: v => v.rush, X: (v, b) => v.effects > b.effects, C: v => v.dragons > 0 },
+  // Băng Tâm: vùng băng, hoa sen băng, 2 bức tường sóng
+  frost: { Z: v => v.fields > 0, X: v => v.lotuses > 0, C: v => v.tides > 0 }
 };
 // Bước từng khung hình, đạt nếu thấy dấu hiệu ở bất kỳ khung nào trong `frames` khung
 function seen(L, c, test, before, frames = 12) {

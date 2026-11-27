@@ -25,6 +25,7 @@ const { WindArcher } = await import('./src/archer.js');
 const { BloodVampire } = await import('./src/vampire.js');
 const { BeastMage } = await import('./src/beast.js');
 const { FlameFist } = await import('./src/flame.js');
+const { FrostHealer } = await import('./src/frost.js');
 const { World, Match } = await import('./src/world.js');
 const { CrystalTower } = await import('./src/tower.js');
 const { MinionSpawner } = await import('./src/minion.js');
@@ -55,8 +56,8 @@ const FOCUS = process.env.SIM_FOCUS ? process.env.SIM_FOCUS.split(',') : null;
 const N = Number(process.argv[2] || 20);
 const DIFF = process.argv[3] || 'hard';
 const MAX_MIN = Number(process.argv[4] || 8);
-const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame'];
-const SHORT = { brawler: 'Đấu Sĩ', mage: 'Pháp Sư', tyrant: 'Bạo Quân', golem: 'Hộ Vệ', archer: 'Tiễn Nữ', vampire: 'Ma Quân', beast: 'Vạn Thú', flame: 'Hỏa Quyền' };
+const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost'];
+const SHORT = { brawler: 'Đấu Sĩ', mage: 'Pháp Sư', tyrant: 'Bạo Quân', golem: 'Hộ Vệ', archer: 'Tiễn Nữ', vampire: 'Ma Quân', beast: 'Vạn Thú', flame: 'Hỏa Quyền', frost: 'Băng Tâm' };
 
 function create(scene, id, opts) {
   if (id === 'mage') return new EraserMage(scene, opts);
@@ -66,6 +67,7 @@ function create(scene, id, opts) {
   if (id === 'vampire') return new BloodVampire(scene, opts);
   if (id === 'beast') return new BeastMage(scene, opts);
   if (id === 'flame') return new FlameFist(scene, opts);
+  if (id === 'frost') return new FrostHealer(scene, opts);
   return new RobloxCharacter(scene, opts);
 }
 

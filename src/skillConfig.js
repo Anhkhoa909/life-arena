@@ -87,7 +87,7 @@ export const BOT_DIFFICULTY = {
 export const DEFAULT_BOT_DIFFICULTY = 'normal';
 
 // Tướng bot được chọn ngẫu nhiên mỗi trận (cả 6 tướng đều có AI)
-export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame'];
+export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost'];
 
 // --- BẢN ĐỒ 1 ĐƯỜNG (đường chạy dọc trục Z) ---
 // Phe Xanh (người chơi) ở +Z, phe Đỏ (bot) ở -Z
@@ -726,6 +726,76 @@ export const FLAME_STATS = {
 };
 
 // ========================================================
+// TƯỚNG 9: BĂNG TÂM · HÀN THỦY Y NỮ - hỗ trợ nước & băng (người dùng chọn ý tưởng #2, 27/11/2026)
+// Hỗ trợ đi đường 1v1 được: vùng băng làm chậm, hoa sen đóng băng, sóng ép 2 phía; nội tại hồi máu.
+// ========================================================
+export const FROST_SKILLS = {
+  // CHIÊU 1: BĂNG PHONG VẠN LÝ - đóng băng một vùng CỰC LỚN tại điểm chọn, kẻ địch trong vùng hơi chậm
+  Z: {
+    cooldown: 8.0,
+    manaCost: 60,
+    range: 12.0,          // tầm đặt tâm vùng
+    radius: 12.0,         // bán kính vùng băng (rất lớn)
+    duration: 4.0,
+    slow: 0.25            // "hơi chậm" (người dùng)
+  },
+
+  // CHIÊU 2: BĂNG LIÊN - hoa sen băng nở dưới chân, sau delay giây thì đóng băng mọi kẻ địch trong vùng.
+  // Người dùng: vùng phải to mới nhốt được -> bán kính 4.5m (chạy chậm trong vùng băng Z thì khó thoát kịp)
+  X: {
+    cooldown: 7.0,
+    manaCost: 60,
+    range: 12.0,
+    radius: 4.5,
+    delay: 0.6,           // hoa nở bao lâu thì đóng băng (né được nếu chạy kịp)
+    damage: 500,          // 250 -> 500 (bot đấu bot: bản đầu thua 0-15, sát thương quá thấp để đi đường 1v1)
+    freeze: 1.0           // đóng băng = choáng
+  },
+
+  // CHIÊU CUỐI: SONG TRIỀU HỢP BÍCH - 2 bức tường sóng hiện 2 bên điểm chọn (trái / phải so với hướng ngắm),
+  // cùng ép vào giữa, cuốn kẻ địch về tâm; 2 sóng đập vào nhau: sát thương + choáng.
+  // Đồng đội (và bản thân) bị sóng đi qua được hồi máu.
+  C: {
+    cooldown: 8.0,
+    manaCost: 100,
+    range: 14.0,          // tầm đặt điểm hợp sóng
+    sideDistance: 8.0,    // mỗi sóng xuất phát cách đường giữa bao xa
+    wallLength: 10.0,     // chiều dài mỗi bức tường sóng (dọc theo hướng ngắm)
+    travelTime: 0.5,      // thời gian 2 sóng ép vào tới giữa
+    crushHalfWidth: 2.0,  // lúc 2 sóng đập nhau: trúng kẻ địch cách đường giữa trong khoảng này
+    damage: 1100,         // 600 -> 1100 (như trên)
+    stun: 1.0,
+    allyHeal: 300
+  },
+
+  // ĐÁNH THƯỜNG (M1): bắn giọt nước tầm xa
+  M1: {
+    range: 12.0,          // 10 -> 12: tầm 10m bị tướng cận chiến áp sát quá dễ
+    speed: 30.0,
+    hitRadius: 0.8,
+    interval: 0.6,
+    aimAssist: 0.45,
+    damage: 210,          // 160 -> 210
+    finisherDamage: 315
+  },
+
+  // NỘI TẠI: THỦY TỨC - đánh thường trúng tướng địch tích 1 giọt nước; đủ dropsNeeded giọt thì phát bắn kế tiếp
+  // là giọt nước lớn: trúng thì hồi heal máu cho bản thân, hoặc đồng đội ít máu nhất (tỉ lệ) trong allyRange
+  PASSIVE: {
+    dropsNeeded: 3,
+    heal: 300,            // 150 -> 300
+    allyRange: 8.0
+  }
+};
+
+// Chỉ số riêng: trâu như đấu sĩ (hỗ trợ không có chiêu thoát thân), nhiều năng lượng
+export const FROST_STATS = {
+  maxHp: 3000,            // 2400 -> 3000: không có chiêu thoát thân, bị áp sát là mất 2000 máu trong 1s
+  maxMana: 550,
+  manaRegen: 22
+};
+
+// ========================================================
 // VÀNG & TRANG BỊ (người dùng, 26/11/2026): đánh lính / hạ tướng kiếm vàng, mua đồ Ở BẤT CỨ ĐÂU.
 // Không bắt đánh đòn cuối: lính chết gần mình là có vàng; ai ra đòn cuối được thêm một ít.
 // Mua trùng món được (người dùng), tối đa 4 ô. Bán lại được 60% giá.
@@ -810,7 +880,8 @@ export const BOT_BUILDS = {
   archer: ['bow', 'phoenix', 'bloodgem', 'windblade'],
   vampire: ['boots', 'sword', 'heart', 'blade'],
   beast: ['tome', 'crown', 'armor', 'eclipse'],
-  flame: ['boots', 'blade', 'heart', 'cape']
+  flame: ['boots', 'blade', 'heart', 'cape'],
+  frost: ['tome', 'lotus', 'heart', 'crown']
 };
 
 // ========================================================
@@ -821,6 +892,7 @@ export const BOT_BUILDS = {
 //   'circle'   : vùng tròn quanh người
 //   'point'    : vòng tầm + vùng tròn tại chuột (bị giới hạn tầm)
 //   'converge' : như 'point' + 2 đường chéo từ hai bên người tới điểm
+//   'squeeze'  : vòng tầm + 2 bức tường dọc hướng ngắm ở 2 bên điểm chọn (sóng ép của Băng Tâm)
 // ========================================================
 // Tên: phong cách Hán Việt kiếm hiệp đồng bộ + tên riêng · danh hiệu (người dùng chọn, 24/11/2026).
 // name = tên riêng (hiện trên thanh máu bot, chip phòng đấu), title = danh hiệu; champLabel() ghép cả hai.
@@ -946,6 +1018,20 @@ export const CHAMPIONS = {
       Z: { name: 'Hỏa Long Xung', desc: `Lao tới ${FLAME_SKILLS.Z.range}m đấm lửa ${FLAME_SKILLS.Z.damage} sát thương`, indicator: { type: 'line', length: FLAME_SKILLS.Z.range, width: FLAME_SKILLS.Z.hitRadius * 2 } },
       X: { name: 'Xả Nhiệt', desc: `Nổ lửa quanh người: ${FLAME_SKILLS.X.damage} + ${FLAME_SKILLS.X.damagePerHeat}/điểm nhiệt (tối đa ${FLAME_SKILLS.X.damage + FLAME_SKILLS.X.damagePerHeat * FLAME_SKILLS.PASSIVE.maxHeat}), làm chậm; xả sạch nhiệt (đang quá nhiệt thì tắt quá nhiệt)`, indicator: { type: 'circle', radius: FLAME_SKILLS.X.radius } },
       C: { name: 'Viêm Long Quyền', desc: `Rồng lửa bay thẳng ${FLAME_SKILLS.C.length}m: ${FLAME_SKILLS.C.damage} sát thương + đốt cháy; nhiệt lên đầy -> quá nhiệt ngay`, indicator: { type: 'line', length: FLAME_SKILLS.C.length, width: FLAME_SKILLS.C.width } }
+    }
+  },
+  frost: {
+    id: 'frost',
+    name: 'Băng Tâm',
+    title: 'Hàn Thủy Y Nữ',
+    role: 'Hỗ trợ · băng nước, khống chế diện rộng, hồi máu',
+    color: '#8fe3ff',
+    kit: FROST_SKILLS,
+    basic: { name: 'Thủy Châu', desc: `Bắn giọt nước tầm ${FROST_SKILLS.M1.range}m. Nội tại Thủy Tức: trúng tướng địch tích 1 giọt, đủ ${FROST_SKILLS.PASSIVE.dropsNeeded} giọt thì phát kế tiếp là giọt nước lớn - trúng thì hồi ${FROST_SKILLS.PASSIVE.heal} máu cho bạn hoặc đồng đội ít máu nhất trong ${FROST_SKILLS.PASSIVE.allyRange}m` },
+    skills: {
+      Z: { name: 'Băng Phong Vạn Lý', desc: `Đóng băng vùng cực lớn bán kính ${FROST_SKILLS.Z.radius}m trong ${FROST_SKILLS.Z.duration}s: kẻ địch trong vùng chậm ${Math.round(FROST_SKILLS.Z.slow * 100)}%`, indicator: { type: 'point', range: FROST_SKILLS.Z.range, radius: FROST_SKILLS.Z.radius } },
+      X: { name: 'Băng Liên', desc: `Hoa sen băng nở bán kính ${FROST_SKILLS.X.radius}m, sau ${FROST_SKILLS.X.delay}s đóng băng kẻ địch trong vùng ${FROST_SKILLS.X.freeze}s, ${FROST_SKILLS.X.damage} sát thương`, indicator: { type: 'point', range: FROST_SKILLS.X.range, radius: FROST_SKILLS.X.radius } },
+      C: { name: 'Song Triều Hợp Bích', desc: `2 bức tường sóng ép vào từ 2 bên, cuốn kẻ địch về giữa; đập nhau: ${FROST_SKILLS.C.damage} sát thương, choáng ${FROST_SKILLS.C.stun}s. Đồng đội bị sóng đi qua hồi ${FROST_SKILLS.C.allyHeal} máu`, indicator: { type: 'squeeze', range: FROST_SKILLS.C.range, width: FROST_SKILLS.C.sideDistance * 2, length: FROST_SKILLS.C.wallLength } }
     }
   }
 };

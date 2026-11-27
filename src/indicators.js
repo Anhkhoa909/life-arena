@@ -158,6 +158,26 @@ export class SkillIndicatorManager {
       root.add(part.fanGroup);
     }
 
+    if (spec.type === 'squeeze') {
+      // Vòng tầm + tại điểm chọn: vùng giữa 2 sóng, 2 bức tường dọc hướng ngắm ở 2 bên, vạch giữa (chỗ 2 sóng đập nhau)
+      part.rangeRing = flat(new THREE.Mesh(new THREE.RingGeometry(spec.range - 0.3, spec.range, 64), mat(col.range, 0.6)));
+      root.add(part.rangeRing);
+      part.squeeze = new THREE.Group();
+      part.squeeze.add(flat(new THREE.Mesh(new THREE.PlaneGeometry(spec.width, spec.length), mat(col.fill, 0.22)), 0.01));
+      for (const s of [-1, 1]) {
+        const wall = flat(new THREE.Mesh(new THREE.PlaneGeometry(0.9, spec.length), mat(col.edge, 0.85)), 0.02);
+        wall.position.x = s * spec.width / 2;
+        part.squeeze.add(wall);
+        // Mũi tên chỉ hướng sóng ép vào giữa
+        const arrow = flat(new THREE.Mesh(new THREE.CircleGeometry(0.8, 3), mat(col.edge, 0.8)), 0.02);
+        arrow.position.x = s * spec.width / 4;
+        arrow.rotation.z = s > 0 ? Math.PI : 0;
+        part.squeeze.add(arrow);
+      }
+      part.squeeze.add(flat(new THREE.Mesh(new THREE.PlaneGeometry(0.25, spec.length), mat(0xffffff, 0.7)), 0.03));
+      root.add(part.squeeze);
+    }
+
     if (spec.type === 'circle') {
       part.circle = new THREE.Group();
       part.circle.add(flat(new THREE.Mesh(new THREE.CircleGeometry(spec.radius, 64), mat(col.fill, 0.32))));
@@ -213,6 +233,11 @@ export class SkillIndicatorManager {
           m.scale.set(1, Math.max(0.01, seg.length()), 1);
         });
       }
+    }
+    if (part.squeeze) {
+      const p = this.clampedPoint(spec, playerPos, mouseGroundPos);
+      part.squeeze.position.set(p.x, 0, p.z);
+      part.squeeze.rotation.y = angle;
     }
     if (part.lineGroup) {
       part.lineGroup.position.set(playerPos.x, 0, playerPos.z);

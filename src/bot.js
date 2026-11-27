@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, FLAME_SKILLS, BOT_BUILDS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
+import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, FLAME_SKILLS, FROST_SKILLS, BOT_BUILDS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { missingParts } from './economy.js';
 
@@ -196,7 +196,7 @@ export class BotController {
 
   // Chiêu thoát thân khi bị đuổi lúc rút lui (null: không có)
   get escapeKey() {
-    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C', vampire: 'X', beast: 'X', flame: 'X' }[this.kind] ?? null;
+    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C', vampire: 'X', beast: 'X', flame: 'X', frost: 'X' }[this.kind] ?? null;
   }
 
   // Chiêu dọn lính tụ đông: { key, radius, range } (null: chỉ đánh thường)
@@ -314,6 +314,7 @@ export class BotController {
         else if (this.kind === 'vampire') this.fightVampire(opp, oppDist, vfx);
         else if (this.kind === 'beast') this.fightBeast(opp, oppDist, vfx);
         else if (this.kind === 'flame') this.fightFlame(opp, oppDist, vfx);
+        else if (this.kind === 'frost') this.fightFrost(opp, oppDist, vfx);
         else this.fight(opp, oppDist, vfx);
         return;
       }
@@ -756,6 +757,55 @@ export class BotController {
         if (this.willCast()) cast = this.cast('C', aim, vfx);
       } else if (c.canCast('Z') && dist >= 4 && dist <= K.Z.range + 1) {
         if (this.willCast()) cast = this.cast('Z', aim, vfx);
+      }
+      if (cast) this.skillGap = randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // ---------- BĂNG TÂM ----------
+  // Thả diều giữ cách ~8m bắn giọt nước. Combo: Z vùng băng (chậm) -> X hoa sen đóng băng (ngắm đón đầu)
+  // -> C 2 sóng ép khi đối thủ đang bị đóng băng / yếu máu. Bị áp sát: X đóng băng kẻ đuổi.
+  fightFrost(opp, dist, vfx) {
+    const c = this.champ;
+    const cfg = this.cfg;
+    const K = FROST_SKILLS;
+    const keepDist = K.M1.range - 2;
+    this.trackOpp(opp);
+
+    const away = new THREE.Vector3(c.position.x - opp.position.x, 0, c.position.z - opp.position.z);
+    if (away.lengthSq() < 0.01) away.set(0, 0, c.team === 'red' ? -1 : 1);
+    away.normalize();
+    this.moveGoal = opp.position.clone().addScaledVector(away, keepDist);
+    this.world.clampToBounds?.(this.moveGoal, c.hitRadius);
+    this.stopDistance = 1.0;
+    this.sprint = dist > K.M1.range + 4;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      // Ngắm đón đầu theo thời gian chờ của chiêu (đối thủ đang bị khống chế thì ngắm thẳng)
+      const lead = (t) => {
+        const v = this.oppVel;
+        const p = opp.position;
+        if (!v || opp.isControlled || cfg.comboChance < 0.4) return this.aimAt(p);
+        return this.aimAt(new THREE.Vector3(p.x + v.x * t, 0, p.z + v.z * t));
+      };
+      const inField = (c.fields || []).some(f => horizontalDistance(f.center, opp.position) <= K.Z.radius - 1);
+      if (c.canCast('X') && dist <= 8) {
+        // Sắp bị áp sát: đóng băng kẻ đuổi (hoa sen nở chậm 0.6s -> phải tung sớm, ngắm đón đầu)
+        if (this.willCast()) cast = this.cast('X', lead(K.X.delay), vfx);
+      } else if (c.canCast('C') && dist <= K.C.range && (opp.isControlled || opp.isSlowed)) {
+        // Đang bị đóng băng / choáng: 2 sóng ép chắc trúng; đang chậm trong vùng băng: khó chạy khỏi sóng
+        if (this.willCast(opp.isControlled ? cfg.comboChance : cfg.skillChance)) cast = this.cast('C', opp.isControlled ? opp.position.clone() : lead(K.C.travelTime), vfx);
+      } else if (c.canCast('C') && dist <= K.C.range * 0.9 && opp.health.current <= K.C.damage * 1.1) {
+        if (this.willCast()) cast = this.cast('C', lead(K.C.travelTime), vfx);
+      } else if (c.canCast('Z') && !inField && dist <= K.Z.range + 4) {
+        // Vùng băng phủ lên đối thủ (tầm đặt 12m + bán kính 12m: đứng xa vẫn phủ tới)
+        if (this.willCast()) cast = this.cast('Z', opp.position.clone(), vfx);
+      } else if (c.canCast('X') && dist <= K.X.range + 2 && (opp.isSlowed || opp.isControlled || c.getCooldown('Z') > 3)) {
+        // Đối thủ đang chậm trong vùng băng: khó thoát hoa sen
+        if (this.willCast(opp.isSlowed ? cfg.comboChance : cfg.skillChance)) cast = this.cast('X', lead(K.X.delay), vfx);
       }
       if (cast) this.skillGap = randRange(cfg.skillGap);
     }

@@ -493,6 +493,18 @@
 - Bot đấu bot (Pháp Sư, 20 trận/cặp): Khó 22% -> 24%, Thường 27% -> 23% (không đổi - combo chỉ ~0.3 lần/trận vì bot đối thủ rút về khi còn ~30% máu, ít khi vừa yếu vừa đứng 20-25m). Pháp Sư yếu trong sim là do bot chơi dở ở chỗ khác, không phải do tướng.
 - `test_skills` **600/600** (5 test mới), `test_online` 65/65.
 
+### 62. Tướng 9: Băng Tâm · Hàn Thủy Y Nữ (hỗ trợ nước & băng, người dùng chọn ý tưởng #2)
+- Người dùng chọn ý tưởng #2 (nữ y sư nước & băng), đổi Z thành "đóng băng một vùng cực lớn mà đối thủ hơi chậm", C thành "sóng ép lại từ 2 phía", X phải to mới nhốt được. File `src/frost.js` (`FrostHealer`), số liệu `FROST_SKILLS` / `FROST_STATS`, id `frost`.
+- **Đánh thường Thủy Châu**: giọt nước tầm 12m, 210 (đòn 4: 315). **Nội tại Thủy Tức**: trúng tướng địch tích 1 giọt (lính không tính), đủ 3 giọt thì phát kế tiếp là giọt lớn xanh ngọc - trúng thì hồi 300 máu cho bản thân / đồng đội ít máu nhất (tỉ lệ) trong 8m. Số giọt hiện ở góc ô Z, giọt nước lơ lửng cạnh tay to & sáng khi đủ.
+- **Z Băng Phong Vạn Lý** (8s): vùng băng bán kính **12m** tại điểm chọn (tầm 12m), 4s, kẻ địch trong vùng chậm **25%**, không sát thương.
+- **X Băng Liên** (7s): hoa sen băng bán kính **4.5m** (tầm 12m), sau 0.6s đóng băng (choáng) 1s + 500; có khối băng bọc người bị đóng băng, vỡ vụn khi hết. Né được (bot né như vệt báo).
+- **C Song Triều Hợp Bích** (8s): chọn điểm trong 14m, 2 bức tường sóng dài 10m hiện 2 bên (cách 8m), ép vào giữa trong 0.5s (nhanh dần), **cuốn kẻ địch về đường giữa** (miễn khống chế thì không bị cuốn); đập nhau: 1100 + choáng 1s cho kẻ địch cách đường giữa ≤ 2m; đồng đội / bản thân bị sóng đi qua hồi 300. Vùng chỉ báo mới `squeeze` (`indicators.js`): 2 bức tường + mũi tên ép vào + vạch giữa.
+- Máu 3000, năng lượng 550. Hình: tóc dài xanh bạc búi cao cài trâm + hoa băng, áo dài trắng, khăn choàng vai màu phe, tay áo rộng; giơ 2 tay khi niệm chiêu.
+- Bản đầu (máu 2400, tầm 10m, X 250, C 600, đánh 160, hồi 150): bot đấu bot **0 thắng / 15 trận** - hạ 0.9 chết 6.1, sát thương lên tướng ~14k/trận (tướng khác ~30k), bị tướng cận chiến áp sát mất 2000 máu trong 1s. Chỉnh: X 250 -> 500, C 600 -> 1100, tầm 10 -> 12m, đánh 160 -> 210, hồi 150 -> 300, máu 2400 -> 3000.
+- Bot (`fightFrost`): thả diều cách 10m; đối thủ ≤ 8m thì X ngắm đón đầu (hoa nở chậm 0.6s nên phải tung sớm); Z phủ lên đối thủ; X khi đối thủ đang chậm; C khi đối thủ bị đóng băng / đang chậm / đủ chết. Chiêu thoát thân: X. Đồ: Thiên Cơ Thư, Thanh Liên, Huyết Long Tâm, Đế Vương Quan.
+- Bot đấu bot (10 trận/cặp): **Khó 38%**, Thường 21%. Thua đậm Ma Quân (0%), Đấu Sĩ, Bạo Quân; thắng Tiễn Nữ, Pháp Sư, Vạn Thú. Là hỗ trợ: mạnh thật khi có 2v2.
+- `test_skills` **622/622** (22 test mới), `test_online` **67/67** (2 test mới), build OK, Edge headless: 3 chiêu hiện đúng, không lỗi JS, hiệu ứng dọn sạch sau chiêu.
+
 ### Việc có thể làm tiếp
 - Hỏa Quyền: chơi thử lại sau buff.
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).

@@ -22,6 +22,7 @@ import { WindArcher } from './archer.js';
 import { BloodVampire } from './vampire.js';
 import { BeastMage } from './beast.js';
 import { FlameFist } from './flame.js';
+import { FrostHealer } from './frost.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
@@ -112,6 +113,7 @@ function createChampion(id, opts) {
   if (id === 'vampire') return new BloodVampire(scene, opts);
   if (id === 'beast') return new BeastMage(scene, opts);
   if (id === 'flame') return new FlameFist(scene, opts);
+  if (id === 'frost') return new FrostHealer(scene, opts);
   return new RobloxCharacter(scene, { ...opts, name: opts.name || CHAMPIONS.brawler.name });
 }
 

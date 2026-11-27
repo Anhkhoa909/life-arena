@@ -2864,6 +2864,129 @@ console.log('\n[Tên] Tên riêng · danh hiệu, tên chiêu');
   check('bắn tia đủ Thiên Quang: báo giao diện hiện "Thiên Vương Phán Quyết"', fired.length === 1 && fired[0] === true);
 }
 
+console.log('\n[Băng Tâm] Hàn Thủy Y Nữ: vùng băng, hoa sen đóng băng, 2 sóng ép, nội tại hồi máu');
+{
+  const { FrostHealer } = await import('./src/frost.js');
+  const { FROST_SKILLS: F, FROST_STATS: FS } = await import('./src/skillConfig.js');
+  const setup = () => {
+    const scene = new THREE.Scene();
+    const world = new World();
+    const fr = world.add(new FrostHealer(scene, { team: 'blue' }));
+    const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    fr.position.set(0, 0, 0);
+    fr.facingAngle = Math.PI; // nhìn về -Z
+    return { scene, world, fr, foe };
+  };
+  const run = (world, units, seconds) => {
+    const dt = 1 / 60;
+    for (let t = 0; t < seconds; t += dt) { for (const u of units) u.update(dt, null, world, null); world.update(dt); }
+  };
+  const ready = (fr) => { fr.cdZ = fr.cdX = fr.cdC = 0; fr.mana.current = fr.mana.max; fr.castPoseTimer = 0; };
+
+  {
+    const { fr } = setup();
+    check(`máu ${FS.maxHp}, đánh thường tầm ${F.M1.range}m`, fr.health.max === FS.maxHp && fr.kit.M1.range === F.M1.range);
+  }
+  // Z: vùng băng làm chậm kẻ địch trong vùng, ngoài vùng không
+  {
+    const { world, fr, foe } = setup();
+    foe.position.set(0, 0, -10);
+    const far = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'red' }));
+    far.position.set(0, 0, -10 - F.Z.radius - 4);
+    check('Z tung được', fr.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null));
+    run(world, [fr, foe, far], 0.5);
+    check(`Z: kẻ địch trong vùng bị chậm ${F.Z.slow * 100}%`, foe.isSlowed && Math.abs(foe.slowFactor - (1 - F.Z.slow)) < 1e-9);
+    check('Z: kẻ địch ngoài vùng không bị chậm', !far.isSlowed);
+    check('Z: không gây sát thương', foe.health.current === foe.health.max);
+    run(world, [fr, foe, far], F.Z.duration + 0.3);
+    check('Z: hết thời gian thì vùng tan, hết chậm', fr.fields.length === 0 && !foe.isSlowed);
+  }
+  // X: hoa sen - chưa nở thì chưa đóng băng; nở thì đóng băng + sát thương; ngoài vùng không trúng
+  {
+    const { world, fr, foe } = setup();
+    foe.position.set(F.X.radius - 0.5, 0, -8);
+    const out = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'red' }));
+    out.position.set(-(F.X.radius + 2.5), 0, -8);
+    check('X tung được', fr.castSkill('X', new THREE.Vector3(0, 0, -8), null, world, null));
+    run(world, [fr, foe, out], F.X.delay - 0.1);
+    check('X: hoa chưa nở thì chưa đóng băng', !foe.isControlled && foe.health.current === foe.health.max);
+    run(world, [fr, foe, out], 0.15);
+    check(`X: nở thì đóng băng ${F.X.freeze}s + ${F.X.damage} sát thương (vùng to ${F.X.radius}m)`, foe.status.isStunned && Math.abs(foe.health.max - foe.health.current - F.X.damage) < 2, `(mất ${foe.health.max - foe.health.current})`);
+    check('X: có khối băng bọc kẻ bị đóng băng', fr.frozen.some(f => f.target === foe));
+    check('X: ngoài vùng không trúng', !out.isControlled && out.health.current === out.health.max);
+    run(world, [fr, foe, out], F.X.freeze + 0.2);
+    check('X: hết đóng băng thì khối băng vỡ', !foe.isControlled && fr.frozen.length === 0);
+  }
+  // X: né được - chạy ra khỏi vùng trước khi hoa nở
+  {
+    const { world, fr, foe } = setup();
+    foe.position.set(0, 0, -8);
+    fr.castSkill('X', new THREE.Vector3(0, 0, -8), null, world, null);
+    foe.position.set(F.X.radius + 2, 0, -8);
+    run(world, [fr, foe], F.X.delay + 0.1);
+    check('X: chạy khỏi vùng trước khi hoa nở thì né được', foe.health.current === foe.health.max);
+  }
+  // C: 2 sóng ép - kẻ địch giữa 2 sóng bị cuốn về đường giữa, trúng sát thương + choáng
+  {
+    const { world, fr, foe } = setup();
+    ready(fr);
+    const center = new THREE.Vector3(0, 0, -10);
+    foe.position.set(F.C.sideDistance - 1.5, 0, -10); // lệch sang 1 bên, ngoài vùng đập
+    const outside = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'red' }));
+    outside.position.set(F.C.sideDistance + 5, 0, -10);
+    check('C tung được', fr.castSkill('C', center, null, world, null));
+    run(world, [fr, foe, outside], F.C.travelTime + 0.05);
+    check('C: kẻ địch bị sóng cuốn về đường giữa', Math.abs(foe.position.x) <= F.C.crushHalfWidth, `(x = ${foe.position.x.toFixed(2)})`);
+    check(`C: 2 sóng đập nhau ${F.C.damage} sát thương + choáng`, Math.abs(foe.health.max - foe.health.current - F.C.damage) < 2 && foe.status.isStunned, `(mất ${foe.health.max - foe.health.current})`);
+    check('C: kẻ địch ngoài 2 sóng không bị ảnh hưởng', outside.health.current === outside.health.max && Math.abs(outside.position.x - (F.C.sideDistance + 5)) < 1e-6);
+  }
+  // C: sóng đi qua bản thân thì hồi máu
+  {
+    const { world, fr, foe } = setup();
+    ready(fr);
+    foe.position.set(30, 0, 30);
+    fr.health.current = 1000;
+    // Điểm hợp sóng ngay cạnh mình: bản thân nằm trong vùng sóng quét
+    fr.castSkill('C', new THREE.Vector3(0, 0, -0.5), null, world, null);
+    const hp0 = fr.health.current;
+    run(world, [fr, foe], F.C.travelTime + 0.1);
+    check(`C: sóng đi qua bản thân hồi ${F.C.allyHeal} máu`, fr.health.current - hp0 >= F.C.allyHeal - 1, `(hồi ${Math.round(fr.health.current - hp0)})`);
+  }
+  // Nội tại: 3 phát trúng tướng địch -> phát kế tiếp hồi máu; trúng lính không tích giọt
+  {
+    const { world, fr, foe } = setup();
+    foe.position.set(0, 0, -6);
+    foe.health.max = foe.health.current = 99999;
+    fr.health.current = 1000;
+    const shoot = () => { fr.attackCooldown = 0; fr.isPunching = false; fr.faceTowards(foe.position); fr.punch(null, world); run(world, [fr, foe], 0.5); };
+    for (let i = 0; i < F.PASSIVE.dropsNeeded; i++) shoot();
+    check(`nội tại: ${F.PASSIVE.dropsNeeded} phát trúng tướng thì đủ giọt nước`, fr.drops === F.PASSIVE.dropsNeeded && fr.isCharged);
+    const hp0 = fr.health.current;
+    shoot();
+    check(`nội tại: phát kế tiếp hồi ${F.PASSIVE.heal} máu & dùng hết giọt`, fr.health.current - hp0 >= F.PASSIVE.heal - 1 && fr.drops === 0, `(hồi ${Math.round(fr.health.current - hp0)}, giọt ${fr.drops})`);
+  }
+  {
+    const { world, fr, foe } = setup();
+    foe.position.set(40, 0, 40); // tướng địch đứng xa, khỏi đỡ đạn
+    const mn = world.add(new Minion(new THREE.Scene(), 'red', 'melee', new THREE.Vector3(0, 0, -6)));
+    mn.position.set(0, 0, -6);
+    fr.attackCooldown = 0; fr.faceTowards(mn.position); fr.punch(null, world); run(world, [fr], 0.5);
+    check('nội tại: bắn trúng lính không tích giọt nước', fr.drops === 0);
+  }
+  // Máy khách chơi qua mạng: chỉ vẽ, không gây sát thương / đẩy
+  {
+    const { world, fr, foe } = setup();
+    world.puppet = true;
+    ready(fr);
+    foe.position.set(3, 0, -10);
+    fr.replaying = true;
+    fr.castSkill('C', new THREE.Vector3(0, 0, -10), null, world, null);
+    fr.replaying = false;
+    run(world, [fr, foe], F.C.travelTime + 0.1);
+    check('máy khách: sóng không đẩy, không trừ máu (chỉ vẽ)', foe.position.x === 3 && foe.health.current === foe.health.max);
+  }
+}
+
 console.log('\n[Bot Pháp Sư] Combo kết liễu: Z ngắm ra sau lưng để lao lên, rồi Xóa Trắng');
 {
   const run = (oppHp, dist, diff = 'hard') => {
