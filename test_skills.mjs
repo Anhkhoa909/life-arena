@@ -3363,10 +3363,17 @@ console.log('\n[Sự kiện đợt 2] 5 skin mới, Cửa hàng Ngục, đổi R
   const ab = new WindArcher(new THREE.Scene(), { team: 'blue', skin: SK.SKINS['archer-banner'] });
   tick(ab);
   const arrow = ab.makeArrow();
-  check('Người Mang Cờ: có cờ sau lưng bay (skinTicks) & mũi tên gắn cờ', ab.skinTicks?.length === 1 && arrow.children.length === 4);
+  check('Người Mang Cờ: bím tóc & cờ sau lưng bay (skinTicks), mũi tên gắn cờ, giấu đuôi ngựa gốc', ab.skinTicks?.length === 2 && arrow.children.length === 4 && !ab.ponytail.visible);
   const vv = new BloodVampire(new THREE.Scene(), { team: 'blue', skin: SK.SKINS['vampire-vocalt'] });
   tick(vv);
-  check('Vua Đen Vocalt: xích lắc, khí quỷ toả ra', vv.skinTicks?.length === 2 && !!vv.skinFx);
+  check('Vua Đen Vocalt: 2 xích lắc + 7 quân hậu bay quanh, khí quỷ toả ra', vv.skinTicks?.length === 3 && !!vv.skinFx);
+  // Đổi gần hết ngoại hình: đồ gốc (tóc, mặt, áo choàng...) bị giấu, chỉ còn đồ của skin
+  const hiddenBase = (c, Cls) => { const base = new Cls(new THREE.Scene(), { team: 'blue' }); return base.head.children.length > 0 && c.head.children.slice(0, base.head.children.length).every(o => !o.visible); };
+  check('skin làm lại toàn bộ: mặt & tóc gốc đều bị giấu (Hùng Chấn, Bàn Thạch, Hư Thanh, Phong Linh, Huyết Dạ, Ảnh Sát)', [
+    [new RobloxCharacter(new THREE.Scene(), { team: 'blue', skin: SK.SKINS['brawler-gusest'] }), RobloxCharacter],
+    [gw, StoneGolem], [mr, EraserMage], [ab, WindArcher], [vv, BloodVampire]
+  ].every(([c, Cls]) => hiddenBase(c, Cls)));
+  check('màu da riêng theo skin', new RobloxCharacter(new THREE.Scene(), { team: 'blue', skin: SK.SKINS['brawler-gusest'] }).palette.skin === 0xf0c49a && mr.palette.skin === 0xf6dcc6);
   const scene = new THREE.Scene();
   const world = new World();
   const se = world.add(new MoonShadow(scene, { team: 'blue', skin: SK.SKINS['shadow-envoy'] }));

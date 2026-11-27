@@ -604,6 +604,17 @@
   - **Tụ Hào Quang** (giữ chuột): ánh sáng từ xung quanh bay về ngực.
 - `test_skills` 713/713 (4 test mới), Edge headless: Đấu tập thử đủ chiêu, không lỗi JS.
 
+### 75. Làm lại 6 skin: đổi gần hoàn toàn ngoại hình (như Aris)
+- Người dùng: các skin "chỉ là nhân vật thêm tí vào", muốn đổi gần hoàn toàn ngoại hình; **không giữ mặt gốc**.
+- `stripGear(champ, keep)`: giấu mọi đồ gốc (tóc, mũ, **mặt**, giáp, áo, giày, đồ trên tay), chỉ giữ khung thân khối, bàn tay và vũ khí chính (cung, cầu phép, phi tiêu). Mỗi skin dựng lại mặt mới (`addFace`), **màu da riêng**, tóc, quần áo, phụ kiện:
+  - **Gusest**: da người, mắt nâu, sẹo má, tóc nâu vuốt gọn, vòng trán bạc hồng ngọc; giáp ngực bạc + áo khoác đỏ huy hiệu tháp, giáp vai nhiều lớp, găng & ống chân bạc, kiếm dài đeo hông, áo choàng đỏ.
+  - **Tường Đá**: không còn mặt người - đầu là **tháp canh mái ngói nhọn** có cờ, mắt là 2 khe bắn tên sáng vàng, miệng là cổng gỗ đai sắt; vai là 2 pháo đài có lỗ châu mai; thân xây đá mạch vữa, 2 ngọn đuốc cháy trên ngực, nắm đấm khối đá đai sắt, thường xuân.
+  - **Thuật Gia Hoàng Gia**: tóc bạc ngắn, mắt xanh, kính một mắt dây vàng; áo đuôi tôm trắng, cầu vai vàng có tua, hàng cúc, găng trắng, quần sọc vàng, ủng xanh đen; **sách phép mở bay cạnh tay** với 3 vòng phù văn, vòng phù văn quanh cầu phép.
+  - **Người Mang Cờ**: tóc vàng dài **bím tóc đung đưa**, mắt xanh lá, hàng mi, vòng trán cài lông vũ; giáp ngực đồng, váy giáp 8 mảnh, giáp vai trái, cung vàng ngọc đỏ, ống tên mới, cờ Oriaris.
+  - **Vua Đen Vocalt**: da xám tím, mắt tím rực, **con mắt thứ 3**, 4 nanh, **sừng quỷ cong**, tóc đen dài vệt tím, vương miện quân vua; giáp đen gai, thập tự tím phát sáng trên ngực, móng pha lê, áo choàng rách; **7 quân hậu đen bay vòng quanh** (7 vị vua bị lừa).
+  - **Sứ Giả Vocalt**: mũ trùm nhọn, **mặt nạ sứ trắng mắt đỏ có lỗ khoá**, găng đen; áo khoác dài viền đỏ, khăn đỏ 2 đuôi bay, ổ khoá đồng & chùm chìa khoá ở đai.
+- `test_skills` 715/715; Edge headless: 6 skin trên bệ, không lỗi JS.
+
 ### Việc có thể làm tiếp
 - Sự kiện Ngục Linh Hồn **đợt 3**: Thử Thách Vua (bot tăng sức + luật riêng), mã quà tặng chéo với LIFEQUEST, hiệu ứng hạ gục "Xích Đứt". Chờ người dùng đặt tên / tính cách 7 vị vua.
 - Khung tên / danh hiệu mới chỉ hiện ở màn hình chính (chưa hiện trong trận / cho đối thủ qua mạng).
