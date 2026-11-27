@@ -471,6 +471,16 @@
 - `sim_bots.mjs` thêm `SIM_FOCUS=vampire,tyrant` (chỉ chạy cặp có tướng đó) và `SIM_PATCH='{"VAMPIRE_SKILLS":{"C":{"damageBonus":0.15}}}'` (thử số liệu không sửa code).
 - `test_skills` 594/594, `test_online` 65/65.
 
+### 59. Bot Bạo Quân: phi giáo thay vì đứng tụ, ngắm đón đầu, ra khỏi Thánh Vực khi thua
+- Đo Bạo Quân (script riêng, không sửa game): bot ưu tiên đứng tụ Hào Quang khi đối thủ cách 10-22m - đúng tầm phi giáo -> mức Thường chỉ phi giáo ~1 lần/trận; đứng tụ 45-54s/trận, bị đánh mất bậc 65-96 lần; 36% lần chết (Khó) xảy ra khi Thánh Vực đang bật (bot cứ lao vào đánh tay đôi trong vòng dù đang thua - Thánh Vực chỉ giam địch, Bạo Quân ra vào tự do).
+- Sửa `bot.js` (chỉ bot Bạo Quân, không đổi chỉ số):
+  - `shouldGather()`: không tụ khi giáo đã hồi & đối thủ trong tầm phi, khi đang có lượt phi 2, hoặc khi lính địch trong 11m (`MINION_THREAT_RANGE`).
+  - `trackOpp()` / `leadAim()`: ước lượng vận tốc đối thủ giữa 2 lần nghĩ, phi giáo (cả giáo siêu xa) ngắm đón đầu. Mức Dễ không đón đầu.
+  - Thánh Vực đang giam đối thủ cận chiến, tia C đã bắn, máu mình không hơn (tỉ lệ < đối thủ + 10%): chạy ra ngoài vòng chờ.
+- Bot đấu bot (Bạo Quân, 20 trận/cặp): Thường **32% -> 63%**, Khó **14% -> 25%**. Bản bỏ luật lính: Thường 66%, Khó 19% -> giữ luật lính.
+- Khó vẫn 0% với Tiễn Nữ / Ma Quân / Hỏa Quyền, 10% với Hộ Vệ; 25-30% số lần chết là lúc đứng nạp tia C.
+- `test_skills` 594/594, `test_online` 65/65 (1/4 lần chạy lỗi ngẫu nhiên "máu tướng 2 bên khớp" ở trận Đấu Sĩ vs Tiễn Nữ - có từ trước, không liên quan Bạo Quân).
+
 ### Việc có thể làm tiếp
 - Hỏa Quyền: chơi thử lại sau buff.
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).

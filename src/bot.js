@@ -29,6 +29,8 @@ const randRange = ([min, max]) => min + Math.random() * (max - min);
 const DODGE_MARGIN = 0.5;
 const DODGE_RINGS = [2, 3.5, 5, 7, 9, 12, 15];
 const DODGE_ANGLES = 16;
+// Lính địch trong khoảng này thì đứng yên (tụ Hào Quang) là bị bắn (lính bắn xa có tầm 10m)
+const MINION_THREAT_RANGE = 11;
 
 export class BotController {
   constructor(champion, world, difficulty = DEFAULT_BOT_DIFFICULTY) {
@@ -425,22 +427,75 @@ export class BotController {
   // ---------- BẠO QUÂN ----------
   // Tụ Hào Quang khi đối thủ còn ở xa (chưa áp sát được), đủ máu, chưa đầy.
   // Mức Dễ không biết tụ (comboChance thấp).
+  // Giáo đã hồi & đối thủ trong tầm phi thì phi giáo chứ không đứng tụ;
+  // lính địch đang ở gần (đứng tụ là bị bắn mất bậc) cũng không tụ.
   shouldGather(opp, oppVisible, oppDist, hp) {
     const c = this.champ;
     if (this.retreating || hp < 0.5 || c.isEmpowered || this.cfg.comboChance < 0.4) return false;
     if (!oppVisible || oppDist < 10 || oppDist > 22) return false;
+    if (c.zRecastTimer > 0) return false;
+    if (c.canCast('Z') && oppDist <= TYRANT_SKILLS.Z.range * 0.9) return false;
+    if (this.enemyMinionNear(MINION_THREAT_RANGE)) return false;
     // Đang đứng trong tầm trụ địch thì không đứng yên tụ
     return !this.underEnemyTower(c.position);
+  }
+
+  enemyMinionNear(range) {
+    const c = this.champ;
+    return this.world.enemiesOf(c.team).some(u => u.isMinion && !u.isDead && horizontalDistance(c.position, u.position) <= range);
+  }
+
+  // Ngắm đón đầu: vận tốc đối thủ ước lượng từ vị trí giữa 2 lần nghĩ, đạn bay tốc độ speed.
+  // Mức Dễ không biết đón đầu.
+  trackOpp(opp) {
+    const p = opp.position;
+    const now = this.world.time;
+    const prev = this.oppTrack;
+    this.oppTrack = { ref: opp, x: p.x, z: p.z, t: now };
+    this.oppVel = null;
+    if (!prev || prev.ref !== opp) return;
+    const dt = now - prev.t;
+    if (dt <= 0 || dt > 0.6) return;
+    const vx = (p.x - prev.x) / dt, vz = (p.z - prev.z) / dt;
+    if (vx * vx + vz * vz > 30 * 30) return; // dịch chuyển tức thời (tốc biến), không phải chạy
+    this.oppVel = { x: vx, z: vz };
+  }
+
+  leadAim(opp, speed) {
+    const p = opp.position;
+    const v = this.oppVel;
+    if (!v || this.cfg.comboChance < 0.4) return this.aimAt(p);
+    const flight = horizontalDistance(this.champ.position, p) / speed;
+    return this.aimAt(new THREE.Vector3(p.x + v.x * flight, 0, p.z + v.z * flight));
   }
 
   fightTyrant(opp, dist, vfx) {
     const c = this.champ;
     const cfg = this.cfg;
     const K = TYRANT_SKILLS;
+    this.trackOpp(opp);
 
     this.moveGoal = opp.position;
     this.stopDistance = 2.6;
     this.sprint = dist > 8;
+
+    // Thánh Vực chỉ giam địch: tia C đã bắn mà đấu tay đôi trong vòng đang thua
+    // (đối thủ cận chiến) thì bước ra ngoài vòng chờ - nó không đuổi ra được.
+    const s = c.sanctuary;
+    const oppMelee = opp.kit?.M1?.range === undefined;
+    if (s?.trapped?.has(opp) && oppMelee && !c.canCast('C') && c.zRecastTimer <= 0 &&
+        c.health.ratio < opp.health.ratio + 0.1 && this.cfg.comboChance >= 0.4) {
+      const out = new THREE.Vector3(c.position.x - s.center.x, 0, c.position.z - s.center.z);
+      if (out.lengthSq() < 1) out.set(c.position.x - opp.position.x, 0, c.position.z - opp.position.z);
+      if (out.lengthSq() < 0.01) out.set(0, 0, c.team === 'red' ? -1 : 1);
+      out.setLength(K.X.radius + 5);
+      this.moveGoal = s.center.clone().add(out);
+      this.world.clampToBounds?.(this.moveGoal, c.hitRadius);
+      this.stopDistance = 1.0;
+      this.sprint = true;
+      if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+      return;
+    }
 
     if (this.skillGap <= 0 && this.reactTimer <= 0) {
       let cast = false;
@@ -452,13 +507,13 @@ export class BotController {
         if (this.willCast(chance)) cast = this.cast('C', opp.position.clone(), vfx);
       } else if (c.zRecastTimer > 0 && c.canCast('Z')) {
         // Phi giáo lần 2 = giáo siêu xa 1000 sát thương (không tốc biến): phi ngay, gần cũng trúng
-        if (this.willCast()) cast = this.cast('Z', this.aimAt(opp.position), vfx);
+        if (this.willCast()) cast = this.cast('Z', this.leadAim(opp, K.Z.superSpeed), vfx);
       } else if (c.canCast('X') && dist <= 7 && (c.canCast('C') || opp.health.ratio < 0.5)) {
         // Thánh Vực: giam đối thủ để chuẩn bị tia C
         if (this.willCast()) cast = this.cast('X', null, vfx);
       } else if (c.canCast('Z') && dist >= 5 && dist <= K.Z.range * 0.9) {
-        // Phi giáo áp sát (trúng thì tốc biến tới)
-        if (this.willCast()) cast = this.cast('Z', this.aimAt(opp.position), vfx);
+        // Phi giáo áp sát (trúng thì tốc biến tới), ngắm đón đầu
+        if (this.willCast()) cast = this.cast('Z', this.leadAim(opp, K.Z.speed), vfx);
       }
       if (cast) this.skillGap = randRange(cfg.skillGap);
     }
