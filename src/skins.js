@@ -45,16 +45,16 @@ function addOriarisCrest(champ, parent, y = 0.2, z = 0.53, scale = 1) {
 function makeAura(champ, color) {
   const group = new THREE.Group();
   champ.group.add(group);
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
-  const geo = new THREE.SphereGeometry(0.12, 6, 4);
-  const motes = Array.from({ length: 14 }, (_, i) => {
-    const m = new THREE.Mesh(geo, mat);
+  // Đốm sáng nhỏ hình thoi lấp lánh (bản đầu là cầu trắng to -> thô)
+  const geo = new THREE.OctahedronGeometry(0.07, 0);
+  const motes = Array.from({ length: 18 }, (_, i) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
     group.add(m);
-    return { m, phase: i / 14, ang: (i * 2.399) % (Math.PI * 2), h: 1 + (i % 5) * 1.0 };
+    return { m, phase: i / 18, ang: (i * 2.399) % (Math.PI * 2), h: 0.8 + (i % 6) * 0.9 };
   });
   // Vòng sáng dưới chân
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.75, 40),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.72, 48),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.06;
   group.add(ring);
@@ -64,14 +64,15 @@ function makeAura(champ, color) {
       t += dt;
       group.visible = !champ.isDead && champ.opacity > 0.5;
       for (const d of motes) {
-        const k = (t * 0.45 + d.phase) % 1;           // 0: ở xa -> 1: chạm vào người
-        const r = 4.2 * (1 - k) + 0.6;
-        const a = d.ang + k * 1.8;
-        d.m.position.set(Math.sin(a) * r, d.h + (3.2 - d.h) * k, Math.cos(a) * r);
-        d.m.scale.setScalar(0.6 + 0.9 * Math.sin(k * Math.PI));
+        const k = (t * 0.35 + d.phase) % 1;           // 0: ở xa -> 1: chạm vào người
+        const r = 4.0 * (1 - k) + 0.7;
+        const a = d.ang + k * 1.6;
+        d.m.position.set(Math.sin(a) * r, d.h + (3.4 - d.h) * k, Math.cos(a) * r);
+        d.m.rotation.y += dt * 4;
+        d.m.scale.setScalar(0.7 + 0.8 * Math.sin(k * Math.PI));
+        d.m.material.opacity = 0.9 * Math.sin(k * Math.PI);     // hiện dần rồi tan vào người
       }
-      mat.opacity = 0.75 + 0.2 * Math.sin(t * 3);
-      ring.material.opacity = 0.3 + 0.2 * Math.sin(t * 2.2);
+      ring.material.opacity = 0.18 + 0.12 * Math.sin(t * 2.2);
       ring.scale.setScalar(1 + 0.06 * Math.sin(t * 2.2));
     }
   };
@@ -79,21 +80,94 @@ function makeAura(champ, color) {
 
 export const SKINS = {
   // Phần thưởng lớn nhất sự kiện Ngục Linh Hồn: giải phóng đủ 7 vị vua
+  // Làm lại 27/11 (người dùng: "hoàng đế xấu quá"): bản đầu gần giống hệt Bạo Quân gốc (vốn trắng vàng).
+  // Giờ: áo trắng ngọc + quần xanh hoàng gia, áo choàng hoàng gia dài chấm đất, vương miện vàng nạm ngọc,
+  // vầng hào quang sau đầu, giáp vai vàng, tóc bạch kim, giáo vàng có cánh; bỏ quả cầu cam trên đầu.
   'tyrant-aris': {
     id: 'tyrant-aris', champ: 'tyrant', name: 'Shine Emperor Aris', tier: 'Thần Thoại',
     desc: 'Hoàng đế Oriaris Aris, thuật gia mạnh nhất lịch sử. Ánh sáng tự tìm đến ngài.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng đủ 7 vị vua',
-    palette: { torso: 0xffffff, legs: 0xfff3cf, accent: 0xffe27a, accentEmissive: 0xb07a00 },
+    palette: { torso: 0xf6f3ff, legs: 0x1d2a66, accent: 0xffcf4a, accentEmissive: 0x7a5200 },
     build(champ) {
-      addCape(champ, 0xfdfaf0, GOLD);
-      addOriarisCrest(champ, champ.torso, 0.2, 0.55, 0.9);
-      // Vương miện ánh sáng lơ lửng trên đầu
-      const crownMat = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
-      const crown = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.07, 6, 32), crownMat);
-      crown.rotation.x = Math.PI / 2;
-      crown.position.y = 1.25;
-      champ.head.add(crown);
-      champ.skinCrown = crown;
+      // Vàng sáng (kim loại vừa phải: quá bóng thì không có cảnh phản chiếu -> tối thành nâu đất)
+      const gold = stdMat(champ, 0xffd34d, { emissive: 0x8a5a00, emissiveIntensity: 0.55, metalness: 0.35, roughness: 0.3 });
+      const pearl = stdMat(champ, 0xfbf8ff, { roughness: 0.45 });
+      const royal = 0x1d2a66;
+      const sapphire = stdMat(champ, 0x2f7bff, { emissive: 0x0a2a88, emissiveIntensity: 0.8, roughness: 0.15, metalness: 0.3 });
+
+      // Bỏ quả cầu cam của bản gốc; tóc thành bạch kim
+      if (champ.headOrb) champ.headOrb.visible = false;
+      champ.head.traverse(o => { if (o.material?.color?.getHex?.() === 0xf3dc98) { o.material = o.material.clone(); o.material.color.setHex(0xfff4dc); champ.materials.push(o.material); } });
+
+      // Vương miện vàng: vành + chóp nhọn hình kim tự tháp quanh đầu (chóp giữa trán cao nhất) + ngọc xanh
+      box(champ.head, gold, 1.5, 0.22, 1.5, 0, 0.9, 0);
+      const spikeGeo = new THREE.ConeGeometry(0.17, 1, 4);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const h = i === 0 ? 0.62 : i % 2 ? 0.32 : 0.44;
+        const spike = new THREE.Mesh(spikeGeo, gold);
+        spike.scale.set(1, h, 1);
+        spike.position.set(Math.sin(a) * 0.66, 1.0 + h / 2, Math.cos(a) * 0.66);
+        spike.rotation.y = Math.PI / 4;
+        champ.head.add(spike);
+      }
+      box(champ.head, sapphire, 0.24, 0.2, 0.08, 0, 0.9, 0.76);
+      const jewelTop = box(champ.head, sapphire, 0.15, 0.15, 0.15, 0, 1.36, 0.66);
+      jewelTop.rotation.set(Math.PI / 4, 0, Math.PI / 4);
+
+      // Vầng hào quang sau đầu (mảnh, xoay chậm) + quầng sáng mờ
+      const haloMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const halo = new THREE.Group();
+      halo.position.set(0, 0.55, -0.95);
+      champ.head.add(halo);
+      halo.add(new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.04, 6, 48), haloMat));
+      for (let i = 0; i < 12; i++) { // tia sáng ngắn quanh vầng
+        const ray = new THREE.Mesh(new THREE.PlaneGeometry(0.05, i % 2 ? 0.2 : 0.34), haloMat);
+        const a = (i / 12) * Math.PI * 2;
+        ray.position.set(Math.sin(a) * 1.02, Math.cos(a) * 1.02, 0);
+        ray.rotation.z = -a;
+        halo.add(ray);
+      }
+      const haloGlow = new THREE.Mesh(new THREE.CircleGeometry(0.8, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      haloGlow.position.z = -0.02;
+      halo.add(haloGlow);
+      champ.skinCrown = halo;
+
+      // Giáp vai vàng 2 lớp + viền trắng ngọc; giáp tay vàng
+      for (const sh of [champ.leftShoulder, champ.rightShoulder]) {
+        box(sh, pearl, 1.24, 0.22, 1.24, 0, 0.16, 0);
+        box(sh, gold, 1.34, 0.16, 1.34, 0, 0.02, 0);
+        box(sh, gold, 1.0, 0.12, 1.0, 0, 0.32, 0);
+      }
+      for (const arm of [champ.leftArm, champ.rightArm]) box(arm, gold, 1.08, 0.36, 1.08, 0, -0.5, 0);
+
+      // Áo choàng hoàng gia dài chấm đất (xanh hoàng gia, viền vàng) + cổ lông trắng
+      const cape = addCape(champ, royal, 0xffcf4a);
+      cape.scale.y = 1.12;
+      box(champ.torso, pearl, 2.3, 0.34, 1.3, 0, 0.98, -0.02);
+      addOriarisCrest(champ, champ.torso, 0.15, 0.56, 0.95);
+      // Đai vàng nạm ngọc
+      box(champ.torso, gold, 2.1, 0.26, 1.1, 0, -0.82, 0);
+      box(champ.torso, sapphire, 0.26, 0.26, 0.1, 0, -0.82, 0.57);
+
+      // Giáo vàng ròng có cánh, ngọc xanh ở chân mũi giáo
+      if (champ.handSpear) {
+        const goldBasic = new THREE.MeshBasicMaterial({ color: 0xffd76a });
+        const white = new THREE.MeshBasicMaterial({ color: 0xfffbe8 });
+        const [shaft, tip] = champ.handSpear.children;
+        if (shaft) shaft.material = goldBasic;
+        if (tip) tip.material = white;
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: 0x5aa0ff }));
+        orb.position.z = 3.75;
+        champ.handSpear.add(orb);
+        for (const s of [-1, 1]) {
+          const wing = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.9, 4), goldBasic);
+          wing.position.set(s * 0.42, 0.12, 3.55);
+          wing.rotation.set(Math.PI / 2, 0, s * -1.0);
+          champ.handSpear.add(wing);
+        }
+      }
     },
     aura: 0xffe08a
   },

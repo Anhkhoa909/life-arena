@@ -3258,7 +3258,7 @@ console.log('\n[Sự kiện] Ngục Linh Hồn: 7 phòng, nhiệm vụ, xích đ
   // Skin áp lên tướng: bảng màu đổi, có áo choàng / hào quang
   const { SunTyrant } = await import('./src/tyrant.js');
   const t1 = new SunTyrant(new THREE.Scene(), { team: 'blue', skin: SK.SKINS['tyrant-aris'] });
-  check('tướng mặc skin Aris: bảng màu trắng, có áo choàng & hào quang', t1.palette.torso === 0xffffff && !!t1.skinCape && !!t1.skinFx);
+  check('tướng mặc skin Aris: bảng màu trắng, có áo choàng & hào quang', t1.palette.torso === SK.SKINS['tyrant-aris'].palette.torso && t1.palette.legs !== 0xf0c03c && !!t1.skinCape && !!t1.skinFx);
   t1.updateAnimations(0.016);
   const g1 = new RobloxCharacter(new THREE.Scene(), { team: 'blue', skin: SK.SKINS['tyrant-aris'] });
   check('skin sai tướng thì bỏ qua', !g1.skin && !g1.skinCape);

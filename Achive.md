@@ -566,6 +566,11 @@
 - `?tryskin=<id>` (chỉ ở sảnh: màn hình chính & Đấu tập): mặc thử skin kể cả **chưa sở hữu**. Hàng Trang phục: skin chưa có (viền đứt, 🔒) bấm vào là xem thử trên bệ; thanh "👁 Đang xem thử" ở trên: tên, độ hiếm, cách nhận, nút **Thử trong Đấu tập** / Về màn hình chính, **Mặc skin này** (nếu đã có), **Bỏ xem thử**. Màn hình ngục: nút "👁 Xem thử" cạnh quà skin (phòng 7, phần thưởng cuối) -> tự đổi sang đúng tướng.
 - Vào trận thật (Đấu Bot / Chơi với bạn) tự bỏ xem thử (`gotoMode` xoá `tryskin`), trận chỉ mặc skin đã có. Edge headless: xem thử Aris ở màn hình chính & Đấu tập, vào trận không còn skin, xem thử Gusest từ màn hình ngục, không lỗi JS.
 
+### 71. Làm lại skin Shine Emperor Aris
+- Người dùng: "nhìn hoàng đế xấu quá". Bản đầu gần giống hệt Bạo Quân gốc (vốn đã trắng vàng) + vòng tròn & quả cầu cam lơ lửng trên đầu, đốm sáng là cầu trắng to.
+- Bản mới: áo trắng ngọc + **quần xanh hoàng gia**, tóc bạch kim, **vương miện vàng 8 chóp nhọn** (chóp giữa trán cao nhất) nạm ngọc xanh, **vầng hào quang mảnh có tia sáng** sau đầu (xoay chậm), giáp vai vàng 2 lớp, giáp tay vàng, cổ lông trắng, **áo choàng hoàng gia xanh viền vàng dài chấm đất** (đứng yên vẫn xòe nhẹ), đai vàng nạm ngọc, **giáo vàng có cánh + ngọc xanh**; bỏ quả cầu cam. Đốm sáng thành hình thoi nhỏ lấp lánh, hiện dần rồi tan vào người.
+- Vàng dùng kim loại vừa phải (metalness 0.35 + phát sáng): kim loại quá bóng mà không có cảnh phản chiếu thì tối thành nâu đất.
+
 ### Việc có thể làm tiếp
 - Sự kiện Ngục Linh Hồn **đợt 2**: 5 skin còn lại (Thuật Gia Hoàng Gia, Tường Đá Oriaris, Vua Đen Vocalt, Sứ Giả Vocalt, Người Mang Cờ), Cửa hàng Ngục (đổi Linh Hồn Ấn), giao diện màn hình chính & khung tên. **Đợt 3**: Thử Thách Vua (bot tăng sức + luật riêng), mã quà tặng chéo với LIFEQUEST. Chờ người dùng đặt tên / tính cách 7 vị vua.
 - Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.

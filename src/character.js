@@ -1305,7 +1305,7 @@ export class RobloxCharacter {
 
     // Skin: áo choàng bay theo nhịp chạy, vương miện xoay, hào quang
     if (this.skinCape) {
-      const sway = this.isMoving ? 0.55 + Math.sin(this.runCycle * 2) * 0.12 : 0.08 + Math.sin(t * 1.6) * 0.04;
+      const sway = this.isMoving ? 0.55 + Math.sin(this.runCycle * 2) * 0.12 : 0.2 + Math.sin(t * 1.6) * 0.04; // đứng yên vẫn xòe nhẹ ra sau
       this.skinCape.rotation.x = THREE.MathUtils.lerp(this.skinCape.rotation.x, sway, lerpSpeed * 0.5);
     }
     if (this.skinCrown) this.skinCrown.rotation.z += dt * 0.8;
