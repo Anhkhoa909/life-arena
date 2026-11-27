@@ -615,9 +615,26 @@
   - **Sứ Giả Vocalt**: mũ trùm nhọn, **mặt nạ sứ trắng mắt đỏ có lỗ khoá**, găng đen; áo khoác dài viền đỏ, khăn đỏ 2 đuôi bay, ổ khoá đồng & chùm chìa khoá ở đai.
 - `test_skills` 715/715; Edge headless: 6 skin trên bệ, không lỗi JS.
 
+### 76. Sự kiện Ngục Linh Hồn: đợt 3 (Thử Thách Vua, mã quà chéo LIFEQUEST, hiệu ứng hạ gục, tên qua mạng)
+- Người dùng: "làm đợt 3 đi".
+- **Thử Thách Vua** (`src/kingTrial.js`, vào trận `?mode=1v1&trial=<0..6>`): đấu "linh hồn vị vua" = bot Khó **+30% máu, +15% sát thương** (`powerMult` trong `itemHit`), trận **5 mạng**, kèm 1 luật riêng:
+  1. Gió Bấc: cứ 8s bạn bị chậm 35% trong 2,5s (thông báo + sương giá phủ màn hình).
+  2. Hạn Hán: không có gói hồi máu, hồi máu của bạn x0,5 (`Vital.regenMult`).
+  3. Mặt Băng: trượt theo đà (vận tốc đuổi dần theo hướng muốn đi; lướt / tốc biến không trượt).
+  4. Hơi Thở Rừng Già: linh hồn vua không bị đánh 3s thì hồi 2,5% máu/giây.
+  5. Mưa Thiên Thạch: cứ 4,5s một thiên thạch rơi quanh bạn, vòng đỏ báo trước 1,2s, trúng mất 9% máu.
+  6. Đêm Đen: chỉ thấy trong 13m (lớp phủ tối quanh người, tướng địch ngoài tầm bị ẩn; HUD vẫn rõ).
+  7. Đội Kỵ Sĩ Bắc Ire: phe vua thêm 2 lính cận chiến mỗi đợt.
+  - Trong màn hình ngục, mỗi phòng có khung Thử Thách Vua (luật, nút "Đấu với linh hồn vua"); đấu được phòng đang mở & phòng đã giải phóng (đấu lại không có quà). **Thắng phòng đang mở: giải thoát ngay** (xong cả 3 nhiệm vụ, nhận quà phòng). **Thua: +1 Linh Hồn Ấn**. Băng luật hiện đầu trận; bảng kết thúc trận ghi kết quả.
+- **Hiệu ứng hạ gục "Xích Đứt"** (`src/chainBurst.js`, đồ trang trí `killfx-chain`): hạ tướng địch -> vòng xích vàng siết quanh người rồi vỡ tung, mắt xích văng & nảy trên đất, chớp sáng + sóng vàng. Nhận khi **thắng Thử Thách Vua lần đầu**; bật / tắt trong Hồ sơ (hàng "Hạ gục").
+- **Mã quà tặng chéo** (`src/giftCode.js`, không phụ thuộc gì - chép sang LIFEQUEST dùng chung): dạng `LQ-GXXX-XXXX` / `LA-AXXX-XXXX`, 4 ký tự ngẫu nhiên + 3 ký tự kiểm tra (FNV-1a + muối), bảng 32 ký tự bỏ I/O/0/1; không phân biệt hoa thường / gạch. Life Arena: ô "Mã quà" trong màn hình ngục, mã **G** (LIFEQUEST tặng khi xong Chương 2) -> skin Gusest, mỗi máy dùng 1 mã 1 lần; giải phóng đủ 7 vua -> hiện mã **A** (lưu cố định) để nhập bên LIFEQUEST (trang phục Shine Emperor Aris), có nút Chép. Mã mẫu để thử: `LQ-GGUS-EV4P`.
+  - **Phía LIFEQUEST chưa làm** (khác repo): cần phát mã G khi `LQPast.isDone()` (Chương 2 xong) và ô nhập mã A -> trang phục Aris.
+- **Chơi qua mạng**: gửi tên + danh hiệu trong hồ sơ cho đối thủ (`champ.name`, `start.hostName`, `?oname=`), thanh máu đối thủ hiện "Life · Người Giải Phóng · <tướng>" (đã thoát HTML).
+- `test_skills` **743/743** (28 test mới: mã quà, kết quả thử thách, 7 luật), `test_online` 69/69. Edge headless: khung thử thách, Đêm Đen, Mưa Thiên Thạch, Xích Đứt, ô nhập mã - không lỗi JS.
+
 ### Việc có thể làm tiếp
-- Sự kiện Ngục Linh Hồn **đợt 3**: Thử Thách Vua (bot tăng sức + luật riêng), mã quà tặng chéo với LIFEQUEST, hiệu ứng hạ gục "Xích Đứt". Chờ người dùng đặt tên / tính cách 7 vị vua.
-- Khung tên / danh hiệu mới chỉ hiện ở màn hình chính (chưa hiện trong trận / cho đối thủ qua mạng).
+- LIFEQUEST: phát mã `LQ-G…` khi xong Chương 2, ô nhập mã `LA-A…` -> trang phục Shine Emperor Aris (dùng chung `giftCode.js`).
+- Tên thật 7 vị vua (chờ người dùng).
 - Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.
 - Ảnh Sát: chơi thử thật (bot chưa biết hết mẹo ngắm X / Z ra sau lưng); xem Tiễn Nữ có khắc chế quá không (bot 0-10).
 - Hỏa Quyền: chơi thử lại sau buff.

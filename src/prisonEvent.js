@@ -1,6 +1,8 @@
 import { addRuby, getRuby } from './wallet.js';
 import { grantSkin, ownsSkin, SKINS } from './skins.js';
 import { grantCosmetic, ownsCosmetic, COSMETICS } from './profile.js';
+import { TRIAL, TRIALS } from './kingTrial.js';
+import { makeGiftCode, parseGiftCode } from './giftCode.js';
 
 // ========================================================
 // SỰ KIỆN HỢP TÁC LIFEQUEST × LIFE ARENA: NGỤC LINH HỒN CÁC VỊ VUA (đợt 1, 27/11/2026)
@@ -250,4 +252,55 @@ export function exchangeRuby(n = 1) {
   st.seals += n;
   saveEvent(st);
   return { ok: true, seals: st.seals };
+}
+
+// ---------- THỬ THÁCH VUA (đợt 3) ----------
+// Được đấu: phòng đang mở & các phòng đã giải phóng (đấu lại cho vui, không có quà phòng)
+export const trialOpen = (st, room) => room >= 0 && room < KINGS.length && room <= st.freed;
+
+// Ghi kết quả 1 trận Thử Thách Vua. Trả về danh sách quà (cùng dạng recordMatch().rewards)
+export function completeTrial(room, win) {
+  const st = loadEvent();
+  const out = [];
+  if (!trialOpen(st, room)) return out;
+  if (!win) {
+    st.seals += TRIAL.loseSeals;
+    out.push({ type: 'trial', win: false, room, king: KINGS[room].name, seals: TRIAL.loseSeals });
+    saveEvent(st);
+    return out;
+  }
+  const first = !(st.trialsWon ?? []).length;
+  st.trialsWon = [...new Set([...(st.trialsWon ?? []), room])];
+  out.push({ type: 'trial', win: true, room, king: KINGS[room].name, trial: TRIALS[room].name });
+  if (first && grantCosmetic('killfx-chain')) out.push({ type: 'cosmetic', name: COSMETICS['killfx-chain'].name });
+  // Phòng đang mở: linh hồn vua được giải thoát ngay (xong cả 3 nhiệm vụ)
+  if (room === st.freed) {
+    for (const m of KINGS[room].missions) st.progress[m.id] = m.target;
+    freeRooms(st, out);
+  }
+  saveEvent(st);
+  return out;
+}
+
+// ---------- MÃ QUÀ TẶNG CHÉO VỚI LIFEQUEST (đợt 3) ----------
+// Nhập mã LIFEQUEST (loại G, nhận khi xong Chương 2) -> skin Oriaris Gusest. Mỗi máy dùng 1 mã 1 lần.
+export function redeemGiftCode(input) {
+  const g = parseGiftCode(input);
+  if (!g) return { ok: false, reason: 'Mã không đúng. Kiểm tra lại từng ký tự nhé.' };
+  if (g.type !== 'G') return { ok: false, reason: 'Đây là mã để nhập bên LIFEQUEST, không phải Life Arena.' };
+  const st = loadEvent();
+  st.redeemed ??= [];
+  if (st.redeemed.includes(g.code)) return { ok: false, reason: 'Mã này đã dùng trên máy này rồi.' };
+  st.redeemed.push(g.code);
+  saveEvent(st);
+  const fresh = grantSkin('brawler-gusest');
+  return { ok: true, skin: 'brawler-gusest', fresh };
+}
+
+// Giải phóng đủ 7 vị vua: mã tặng LIFEQUEST (loại A, trang phục Shine Emperor Aris). Tạo 1 lần, lưu lại.
+export function lifequestCode() {
+  const st = loadEvent();
+  if (!allFreed(st)) return null;
+  if (!st.lqCode) { st.lqCode = makeGiftCode('A'); saveEvent(st); }
+  return st.lqCode;
 }

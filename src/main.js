@@ -27,8 +27,10 @@ import { MoonShadow } from './shadow.js';
 import { HomeStage } from './homeStage.js';
 import { getRuby, addRuby, rubyReward } from './wallet.js';
 import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin } from './skins.js';
-import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen, PRISON_SHOP, RUBY_PER_SEAL, shopOwned as prisonOwned, buyShopItem, exchangeRuby } from './prisonEvent.js';
-import { COSMETICS, loadProfile, equipCosmetic, setPlayerName } from './profile.js';
+import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen, PRISON_SHOP, RUBY_PER_SEAL, shopOwned as prisonOwned, buyShopItem, exchangeRuby, completeTrial, trialOpen, redeemGiftCode, lifequestCode } from './prisonEvent.js';
+import { COSMETICS, loadProfile, equipCosmetic, setPlayerName, profileLabel } from './profile.js';
+import { TrialRules, TRIALS, TRIAL } from './kingTrial.js';
+import { ChainBursts } from './chainBurst.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
@@ -74,6 +76,13 @@ function saveDiff(id) {
   try { localStorage.setItem('lifeArena.diff', id); } catch { /* bỏ qua */ }
 }
 let DIFF_ID = params.get('diff') || loadSavedDiff() || DEFAULT_BOT_DIFFICULTY;
+// THỬ THÁCH VUA (sự kiện Ngục Linh Hồn đợt 3): ?mode=1v1&trial=<phòng 0..6> - bot Khó tăng sức + luật riêng
+const TRIAL_ROOM = MODE === 'match' && params.has('trial') && TRIALS[Number(params.get('trial'))] && trialOpen(loadEvent(), Number(params.get('trial')))
+  ? Number(params.get('trial')) : null;
+if (TRIAL_ROOM !== null) DIFF_ID = 'hard';
+let trialRules = null;
+// Thoát HTML cho chữ người chơi tự đặt (tên hiện cho đối thủ)
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 if (!BOT_DIFFICULTY[DIFF_ID]) DIFF_ID = DEFAULT_BOT_DIFFICULTY;
 saveDiff(DIFF_ID);
 
@@ -112,6 +121,7 @@ function gotoMode(mode, champId = CHAMP_ID, view = null) {
   if (mode !== 'match' && view === 'practice') url.searchParams.set('view', 'practice');
   else url.searchParams.delete('view');
   url.searchParams.delete('tryskin'); // xem thử skin chỉ giữ khi gọi gotoTrySkin
+  if (mode !== 'match') url.searchParams.delete('trial');
   url.searchParams.set('champ', champId);
   url.searchParams.set('diff', DIFF_ID);
   saveChamp(champId);
@@ -178,7 +188,7 @@ container.appendChild(renderer.domElement);
 
 // --- Thế giới ---
 const world = new World();
-const match = new Match(MATCH.deathsToLose);
+const match = new Match(TRIAL_ROOM !== null ? TRIAL.deathsToLose : MATCH.deathsToLose);
 const vfx = new VFXManager(scene);
 const projectiles = new ProjectileManager(scene);
 
@@ -203,7 +213,8 @@ if (IS_ONLINE) {
   const spawnOf = (team) => new THREE.Vector3(0, 0, team === 'blue' ? MAP.spawnZ : -MAP.spawnZ);
   const oppSkin = SKINS[params.get('oskin')]?.champ === OPP_ID ? SKINS[params.get('oskin')] : null;
   const mine = createChampion(CHAMP_ID, { team: myTeam, name: 'Bạn', spawnPoint: spawnOf(myTeam), skin: MY_SKIN });
-  const theirs = createChampion(OPP_ID, { team: oppTeam, name: `Bạn của bạn · ${CHAMPIONS[OPP_ID].name}`, spawnPoint: spawnOf(oppTeam), skin: oppSkin });
+  const oppName = params.get('oname') ? esc(params.get('oname').slice(0, 48)) : 'Bạn của bạn';
+  const theirs = createChampion(OPP_ID, { team: oppTeam, name: `${oppName} · ${CHAMPIONS[OPP_ID].name}`, spawnPoint: spawnOf(oppTeam), skin: oppSkin });
   // Thứ tự thêm vào thế giới giống nhau ở 2 máy: Xanh trước, Đỏ sau
   for (const c of myTeam === 'blue' ? [mine, theirs] : [theirs, mine]) world.add(c);
   character = mine;
@@ -228,7 +239,7 @@ if (IS_ONLINE) {
     : BOT_CHAMPION_POOL[Math.floor(Math.random() * BOT_CHAMPION_POOL.length)];
   enemy = world.add(createChampion(BOT_CHAMP, {
     team: 'red',
-    name: `${CHAMPIONS[BOT_CHAMP].name} (Bot ${BOT_DIFFICULTY[DIFF_ID].label})`,
+    name: TRIAL_ROOM !== null ? `Linh hồn ${KINGS[TRIAL_ROOM].name} · ${CHAMPIONS[BOT_CHAMP].name}` : `${CHAMPIONS[BOT_CHAMP].name} (Bot ${BOT_DIFFICULTY[DIFF_ID].label})`,
     spawnPoint: new THREE.Vector3(0, 0, -MAP.spawnZ)
   }));
   bot = new BotController(enemy, world, DIFF_ID);
@@ -261,6 +272,24 @@ camera.position.copy(mobaCam.currentTarget).add(mobaCam.offset);
 camera.lookAt(mobaCam.currentTarget);
 const input = new InputManager(renderer.domElement, camera, character, vfx, world, indicators, mobaCam);
 const bars = new UnitBars(document.getElementById('bars-container'), camera);
+const chainBursts = new ChainBursts(scene); // hiệu ứng hạ gục "Xích Đứt"
+const trialNight = document.getElementById('trial-night');
+if (TRIAL_ROOM !== null) {
+  trialRules = new TrialRules(TRIAL_ROOM, {
+    scene, world, character, enemy, spawner, healthPacks, vfx,
+    ui: {
+      announce: (text, color) => showAnnounce(text, color),
+      frost: (on) => document.getElementById('trial-frost')?.classList.toggle('show', on),
+      heal: (unit, amount) => spawnDamageNumber(amount, unit.position, 'heal', 4.5),
+      shake: (n) => mobaCam.addShake(n)
+    }
+  });
+  const T = TRIALS[TRIAL_ROOM];
+  const tb = document.getElementById('trial-banner');
+  if (tb) { tb.innerHTML = `<b>⚔ Thử Thách Vua · Phòng ${TRIAL_ROOM + 1}</b> ${T.icon} ${T.name}<small>${T.desc} · Linh hồn vua: +${Math.round((TRIAL.botHp - 1) * 100)}% máu, +${Math.round((TRIAL.botDamage - 1) * 100)}% sát thương · ${TRIAL.deathsToLose} mạng</small>`; tb.classList.add('show'); }
+  trialNight?.classList.toggle('show', T.rule === 'night');
+}
+window.__trial = trialRules;
 
 // Expose globals for debugging/verification
 window.__mode = MODE;
@@ -617,7 +646,8 @@ let netRoom = null;
 let onlineChamp = CHAMP_ID;   // tướng mình mang vào trận
 let friendChamp = null;       // tướng bạn của bạn đã chọn
 let friendSkin = null;        // skin bạn của bạn đang mặc (id)
-const champMsg = () => ({ t: 'champ', id: onlineChamp, skin: equippedSkin(onlineChamp)?.id ?? null });
+let friendName = null;        // tên + danh hiệu bạn của bạn (hồ sơ)
+const champMsg = () => ({ t: 'champ', id: onlineChamp, skin: equippedSkin(onlineChamp)?.id ?? null, name: profileLabel() });
 function setOnlineStatus(text, kind = 'wait') {
   const el = $('on-status');
   if (!el) return;
@@ -642,7 +672,7 @@ function renderOnlineLineup() {
   if (startBtn) startBtn.disabled = !(connected && isHost && friendChamp);
   setText($('on-start-tag'), !connected ? 'CHỜ BẠN' : isHost ? (friendChamp ? 'VÀO TRẬN ›' : 'CHỜ BẠN') : 'CHỦ PHÒNG BẤM');
 }
-function gotoOnline(role, code, mine, theirs, theirSkin = null) {
+function gotoOnline(role, code, mine, theirs, theirSkin = null, theirName = null) {
   const url = new URL(window.location.href);
   url.searchParams.set('mode', 'online');
   url.searchParams.set('room', code);
@@ -651,7 +681,9 @@ function gotoOnline(role, code, mine, theirs, theirSkin = null) {
   url.searchParams.set('opp', theirs);
   if (theirSkin && SKINS[theirSkin]?.champ === theirs) url.searchParams.set('oskin', theirSkin);
   else url.searchParams.delete('oskin');
+  if (theirName) url.searchParams.set('oname', String(theirName).slice(0, 48)); else url.searchParams.delete('oname');
   url.searchParams.delete('view');
+  url.searchParams.delete('trial');
   saveChamp(mine);
   window.location.href = url.toString();
 }
@@ -667,15 +699,15 @@ function newNetRoom() {
   };
   netRoom.onPing = (ms) => setText($('on-ping'), `Độ trễ mạng: ${ms} ms${ms > 150 ? ' (hơi cao)' : ''}`);
   netRoom.onConnected = () => { netRoom.send(champMsg()); renderOnlineLineup(); };
-  netRoom.onDisconnected = () => { friendChamp = null; friendSkin = null; setText($('on-ping'), ''); renderOnlineLineup(); };
+  netRoom.onDisconnected = () => { friendChamp = null; friendSkin = null; friendName = null; setText($('on-ping'), ''); renderOnlineLineup(); };
   netRoom.onMessage = (msg) => {
-    if (msg.t === 'champ' && CHAMPIONS[msg.id]) { friendChamp = msg.id; friendSkin = msg.skin ?? null; renderOnlineLineup(); }
+    if (msg.t === 'champ' && CHAMPIONS[msg.id]) { friendChamp = msg.id; friendSkin = msg.skin ?? null; friendName = typeof msg.name === 'string' ? msg.name : null; renderOnlineLineup(); }
     // Khách: chủ phòng bấm Bắt đầu -> vào trận
     if (msg.t === 'start' && netRoom.role === 'guest') {
       const code = netRoom.code;
       netRoom.close();
       setOnlineStatus('Đang vào trận...', 'ok');
-      setTimeout(() => gotoOnline('guest', code, msg.guest, msg.host, msg.hostSkin), 600); // chờ chủ phòng mở lại phòng
+      setTimeout(() => gotoOnline('guest', code, msg.guest, msg.host, msg.hostSkin, typeof msg.hostName === 'string' ? msg.hostName : null), 600); // chờ chủ phòng mở lại phòng
     }
   };
   return netRoom;
@@ -683,11 +715,11 @@ function newNetRoom() {
 function startOnlineMatch() {
   if (!netRoom?.connected || netRoom.role !== 'host' || !friendChamp) return;
   // Chốt ngay lúc bấm: khách sẽ ngắt kết nối để vào trận -> friendChamp bị xoá trước khi hết 250ms
-  const code = netRoom.code, mine = onlineChamp, theirs = friendChamp, theirSkin = friendSkin;
-  netRoom.send({ t: 'start', host: mine, guest: theirs, hostSkin: equippedSkin(mine)?.id ?? null });
+  const code = netRoom.code, mine = onlineChamp, theirs = friendChamp, theirSkin = friendSkin, theirName = friendName;
+  netRoom.send({ t: 'start', host: mine, guest: theirs, hostSkin: equippedSkin(mine)?.id ?? null, hostName: profileLabel() });
   setOnlineStatus('Đang vào trận...', 'ok');
   const room = netRoom;
-  setTimeout(() => { room.close(); gotoOnline('host', code, mine, theirs, theirSkin); }, 250);
+  setTimeout(() => { room.close(); gotoOnline('host', code, mine, theirs, theirSkin, theirName); }, 250);
 }
 function openOnlineSetup() {
   onlineSetup?.classList.add('show');
@@ -864,6 +896,7 @@ function renderPrison(breaking = new Set()) {
     : `👑 Đứt đủ 7 xích: skin <b>${SKINS['tyrant-aris'].name}</b> (Thiên Cung Bạo Quân · ${SKINS['tyrant-aris'].tier}) + danh hiệu <b>${COSMETICS['title-liberator'].name}</b>. Ánh sáng tự tìm đến ngài.`)
     + ` <button class="pr-try" data-try="tyrant-aris">👁 Xem thử</button>`;
   bindTryButtons($('pr-final'));
+  renderGiftBox();
 }
 function renderPrisonDetail(st) {
   const i = prisonSel, k = KINGS[i];
@@ -879,9 +912,57 @@ function renderPrisonDetail(st) {
   $('pr-detail').innerHTML = `<div class="pr-d-era">Phòng ${i + 1} · ${k.era}</div><div class="pr-d-name">${k.name}</div>
     <div class="pr-d-lie">Lời tiên tri giả của quỷ: "${k.lie}"</div>${k.note ? `<div class="pr-d-note">${k.note}</div>` : ''}
     ${state === 'locked' ? '<div class="pr-d-note">🔒 Giải phóng các phòng trước để mở phòng này.</div>' : ''}${missions}
-    <div class="pr-reward">${state === 'freed' ? '✓ Đã nhận' : 'Quà'}: ${reward}${r.skin ? ` <button class="pr-try" data-try="${r.skin}">👁 Xem thử</button>` : ''}</div>`;
+    <div class="pr-reward">${state === 'freed' ? '✓ Đã nhận' : 'Quà'}: ${reward}${r.skin ? ` <button class="pr-try" data-try="${r.skin}">👁 Xem thử</button>` : ''}</div>
+    ${trialBox(i, state, st)}`;
   bindTryButtons($('pr-detail'));
+  $('pr-detail').querySelector('.pr-trial-go')?.addEventListener('click', () => gotoTrial(i));
 }
+// Thử Thách Vua của phòng: đấu linh hồn vua (bot Khó tăng sức + luật riêng)
+function trialBox(i, state, st) {
+  const T = TRIALS[i];
+  const won = (st.trialsWon ?? []).includes(i);
+  const body = `<div class="pr-trial-name">${T.icon} ${T.name}${won ? ' <span class="pr-trial-won">✓ Đã thắng</span>' : ''}</div><div class="pr-trial-desc">${T.desc}</div>`;
+  if (state === 'locked') return `<div class="pr-trial locked"><div class="pr-box-title">⚔ Thử Thách Vua</div>${body}<div class="pr-d-note">🔒 Mở khi tới phòng này.</div></div>`;
+  const note = state === 'current'
+    ? `Thắng: linh hồn vua được giải thoát ngay (xong cả 3 nhiệm vụ). Thua: vẫn +${TRIAL.loseSeals} Linh Hồn Ấn.${(st.trialsWon ?? []).length ? '' : ' Thắng lần đầu: hiệu ứng hạ gục "Xích Đứt".'}`
+    : 'Đấu lại cho vui (phòng đã giải phóng).';
+  return `<div class="pr-trial"><div class="pr-box-title">⚔ Thử Thách Vua</div>${body}
+    <div class="pr-d-note">Linh hồn vua = bot Khó +${Math.round((TRIAL.botHp - 1) * 100)}% máu, +${Math.round((TRIAL.botDamage - 1) * 100)}% sát thương · ${TRIAL.deathsToLose} mạng. ${note}</div>
+    <button class="btn-primary pr-trial-go"><span class="bp-main">Đấu với linh hồn vua · ${CHAMP.name}</span><span class="bp-arrow">›</span></button></div>`;
+}
+function gotoTrial(room) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('mode', '1v1');
+  url.searchParams.set('trial', room);
+  url.searchParams.set('diff', 'hard');
+  url.searchParams.set('champ', CHAMP_ID);
+  for (const k of ['view', 'tryskin', 'bot']) url.searchParams.delete(k);
+  window.location.href = url.toString();
+}
+
+// Mã quà tặng chéo LIFEQUEST × Life Arena (đợt 3)
+let giftMsg = { text: '', ok: false };
+function renderGiftBox() {
+  const box = $('pr-gift');
+  if (!box) return;
+  const lq = lifequestCode();
+  box.innerHTML = `<div class="pr-box-title">🎁 Mã quà LIFEQUEST × Life Arena</div>
+    <div class="pr-d-note">Xong Chương 2 bên LIFEQUEST sẽ nhận mã <b>LQ-…</b>: nhập vào đây để nhận skin <b>Oriaris Gusest</b>.</div>
+    <div class="pr-gift-row"><input id="pr-gift-input" class="pf-input" maxlength="16" placeholder="LQ-XXXX-XXXX"><button class="ps-buy" id="pr-gift-go">Nhận quà</button></div>
+    <div class="ps-msg${giftMsg.ok ? ' ok' : ''}">${giftMsg.text}</div>
+    ${lq ? `<div class="pr-d-note">Quà tặng ngược lại cho LIFEQUEST (trang phục Shine Emperor Aris): <b class="pr-lq-code">${lq}</b> <button class="pr-try" id="pr-lq-copy">Chép</button></div>`
+      : '<div class="pr-d-note">Giải phóng đủ 7 vị vua sẽ nhận mã <b>LA-…</b> để nhập bên LIFEQUEST (trang phục Shine Emperor Aris).</div>'}`;
+  const inp = $('pr-gift-input');
+  inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('pr-gift-go').click(); });
+  $('pr-gift-go').addEventListener('click', () => {
+    const r = redeemGiftCode(inp.value);
+    giftMsg = r.ok ? { text: `✓ ${r.fresh ? 'Đã nhận' : 'Bạn đã có sẵn'} skin ${SKINS[r.skin].name}!`, ok: true } : { text: r.reason, ok: false };
+    if (r.ok) { soundFX.playStunChime?.(); if (SKINS[r.skin].champ === CHAMP_ID) renderHomeSkins(); }
+    renderGiftBox();
+  });
+  $('pr-lq-copy')?.addEventListener('click', () => { navigator.clipboard?.writeText(lq).then(() => { giftMsg = { text: '✓ Đã chép mã', ok: true }; renderGiftBox(); }).catch(() => {}); });
+}
+
 // Nút "Xem thử" skin trong màn hình ngục
 function bindTryButtons(root) {
   root?.querySelectorAll('.pr-try').forEach(b => b.addEventListener('click', () => gotoTrySkin(b.dataset.try)));
@@ -951,7 +1032,7 @@ function renderCosmeticChoices(boxId, kind) {
   box.innerHTML = [`<button data-id="" class="${!prof[kind] ? 'selected' : ''}">${noneLabel}</button>`,
     ...items.map(c => {
       const own = prof.owned.includes(c.id);
-      return `<button data-id="${c.id}" class="${prof[kind] === c.id ? 'selected' : ''}${own ? '' : ' locked'}" title="${own ? c.desc : 'Chưa có · ' + c.desc}">${own ? '' : '🔒 '}${c.name.replace(/^(Khung|Giao diện) /, '')}</button>`;
+      return `<button data-id="${c.id}" class="${prof[kind] === c.id ? 'selected' : ''}${own ? '' : ' locked'}" title="${own ? c.desc : 'Chưa có · ' + c.desc}">${own ? '' : '🔒 '}${c.name.replace(/^(Khung|Giao diện|Hiệu ứng hạ gục) /, '')}</button>`;
     })].join('');
   box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     if (b.classList.contains('locked')) return;
@@ -965,6 +1046,7 @@ function renderProfileModal() {
   renderCosmeticChoices('pf-frames', 'frame');
   renderCosmeticChoices('pf-themes', 'theme');
   renderCosmeticChoices('pf-titles', 'title');
+  renderCosmeticChoices('pf-killfx', 'killfx');
 }
 function openProfile() {
   $('pf-input').value = loadProfile().name;
@@ -1002,7 +1084,7 @@ function renderShop() {
     } else {
       const c = COSMETICS[item.id];
       kind = c.kind === 'frame' ? 'Khung tên' : c.kind === 'theme' ? 'Giao diện màn hình chính' : 'Danh hiệu';
-      name = c.name.replace(/^(Khung|Giao diện) /, '');
+      name = c.name.replace(/^(Khung|Giao diện|Hiệu ứng hạ gục) /, '');
       desc = c.desc;
     }
     return `<div class="ps-card${owned ? ' owned' : ''}">
@@ -1183,6 +1265,7 @@ function announceDeath(team, isChampion, pos) {
 }
 
 world.onDamage = (target, amount, kind, source) => {
+  trialRules?.onDamage(target);
   showDamage(target, amount, kind, source);
   hostSync?.onDamage(target, amount, kind, source);
 };
@@ -1200,6 +1283,8 @@ world.onDeath = (unit) => {
     if (unit.isStructure) announceDeath(unit.team, false, unit.position);
     return;
   }
+  // Hiệu ứng hạ gục "Xích Đứt" (đồ trang trí): tướng địch bị hạ
+  if (unit.team !== ME && loadProfile().killfx === 'killfx-chain') chainBursts.spawn(unit.position);
   match.recordChampionDeath(unit.team);
   renderScore();
   announceDeath(unit.team, true);
@@ -1225,6 +1310,7 @@ function endMatch() {
       kills: match.deaths[OPP] || 0, deaths: match.deaths[ME] || 0,
       champDamage: Math.round(matchStats.champDamage), towers: matchStats.towers, items: character.items?.length ?? 0
     });
+    if (TRIAL_ROOM !== null) ev.rewards.unshift(...completeTrial(TRIAL_ROOM, win)); // Thử Thách Vua
     total = getRuby();
   }
   setTimeout(() => {
@@ -1244,6 +1330,10 @@ function endMatch() {
       for (const r of ev.rewards) {
         if (r.type === 'daily') lines.push(`<div class="ge-line">📅 Hằng ngày: ${r.text} <b>+${r.seals} Linh Hồn Ấn</b></div>`);
         if (r.type === 'room') lines.push(`<div class="ge-line ge-big">🔓 ${r.king} đã yên nghỉ · 1 xiềng xích đứt! ${[r.ruby ? `+${r.ruby} Ruby` : '', r.seals ? `+${r.seals} Linh Hồn Ấn` : '', r.skinName ? `skin <b>${r.skinName}</b>` : ''].filter(Boolean).join(' · ')}</div>`);
+        if (r.type === 'trial') lines.push(r.win
+          ? `<div class="ge-line ge-big">⚔ Thắng Thử Thách Vua "${r.trial}": linh hồn ${r.king} được giải thoát!</div>`
+          : `<div class="ge-line">⚔ Thử Thách Vua chưa thành · an ủi <b>+${r.seals} Linh Hồn Ấn</b></div>`);
+        if (r.type === 'cosmetic') lines.push(`<div class="ge-line ge-big">✨ Nhận ${r.name}! (chọn dùng trong Hồ sơ)</div>`);
         if (r.type === 'final') lines.push(`<div class="ge-line ge-big">👑 Aris được tự do! Nhận skin <b>${r.skinName}</b> và danh hiệu <b>${r.title}</b></div>`);
       }
       evBox.innerHTML = `<div class="ge-title">Sự kiện · Ngục Linh Hồn</div>${lines.join('')}`;
@@ -1462,7 +1552,7 @@ function updateVisibility() {
       u.group.visible = true;
       u.setOpacity?.(u.bushIndex >= 0 && !u.isDead ? 0.45 : 1);
     } else {
-      u.group.visible = world.canSee(character.team, u);
+      u.group.visible = world.canSee(character.team, u) && (trialRules?.canSee(u) ?? true); // Đêm Đen: ngoài 13m không thấy
       u.setOpacity?.(1);
     }
   }
@@ -1540,6 +1630,7 @@ function simulate(dt) {
     // Người chơi di chuyển
     const { moveDir, hasInput, isSprinting } = input.getMovementVector();
     if (!character.canAct && input.aimingSkill) input.cancelAiming();
+    trialRules?.beforeStep();
     character.applyMovement(moveDir, input.enabled && hasInput, isSprinting, dt);
     input.updateHold(dt);
     mobile.update();
@@ -1560,6 +1651,7 @@ function simulate(dt) {
 
     world.update(dt);
     world.resolveCollisions();
+    trialRules?.afterStep(dt); // Thử Thách Vua: luật riêng của vị vua
 
     // Đồng bộ mô hình sau khi va chạm đã đẩy vị trí
     for (const u of world.units) {
@@ -1584,6 +1676,8 @@ function animate() {
   }
 
   vfx.update(dt, camera);
+  chainBursts.update(dt);
+  trialRules?.updateScreen(camera, trialNight, window.innerWidth, window.innerHeight);
   map?.update(dt, character.position, character.isDead ? -1 : character.bushIndex);
   // Ngắm chiêu tầm xa (không phải chiêu quanh người): camera lia nhẹ về điểm ngắm
   const aimSpec = input.aimingSkill ? CHAMP.skills[input.aimingSkill]?.indicator : null;

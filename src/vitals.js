@@ -74,6 +74,7 @@ export class Vital {
     if (canRegen && this.current < this.max) {
       let rate = this.regen;
       if (!this.inCombat) rate += this.outOfCombatRegen;
+      rate *= this.regenMult ?? 1; // Thử Thách Vua "Hạn Hán": hồi máu chậm đi
       this.restore(rate * dt);
     }
 

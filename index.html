@@ -691,6 +691,31 @@
       .ps-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
     }
 
+    /* ===== THỬ THÁCH VUA ===== */
+    #trial-banner { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 20; display: none; max-width: min(720px, 92vw);
+      padding: 7px 14px; text-align: center; font: 700 13px 'Segoe UI', sans-serif; color: #ffe9a8; pointer-events: none;
+      background: linear-gradient(100deg, rgba(48, 20, 70, 0.9), rgba(20, 10, 34, 0.9)); border: 1px solid rgba(255, 215, 120, 0.5); border-radius: 4px; }
+    #trial-banner.show { display: block; }
+    #trial-banner small { display: block; font-weight: 500; font-size: 11px; color: #d8c8ec; margin-top: 2px; }
+    #trial-night { position: fixed; inset: 0; z-index: 0; pointer-events: none; display: none; }
+    #trial-night.show { display: block; }
+    #trial-frost { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s;
+      background: radial-gradient(ellipse at center, rgba(200, 235, 255, 0) 45%, rgba(200, 235, 255, 0.55) 100%); }
+    #trial-frost.show { opacity: 1; }
+    .pr-trial { margin-top: 10px; padding: 10px 12px; border: 1px solid rgba(255, 215, 120, 0.4); border-radius: 6px; background: linear-gradient(120deg, rgba(70, 30, 20, 0.55), rgba(20, 12, 30, 0.6)); }
+    .pr-trial.locked { opacity: 0.6; }
+    .pr-trial-name { font-size: 16px; font-weight: 900; color: #ffd76a; }
+    .pr-trial-won { font-size: 11px; color: #9dffb0; margin-left: 6px; }
+    .pr-trial-desc { font-size: 13px; color: #e6dcf0; margin: 2px 0 4px; }
+    .pr-trial .btn-primary { width: 100%; margin-top: 6px; }
+    .pr-gift-row { display: flex; gap: 8px; margin: 6px 0 2px; }
+    .pr-gift-row .pf-input { text-transform: uppercase; letter-spacing: 2px; }
+    .pr-lq-code { font-family: Consolas, monospace; letter-spacing: 2px; color: #ffe9a8; }
+    @media (max-width: 760px), (max-height: 480px) {
+      #trial-banner { top: 44px; font-size: 11px; padding: 4px 8px; }
+      #trial-banner small { display: none; }
+    }
+
     /* Nút về màn hình chính trong sảnh luyện tập */
     .lb-home { align-self: flex-start; padding: 6px 12px; font-size: 11px; letter-spacing: 2px; }
 
@@ -1447,6 +1472,9 @@
 </head>
 <body>
   <div id="canvas-container"></div>
+  <!-- Thử Thách Vua: bóng tối (Đêm Đen), sương giá (Gió Bấc) - ngay trên sân đấu, dưới mọi giao diện -->
+  <div id="trial-night"></div>
+  <div id="trial-frost"></div>
   <div id="damage-container"></div>
 
   <!-- THANH MÁU TRÊN ĐẦU MỌI ĐƠN VỊ (tạo động từ unitBars.js) -->
@@ -1470,6 +1498,8 @@
 
   <!-- CHỚP TRẮNG KHI "XÓA TRẮNG" PHÁT NỔ -->
   <div id="white-flash"></div>
+  <!-- Thử Thách Vua: băng luật đang áp dụng -->
+  <div id="trial-banner"></div>
 
   <!-- RỜI TRẬN -->
   <button id="leave-btn" title="Rời trận, về sảnh luyện tập">🏠 Về sảnh</button>
@@ -1641,6 +1671,7 @@
               <div id="pr-daily"></div>
             </div>
             <div class="pr-box pr-final" id="pr-final"></div>
+            <div class="pr-box" id="pr-gift"></div>
           </div>
         </div>
         <!-- Cửa hàng Ngục: tiêu Linh Hồn Ấn -->
@@ -1673,7 +1704,8 @@
         <div class="ms-row"><span class="ms-label">Khung tên</span><div class="hs-seg wrap" id="pf-frames"></div></div>
         <div class="ms-row"><span class="ms-label">Giao diện</span><div class="hs-seg wrap" id="pf-themes"></div></div>
         <div class="ms-row"><span class="ms-label">Danh hiệu</span><div class="hs-seg wrap" id="pf-titles"></div></div>
-        <div class="ps-note">Khung tên, giao diện và danh hiệu nhận từ sự kiện Ngục Linh Hồn (Cửa hàng Ngục, giải phóng Aris).</div>
+        <div class="ms-row"><span class="ms-label">Hạ gục</span><div class="hs-seg wrap" id="pf-killfx"></div></div>
+        <div class="ps-note">Khung tên, giao diện, danh hiệu và hiệu ứng hạ gục nhận từ sự kiện Ngục Linh Hồn (Cửa hàng Ngục, Thử Thách Vua, giải phóng Aris).</div>
         <div class="ms-actions"><button id="hs-profile-close" class="btn-ghost">Xong</button></div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 // ========================================================
-// HỒ SƠ NGƯỜI CHƠI (27/11/2026): tên, khung tên, giao diện màn hình chính, danh hiệu.
+// HỒ SƠ NGƯỜI CHƠI (27/11/2026): tên, khung tên, giao diện màn hình chính, danh hiệu, hiệu ứng hạ gục.
 // Đồ trang trí lấy từ sự kiện (Cửa hàng Ngục, phần thưởng giải phóng Aris). Lưu trên máy (localStorage).
 // ========================================================
 
@@ -14,6 +14,11 @@ export const COSMETICS = {
     id: 'theme-prison', kind: 'theme', name: 'Giao diện "Ngục Linh Hồn"',
     desc: 'Ngục đá tối, 7 sợi xích treo, ánh vàng rọi xuống bệ tướng. Mỗi xích bạn phá, ngục sáng thêm một chút.'
   },
+  // Hiệu ứng hạ gục: hạ tướng địch thì xích vàng siết quanh người rồi vỡ tung (thắng Thử Thách Vua lần đầu)
+  'killfx-chain': {
+    id: 'killfx-chain', kind: 'killfx', name: 'Hiệu ứng hạ gục "Xích Đứt"',
+    desc: 'Hạ tướng địch: một vòng xích vàng siết quanh người rồi vỡ tung, mắt xích văng khắp nơi.'
+  },
   // Danh hiệu: giải phóng đủ 7 vị vua
   'title-liberator': {
     id: 'title-liberator', kind: 'title', name: 'Người Giải Phóng',
@@ -25,7 +30,7 @@ export const DEFAULT_NAME = 'Người chơi';
 const KEY = 'lifeArena.profile';
 
 function fresh() {
-  return { name: DEFAULT_NAME, owned: [], frame: null, theme: null, title: null };
+  return { name: DEFAULT_NAME, owned: [], frame: null, theme: null, title: null, killfx: null };
 }
 export function loadProfile() {
   try {
@@ -34,7 +39,7 @@ export function loadProfile() {
     const p = { ...fresh(), ...v };
     if (!Array.isArray(p.owned)) p.owned = [];
     // Chỉ giữ đồ đang dùng nếu thật sự có
-    for (const kind of ['frame', 'theme', 'title']) if (p[kind] && !p.owned.includes(p[kind])) p[kind] = null;
+    for (const kind of ['frame', 'theme', 'title', 'killfx']) if (p[kind] && !p.owned.includes(p[kind])) p[kind] = null;
     return p;
   } catch { return fresh(); }
 }
@@ -71,4 +76,11 @@ export function setPlayerName(name) {
   p.name = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 16) || DEFAULT_NAME;
   save(p);
   return p.name;
+}
+
+// Tên + danh hiệu để hiện cho đối thủ khi chơi qua mạng (VD "Life · Người Giải Phóng")
+export function profileLabel() {
+  const p = loadProfile();
+  const t = p.title ? COSMETICS[p.title]?.name : '';
+  return t ? `${p.name} · ${t}` : p.name;
 }

@@ -54,7 +54,7 @@ const isBasic = (kind) => kind === 'basic' || kind === 'crit';
 export function itemHit(amount, kind, source, target) {
   const s = source?.bonus;
   const t = target?.bonus;
-  let m = 1;
+  let m = source?.powerMult ?? 1; // Thử Thách Vua: linh hồn vua đánh đau hơn
   if (s) {
     m *= 1 + (s.damage || 0);
     if (isBasic(kind)) m *= 1 + (s.basicDamage || 0);

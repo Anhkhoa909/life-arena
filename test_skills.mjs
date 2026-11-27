@@ -3299,6 +3299,131 @@ console.log('\n[Skin Aris] Chiêu hiệu ứng riêng: chỉ đẹp hơn, sát t
   check('xong chiêu: dọn sạch hiệu ứng như bản gốc', shine.extra === plain.extra && shine.ty.effects.length === 0, `(gốc +${plain.extra}, Aris +${shine.extra}, còn ${shine.ty.effects.length} hiệu ứng)`);
 }
 
+console.log('\n[Sự kiện đợt 3] Thử Thách Vua, mã quà tặng chéo LIFEQUEST, hiệu ứng hạ gục');
+{
+  const store = new Map();
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  const EV = await import('./src/prisonEvent.js');
+  const SK = await import('./src/skins.js');
+  const PF = await import('./src/profile.js');
+  const GC = await import('./src/giftCode.js');
+  const KT = await import('./src/kingTrial.js');
+  const { MinionSpawner } = await import('./src/minion.js');
+  const { itemHit } = await import('./src/economy.js');
+
+  // --- Mã quà ---
+  const g = GC.makeGiftCode('G', 'GUSE');
+  check('mã LIFEQUEST -> Life Arena dạng LQ-GXXX-XXXX, tự kiểm tra được', /^LQ-G[A-Z2-9]{3}-[A-Z2-9]{4}$/.test(g) && GC.parseGiftCode(g)?.type === 'G');
+  check('nhập không phân biệt hoa thường, thiếu tiền tố / gạch vẫn đọc được', GC.parseGiftCode(g.toLowerCase().replace(/-/g, ' '))?.code === g && GC.parseGiftCode(g.slice(3))?.code === g);
+  const bad = g.slice(0, -1) + (g.endsWith('A') ? 'B' : 'A');
+  check('sai 1 ký tự kiểm tra: mã bị từ chối', GC.parseGiftCode(bad) === null && GC.parseGiftCode('hello') === null);
+  check('mã ngẫu nhiên khác nhau mỗi lần', GC.makeGiftCode('G') !== GC.makeGiftCode('G'));
+  check('mã LA (cho LIFEQUEST) không nhận ở Life Arena', !EV.redeemGiftCode(GC.makeGiftCode('A')).ok);
+  check('nhập mã LQ: nhận skin Oriaris Gusest', !SK.ownsSkin('brawler-gusest') && EV.redeemGiftCode(g).ok && SK.ownsSkin('brawler-gusest'));
+  check('1 mã chỉ dùng 1 lần trên 1 máy', !EV.redeemGiftCode(g).ok);
+  check('chưa giải phóng Aris: chưa có mã tặng LIFEQUEST', EV.lifequestCode() === null);
+
+  // --- Thử Thách Vua: kết quả ---
+  check('7 thử thách, mỗi vị vua 1 luật', KT.TRIALS.length === 7 && new Set(KT.TRIALS.map(t => t.rule)).size === 7);
+  check('chỉ đấu được phòng đang mở & phòng đã giải phóng', EV.trialOpen(EV.loadEvent(), 0) && !EV.trialOpen(EV.loadEvent(), 1));
+  let r = EV.completeTrial(0, false);
+  check(`thua thử thách: +${KT.TRIAL.loseSeals} Linh Hồn Ấn, phòng chưa giải phóng`, r.some(x => x.type === 'trial' && !x.win) && EV.loadEvent().seals === KT.TRIAL.loseSeals && EV.loadEvent().freed === 0);
+  r = EV.completeTrial(0, true);
+  check('thắng thử thách phòng đang mở: giải thoát ngay, nhận quà phòng', EV.loadEvent().freed === 1 && r.some(x => x.type === 'room' && x.room === 0) && SK.ownsSkin('golem-wall'));
+  check('thắng lần đầu: hiệu ứng hạ gục "Xích Đứt" (tự dùng)', r.some(x => x.type === 'cosmetic') && PF.loadProfile().killfx === 'killfx-chain');
+  r = EV.completeTrial(0, true);
+  check('đấu lại phòng đã giải phóng: không có quà phòng', !r.some(x => x.type === 'room') && EV.loadEvent().freed === 1);
+  check('thử thách phòng chưa mở: không tính', EV.completeTrial(5, true).length === 0 && EV.loadEvent().freed === 1);
+  const s6 = EV.loadEvent(); s6.freed = 6; store.set('lifeArena.event.prison', JSON.stringify(s6));
+  EV.completeTrial(6, true);
+  const lq = EV.lifequestCode();
+  check('thắng thử thách phòng 7: Aris tự do, có mã LA tặng LIFEQUEST (giữ nguyên lần sau)', EV.allFreed(EV.loadEvent()) && GC.parseGiftCode(lq)?.type === 'A' && EV.lifequestCode() === lq);
+
+  // --- Thử Thách Vua: luật trong trận ---
+  const setup = (room) => {
+    const scene = new THREE.Scene();
+    const world = new World();
+    const me = world.add(new RobloxCharacter(scene, { team: 'blue' }));
+    const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    me.position.set(0, 0, 0);
+    foe.position.set(0, 0, -30);
+    const packs = new HealthPackManager(scene, world);
+    const spawner = new MinionSpawner(scene, world);
+    const ev = [];
+    const rules = new KT.TrialRules(room, { scene, world, character: me, enemy: foe, spawner, healthPacks: packs, vfx: null, ui: { announce: (t) => ev.push(t), frost: () => {}, heal: () => {}, shake: () => {} } });
+    return { scene, world, me, foe, packs, spawner, rules, ev };
+  };
+  const step = (o, sec, move = null) => {
+    const dt = 1 / 60;
+    for (let t = 0; t < sec; t += dt) {
+      o.rules.beforeStep();
+      if (move) o.me.applyMovement(move, true, false, dt);
+      o.me.update(dt, null, o.world, null); o.foe.update(dt, null, o.world, null); o.world.update(dt);
+      o.rules.afterStep(dt);
+    }
+  };
+  {
+    const o = setup(0);
+    check(`linh hồn vua: +${Math.round((KT.TRIAL.botHp - 1) * 100)}% máu`, o.foe.health.max === Math.round(CHAMPION.maxHp * KT.TRIAL.botHp) && o.foe.health.current === o.foe.health.max);
+    check(`linh hồn vua: sát thương x${KT.TRIAL.botDamage}`, Math.abs(itemHit(100, 'skill', o.foe, o.me)[0] - 100 * KT.TRIAL.botDamage) < 1e-6 && itemHit(100, 'skill', o.me, o.foe)[0] === 100);
+    step(o, KT.RULE.blizzard.every + 0.1);
+    check('Gió Bấc: sau 8 giây bị làm chậm + thông báo', o.me.isSlowed && o.ev.length === 1);
+  }
+  {
+    const o = setup(1);
+    check('Hạn Hán: không còn gói hồi máu', o.packs.packs.every(p => !p.available));
+    o.me.health.current = 1000;
+    const base = setup(0);
+    base.me.health.current = 1000;
+    step(o, 3); step(base, 3);
+    const gainDry = o.me.health.current - 1000, gainNormal = base.me.health.current - 1000;
+    check('Hạn Hán: hồi máu chậm đi một nửa', gainNormal > 0 && Math.abs(gainDry - gainNormal * 0.5) < 2, `(${gainDry.toFixed(1)} / ${gainNormal.toFixed(1)})`);
+  }
+  {
+    const o = setup(2);
+    const dir = new THREE.Vector3(1, 0, 0);
+    step(o, 0.3, dir);
+    const normal = setup(0);
+    step(normal, 0.3, dir);
+    check('Mặt Băng: khởi động chậm hơn (trượt theo đà)', o.me.position.x < normal.me.position.x * 0.8, `(${o.me.position.x.toFixed(2)} / ${normal.me.position.x.toFixed(2)})`);
+    step(o, 1.5, dir);
+    const x0 = o.me.position.x;
+    step(o, 0.4);
+    check('Mặt Băng: buông phím vẫn trượt thêm', o.me.position.x - x0 > 0.5, `(trượt ${(o.me.position.x - x0).toFixed(2)}m)`);
+  }
+  {
+    const o = setup(3);
+    o.foe.health.current = o.foe.health.max * 0.5;
+    step(o, 2);
+    const h1 = o.foe.health.current;
+    step(o, 2);
+    check('Rừng Già: không bị đánh 3 giây thì linh hồn vua hồi máu nhanh', o.foe.health.current - h1 > o.foe.health.max * 0.03);
+    o.rules.onDamage(o.foe);
+    const h2 = o.foe.health.current;
+    step(o, 1);
+    const natural = o.foe.health.regen + o.foe.health.outOfCombatRegen; // hồi máu tự nhiên của tướng
+    check('Rừng Già: vừa bị đánh thì chỉ còn hồi máu tự nhiên', o.foe.health.current - h2 <= natural + 1, `(${(o.foe.health.current - h2).toFixed(0)} / tự nhiên ${natural})`);
+  }
+  {
+    const o = setup(4);
+    const hp0 = o.me.health.current;
+    step(o, KT.RULE.meteor.every + KT.RULE.meteor.warn + 0.1);
+    check('Mưa Thiên Thạch: đứng yên thì trúng thiên thạch', o.me.health.current < hp0 - o.me.health.max * KT.RULE.meteor.damage * 0.8 && o.rules.meteors.length === 0);
+  }
+  {
+    const o = setup(5);
+    check('Đêm Đen: tướng địch ngoài 13m không thấy, gần thì thấy', !o.rules.canSee(o.foe) && (o.foe.position.set(0, 0, -10), o.rules.canSee(o.foe)));
+  }
+  {
+    const o = setup(6);
+    o.spawner.spawnWave();
+    const red = o.spawner.queue.filter(q => q.team === 'red').length, blue = o.spawner.queue.filter(q => q.team === 'blue').length;
+    check('Kỵ Sĩ Bắc Ire: phe vua có thêm 2 lính mỗi đợt', red === blue + KT.RULE.knights.extra);
+  }
+  globalThis.localStorage = prevLS;
+}
+
 console.log('\n[Sự kiện đợt 2] 5 skin mới, Cửa hàng Ngục, đổi Ruby, hồ sơ (khung tên / giao diện / danh hiệu)');
 {
   const store = new Map();
