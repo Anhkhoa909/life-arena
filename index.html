@@ -376,6 +376,106 @@
       .ms-actions .btn-primary { min-width: 0; flex: 1; }
     }
 
+    /* ===== MÀN HÌNH CHÍNH (vào game thấy đầu tiên) =====
+       Nền tối 2 bên, giữa trong suốt để thấy tướng 3D đang đứng; trái: tướng đang chọn, phải: các chế độ */
+    #home-screen {
+      position: absolute; inset: 0; z-index: 90; display: none;
+      color: #fff; font-family: 'Segoe UI', sans-serif;
+      background:
+        linear-gradient(90deg, rgba(4, 7, 14, 0.92) 0%, rgba(4, 7, 14, 0.55) 30%, rgba(4, 7, 14, 0) 45%,
+                        rgba(4, 7, 14, 0) 55%, rgba(4, 7, 14, 0.6) 68%, rgba(4, 7, 14, 0.94) 100%),
+        linear-gradient(180deg, rgba(4, 7, 14, 0.7) 0%, rgba(4, 7, 14, 0) 18%, rgba(4, 7, 14, 0) 80%, rgba(4, 7, 14, 0.8) 100%);
+    }
+    body.view-home #home-screen { display: block; }
+    /* Ở màn hình chính: ẩn mọi thứ của sảnh luyện tập / trong trận */
+    body.view-home #left-column, body.view-home #hud, body.view-home #status-pill,
+    body.view-home #bars-container, body.view-home [id^="mc-"] { display: none !important; }
+
+    .hs-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; }
+    .hs-logo { font: 900 26px 'Segoe UI', sans-serif; letter-spacing: 8px; color: #eaf7ff; text-shadow: 0 0 18px rgba(0, 229, 255, 0.45); }
+    .hs-logo span { color: #5fe3ff; }
+    .hs-icon-btn {
+      padding: 8px 16px; font: 700 12px 'Segoe UI', sans-serif; letter-spacing: 2px; text-transform: uppercase;
+      color: #cfd8ea; background: rgba(10, 14, 24, 0.75); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 4px; cursor: pointer;
+    }
+    .hs-icon-btn:hover { color: #fff; border-color: rgba(95, 227, 255, 0.6); }
+
+    .hs-champ { position: absolute; left: 40px; top: 50%; transform: translateY(-50%); width: min(340px, 34vw); display: flex; flex-direction: column; gap: 6px; }
+    .hs-champ-kicker { font-size: 11px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: #7f8aa3; }
+    .hs-champ-name { font-size: 44px; font-weight: 900; letter-spacing: 2px; line-height: 1.05; color: var(--champ-color, #5fe3ff); text-shadow: 0 0 24px color-mix(in srgb, var(--champ-color, #5fe3ff) 45%, transparent); }
+    .hs-champ-title { font-size: 16px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #dfe7f5; }
+    .hs-champ-role { font-size: 13px; color: #9aa6bf; margin-bottom: 6px; }
+    .hs-champ-skills { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #cfd8ea; }
+    .hs-champ-skills b {
+      display: inline-block; width: 20px; margin-right: 8px; text-align: center;
+      font-size: 11px; color: #0a0c14; background: var(--champ-color, #8fa0bf); border-radius: 2px;
+    }
+    .hs-champ-nav { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+    .hs-arrow {
+      width: 42px; height: 42px; font-size: 26px; line-height: 1; color: #eaf7ff; cursor: pointer;
+      background: rgba(10, 14, 24, 0.8); border: 1px solid rgba(95, 227, 255, 0.45); border-radius: 4px;
+    }
+    .hs-arrow:hover { border-color: #9af0ff; background: rgba(23, 52, 79, 0.9); }
+    .hs-champ-nav .btn-ghost { flex: 1; padding: 11px 12px; background: rgba(10, 14, 24, 0.6); }
+
+    .hs-modes { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); width: min(360px, 36vw); display: flex; flex-direction: column; gap: 12px; }
+    .hs-mode {
+      position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+      padding: 16px 22px; text-align: left; color: #eaf7ff; cursor: pointer; font-family: inherit;
+      background: linear-gradient(100deg, rgba(19, 40, 61, 0.95) 0%, rgba(11, 23, 38, 0.95) 100%);
+      border: 1px solid rgba(95, 227, 255, 0.4); border-left: 4px solid #5fe3ff; border-radius: 4px;
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .hs-mode::before {
+      content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
+      background: linear-gradient(90deg, transparent, rgba(160, 240, 255, 0.16), transparent);
+      transform: skewX(-20deg); transition: left 0.45s ease; pointer-events: none;
+    }
+    .hs-mode:hover:not(:disabled) { transform: translateX(-6px); border-color: #9af0ff; box-shadow: 0 0 22px rgba(0, 229, 255, 0.25); }
+    .hs-mode:hover:not(:disabled)::before { left: 120%; }
+    .hs-mode:active:not(:disabled) { transform: translateX(-6px) translateY(1px); }
+    .hs-mode-tag { font-size: 10px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #6fdcf5; }
+    .hs-mode-name { font-size: 22px; font-weight: 900; letter-spacing: 5px; text-transform: uppercase; }
+    .hs-mode-desc { font-size: 12px; color: #9aa6bf; }
+    /* Chế độ chính: to & nổi hơn */
+    .hs-mode-main { padding: 22px 22px; border-left-color: #ffc83d; background: linear-gradient(100deg, rgba(64, 44, 10, 0.95) 0%, rgba(26, 20, 10, 0.95) 100%); border-color: rgba(255, 200, 61, 0.55); }
+    .hs-mode-main .hs-mode-tag { color: #ffd76a; }
+    .hs-mode-main .hs-mode-name { font-size: 28px; }
+    .hs-mode-main:hover:not(:disabled) { border-color: #ffe08a; box-shadow: 0 0 24px rgba(255, 200, 61, 0.3); }
+    .hs-mode:disabled { cursor: not-allowed; opacity: 0.45; border-left-color: #5a6378; }
+
+    .hs-foot { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 12px; color: #7f8aa3; letter-spacing: 1px; }
+
+    .hs-modal { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(4, 7, 14, 0.72); backdrop-filter: blur(3px); z-index: 2; }
+    .hs-modal.show { display: flex; }
+    #hs-roster-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; max-height: 60vh; overflow-y: auto; }
+    .hs-settings-panel { width: min(480px, 100%); }
+    .hs-seg { display: flex; gap: 6px; flex: 1; }
+    .hs-seg button {
+      flex: 1; padding: 10px; font: 700 13px 'Segoe UI', sans-serif; letter-spacing: 1px; cursor: pointer;
+      color: #9aa6bf; background: rgba(20, 26, 40, 0.95); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px;
+    }
+    .hs-seg button.selected { color: #fff; border-color: #5fe3ff; background: rgba(23, 52, 79, 0.95); }
+
+    /* Nút về màn hình chính trong sảnh luyện tập */
+    .lb-home { align-self: flex-start; padding: 6px 12px; font-size: 11px; letter-spacing: 2px; }
+
+    /* Màn hẹp / điện thoại: thu nhỏ, tướng ở trên - chế độ ở dưới */
+    @media (max-width: 760px), (max-height: 480px) {
+      .hs-top { padding: 10px 14px; }
+      .hs-logo { font-size: 18px; letter-spacing: 5px; }
+      .hs-champ { left: 16px; width: 42vw; }
+      .hs-champ-name { font-size: 28px; }
+      .hs-champ-title { font-size: 12px; }
+      .hs-champ-skills { display: none; }
+      .hs-modes { right: 16px; width: 42vw; gap: 8px; }
+      .hs-mode, .hs-mode-main { padding: 10px 14px; }
+      .hs-mode-name { font-size: 16px; letter-spacing: 3px; }
+      .hs-mode-main .hs-mode-name { font-size: 19px; }
+      .hs-mode-desc { display: none; }
+      .hs-foot { display: none; }
+    }
+
     /* CHƠI VỚI BẠN: PHÒNG 5 SỐ */
     /* 2 nút chính xếp cạnh nhau: chữ to ở trên, nhãn nhỏ ở dưới */
     .lb-actions { display: flex; gap: 8px; margin: 6px 0 2px; }
@@ -1173,6 +1273,7 @@
 
   <!-- SẢNH LUYỆN TẬP -->
   <div id="lobby-panel">
+    <button id="lb-home-btn" class="btn-ghost lb-home">‹ Màn hình chính</button>
     <div class="lb-title">SẢNH LUYỆN TẬP</div>
     <div class="lb-sub">Chọn tướng, tập combo trên hình nhân</div>
     <div id="champ-picker"></div>
@@ -1198,6 +1299,91 @@
     </div>
     <div class="lb-rule">1 đường · trụ pha lê · lính · bụi cỏ · vàng & đồ · chết 8 mạng là thua</div>
   </div>
+  </div>
+
+  <!-- MÀN HÌNH CHÍNH: vào game thấy đầu tiên - chọn chế độ (Đấu Bot / Chơi với bạn / Đấu tập) -->
+  <div id="home-screen">
+    <div class="hs-top">
+      <div class="hs-logo">LIFE <span>ARENA</span></div>
+      <button id="hs-settings-btn" class="hs-icon-btn" title="Cài đặt">⚙ Cài đặt</button>
+    </div>
+
+    <!-- Tướng đang chọn (nhân vật 3D đứng giữa màn hình phía sau) -->
+    <div class="hs-champ">
+      <div class="hs-champ-kicker">Tướng đang chọn</div>
+      <div class="hs-champ-name" id="hs-champ-name"></div>
+      <div class="hs-champ-title" id="hs-champ-title"></div>
+      <div class="hs-champ-role" id="hs-champ-role"></div>
+      <div class="hs-champ-skills" id="hs-champ-skills"></div>
+      <div class="hs-champ-nav">
+        <button id="hs-prev" class="hs-arrow" title="Tướng trước">‹</button>
+        <button id="hs-all" class="btn-ghost">Tất cả tướng</button>
+        <button id="hs-next" class="hs-arrow" title="Tướng sau">›</button>
+      </div>
+    </div>
+
+    <!-- Các chế độ chơi -->
+    <div class="hs-modes">
+      <button class="hs-mode hs-mode-main" id="hs-bot">
+        <span class="hs-mode-tag">1 vs 1</span>
+        <span class="hs-mode-name">Đấu Bot</span>
+        <span class="hs-mode-desc">Đấu với máy · chọn độ khó</span>
+      </button>
+      <button class="hs-mode" id="hs-online">
+        <span class="hs-mode-tag">1 vs 1</span>
+        <span class="hs-mode-name">Chơi với bạn</span>
+        <span class="hs-mode-desc">Tạo phòng / nhập mã 5 số</span>
+      </button>
+      <button class="hs-mode" id="hs-practice">
+        <span class="hs-mode-tag">Luyện tập</span>
+        <span class="hs-mode-name">Đấu tập</span>
+        <span class="hs-mode-desc">Thử chiêu trên hình nhân · vàng vô hạn</span>
+      </button>
+      <button class="hs-mode" disabled>
+        <span class="hs-mode-tag">2 vs 2</span>
+        <span class="hs-mode-name">Đồng đội</span>
+        <span class="hs-mode-desc">Sắp ra mắt</span>
+      </button>
+    </div>
+
+    <div class="hs-foot">1 đường · trụ pha lê · lính · bụi cỏ · vàng & đồ · chết 8 mạng là thua</div>
+
+    <!-- Bảng tất cả tướng -->
+    <div id="hs-roster" class="hs-modal">
+      <div class="ms-panel">
+        <div class="ms-head">
+          <div class="ms-kicker">Bộ sưu tập</div>
+          <div class="ms-title">Tất cả tướng</div>
+        </div>
+        <div id="hs-roster-grid"></div>
+        <div class="ms-actions"><button id="hs-roster-close" class="btn-ghost">Đóng</button></div>
+      </div>
+    </div>
+
+    <!-- Cài đặt: thiết bị & đồ hoạ (cùng nút với sảnh luyện tập) -->
+    <div id="hs-settings" class="hs-modal">
+      <div class="ms-panel hs-settings-panel">
+        <div class="ms-head">
+          <div class="ms-kicker">Tuỳ chỉnh</div>
+          <div class="ms-title">Cài đặt</div>
+        </div>
+        <div class="ms-row">
+          <span class="ms-label">Thiết bị</span>
+          <div class="hs-seg">
+            <button class="device-btn" data-device="pc">Máy tính</button>
+            <button class="device-btn" data-device="mobile">Điện thoại</button>
+          </div>
+        </div>
+        <div class="ms-row">
+          <span class="ms-label">Đồ hoạ</span>
+          <div class="hs-seg">
+            <button class="quality-btn" data-quality="high">Cao</button>
+            <button class="quality-btn" data-quality="low">Thấp</button>
+          </div>
+        </div>
+        <div class="ms-actions"><button id="hs-settings-close" class="btn-ghost">Đóng</button></div>
+      </div>
+    </div>
   </div>
 
   <!-- TRẬN QUA MẠNG: chờ kết nối / mất kết nối -->

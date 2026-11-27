@@ -531,6 +531,12 @@
 - Bỏ vầng trăng sau đầu; **Trăng Tròn: áo, quần, mũ trùm chuyển trắng** (viền / khăn màu phe giữ nguyên), Trăng Khuất về màu tối theo phe.
 - `test_skills` 658/658, `test_online` 69/69, Edge headless không lỗi JS.
 
+### 66. Màn hình chính (kiểu game MOBA)
+- Người dùng: muốn màn hình chính, ấn vào Đấu tập hay chế độ khác thì có nút.
+- Vào game (sảnh) thấy **màn hình chính** trước (`#home-screen`, `body.view-home`): logo LIFE ARENA, nút Cài đặt (thiết bị & đồ hoạ); trái: tướng đang chọn (tên, danh hiệu, vai trò, 3 chiêu, ‹ › đổi tướng, "Tất cả tướng"); giữa: tướng 3D đứng sau lớp nền trong suốt; phải: 4 chế độ - **Đấu Bot** (nổi nhất, mở bảng chọn tướng & độ khó), **Chơi với bạn** (bảng phòng 5 số), **Đấu tập** (vào sảnh luyện tập như cũ), **Đồng đội 2v2** (khoá, "sắp ra mắt").
+- Sảnh luyện tập có nút "‹ Màn hình chính". `?view=practice` = vào thẳng sảnh luyện tập (đổi tướng trong sảnh, tải lại trang vẫn ở sảnh); rời trận / về sảnh -> màn hình chính. Ở màn hình chính tắt điều khiển nhân vật, phím B không mở cửa hàng; huỷ bảng Đấu Bot / Chơi với bạn thì quay lại màn hình chính.
+- Edge headless (1280x720 & 844x390): không lỗi JS, các nút chuyển đúng.
+
 ### Việc có thể làm tiếp
 - Ảnh Sát: chơi thử thật (bot chưa biết hết mẹo ngắm X / Z ra sau lưng); xem Tiễn Nữ có khắc chế quá không (bot 0-10).
 - Hỏa Quyền: chơi thử lại sau buff.

@@ -95,10 +95,13 @@ let QUALITY = params.get('quality') || loadSavedQuality() || (DEVICE === 'mobile
 if (QUALITY !== 'low') QUALITY = 'high';
 document.body.classList.toggle('device-mobile', DEVICE === 'mobile');
 
-function gotoMode(mode, champId = CHAMP_ID) {
+// view: 'practice' = vào thẳng sảnh luyện tập (đổi tướng ngay trong sảnh); bỏ trống = màn hình chính
+function gotoMode(mode, champId = CHAMP_ID, view = null) {
   const url = new URL(window.location.href);
   if (mode === 'match') url.searchParams.set('mode', '1v1');
   else url.searchParams.delete('mode');
+  if (mode !== 'match' && view === 'practice') url.searchParams.set('view', 'practice');
+  else url.searchParams.delete('view');
   url.searchParams.set('champ', champId);
   url.searchParams.set('diff', DIFF_ID);
   saveChamp(champId);
@@ -469,7 +472,7 @@ $('shop-btn')?.addEventListener('click', (e) => { e.stopPropagation(); toggleSho
 $('shop-close')?.addEventListener('click', (e) => { e.stopPropagation(); toggleShop(false); });
 window.addEventListener('keydown', (e) => {
   if (e.target?.tagName === 'INPUT') return;
-  if (e.code === 'KeyB' && !e.repeat) toggleShop();
+  if (e.code === 'KeyB' && !e.repeat && !isHome()) toggleShop();
   else if (e.code === 'Escape' && isShopOpen()) toggleShop(false);
 });
 // Điện thoại không có phím H: chạm vào ô trạng thái để ẩn/hiện bảng hướng dẫn
@@ -502,7 +505,7 @@ if (champPicker) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const id = btn.dataset.champ;
-      if (id !== CHAMP_ID) gotoMode('lobby', id);
+      if (id !== CHAMP_ID) gotoMode('lobby', id, 'practice');
     });
   });
 }
@@ -558,7 +561,7 @@ function openMatchSetup() {
 }
 function closeMatchSetup() {
   matchSetup?.classList.remove('show');
-  input.enabled = true;
+  input.enabled = !isHome();
 }
 // Chặn chuột trong bảng để không đâm / ngắm chiêu ở phía sau
 matchSetup?.addEventListener('mousedown', (e) => e.stopPropagation());
@@ -651,7 +654,7 @@ function openOnlineSetup() {
 }
 function closeOnlineSetup() {
   onlineSetup?.classList.remove('show');
-  input.enabled = true;
+  input.enabled = !isHome();
   netRoom?.close();
   netRoom = null;
   friendChamp = null;
@@ -673,6 +676,68 @@ onlineSetup?.addEventListener('mousedown', (e) => e.stopPropagation());
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && onlineSetup?.classList.contains('show')) closeOnlineSetup();
 });
+
+// --- MÀN HÌNH CHÍNH: vào game (sảnh) thấy đầu tiên; chọn Đấu Bot / Chơi với bạn / Đấu tập ---
+// Tướng 3D đang chọn đứng giữa màn hình phía sau. ?view=practice thì vào thẳng sảnh luyện tập.
+const homeScreen = $('home-screen');
+function isHome() {
+  return document.body.classList.contains('view-home');
+}
+function setHome(on) {
+  if (!homeScreen || MODE !== 'lobby') return;
+  document.body.classList.toggle('view-home', on);
+  input.enabled = !on;
+  input.cancelAiming();
+  if (on) toggleShop(false);
+  // Tải lại trang thì ở đúng chỗ đang đứng (màn hình chính / sảnh luyện tập)
+  const url = new URL(window.location.href);
+  if (on) url.searchParams.delete('view'); else url.searchParams.set('view', 'practice');
+  window.history.replaceState(null, '', url.toString());
+}
+function renderHomeChamp() {
+  const box = homeScreen?.querySelector('.hs-champ');
+  if (!box) return;
+  box.style.setProperty('--champ-color', CHAMP.color);
+  setText($('hs-champ-name'), CHAMP.name);
+  setText($('hs-champ-title'), CHAMP.title);
+  setText($('hs-champ-role'), CHAMP.role);
+  $('hs-champ-skills').innerHTML = ['Z', 'X', 'C'].map(k => `<span><b>${k}</b>${CHAMP.skills[k].name}</span>`).join('');
+}
+function renderHomeRoster() {
+  const grid = $('hs-roster-grid');
+  if (!grid) return;
+  grid.innerHTML = Object.values(CHAMPIONS).map(c => `
+    <button class="ms-card${c.id === CHAMP_ID ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">
+      <span class="ms-card-name">${c.name} <small>· ${c.title}</small></span>
+      <span class="ms-card-role">${c.role}</span>
+    </button>`).join('');
+  grid.querySelectorAll('.ms-card').forEach(btn => btn.addEventListener('click', () => {
+    if (btn.dataset.champ !== CHAMP_ID) gotoMode('lobby', btn.dataset.champ);
+    else $('hs-roster').classList.remove('show');
+  }));
+}
+if (homeScreen && MODE === 'lobby') {
+  const ids = Object.keys(CHAMPIONS);
+  const step = (d) => gotoMode('lobby', ids[(ids.indexOf(CHAMP_ID) + d + ids.length) % ids.length]);
+  renderHomeChamp();
+  homeScreen.addEventListener('mousedown', (e) => e.stopPropagation());
+  homeScreen.addEventListener('pointerdown', (e) => e.stopPropagation());
+  $('hs-prev')?.addEventListener('click', () => step(-1));
+  $('hs-next')?.addEventListener('click', () => step(1));
+  $('hs-all')?.addEventListener('click', () => { renderHomeRoster(); $('hs-roster').classList.add('show'); });
+  $('hs-roster-close')?.addEventListener('click', () => $('hs-roster').classList.remove('show'));
+  $('hs-settings-btn')?.addEventListener('click', () => $('hs-settings').classList.add('show'));
+  $('hs-settings-close')?.addEventListener('click', () => $('hs-settings').classList.remove('show'));
+  $('hs-bot')?.addEventListener('click', openMatchSetup);
+  $('hs-online')?.addEventListener('click', openOnlineSetup);
+  $('hs-practice')?.addEventListener('click', () => setHome(false));
+  $('lb-home-btn')?.addEventListener('click', (e) => { e.stopPropagation(); setHome(true); });
+  window.addEventListener('keydown', (e) => {
+    if (!isHome() || e.code !== 'Escape') return;
+    for (const id of ['hs-roster', 'hs-settings']) $(id)?.classList.remove('show');
+  });
+  setHome(params.get('view') !== 'practice');
+}
 
 // Chớp trắng màn hình khi chiêu cuối Xóa Trắng phát nổ gần người chơi
 const whiteFlash = $('white-flash');
