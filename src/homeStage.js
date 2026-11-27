@@ -87,6 +87,15 @@ export class HomeStage {
     this.dragging = null;
     this.bindDrag();
 
+    // Hoạt cảnh riêng của skin (skin.showcase): chớp trắng + tên skin hiện giữa màn hình
+    this.showcase = null;
+    this.flashEl = document.createElement('div');
+    this.flashEl.className = 'hs-sc-flash';
+    this.titleEl = document.createElement('div');
+    this.titleEl.className = 'hs-sc-title';
+    root.append(this.flashEl, this.titleEl);
+    this.onShowcaseEnd = null;
+
     this.onResize = () => this.resize();
     window.addEventListener('resize', this.onResize);
     this.resize();
@@ -137,9 +146,48 @@ export class HomeStage {
     this.scene.add(g);
   }
 
+  // Skin đang mặc có hoạt cảnh riêng không
+  get hasShowcase() {
+    return !!this.champ.skin?.showcase;
+  }
+
+  // Chiếu hoạt cảnh của skin (đang chiếu thì bỏ qua). Ẩn chữ & nút màn hình chính trong lúc chiếu.
+  playShowcase() {
+    if (!this.hasShowcase || this.showcase) return false;
+    this.yaw = 0;
+    this.root.classList.add('showcasing');
+    this.showcase = this.champ.skin.showcase({
+      scene: this.scene, camera: this.camera, champ: this.champ,
+      ui: {
+        flash: () => {
+          this.flashEl.classList.remove('on');
+          void this.flashEl.offsetWidth; // chạy lại hiệu ứng CSS
+          this.flashEl.classList.add('on');
+        },
+        title: (on, text = '', sub = '') => {
+          if (on) this.titleEl.innerHTML = `<div class="t">${text}</div><div class="s">${sub}</div>`;
+          this.titleEl.classList.toggle('on', on);
+        }
+      }
+    });
+    return true;
+  }
+
+  endShowcase() {
+    if (!this.showcase) return;
+    this.showcase.dispose();
+    this.showcase = null;
+    this.root.classList.remove('showcasing');
+    this.onShowcaseEnd?.();
+  }
+
   bindDrag() {
     const el = this.stageCanvas;
-    el.addEventListener('pointerdown', (e) => { this.dragging = { x: e.clientX, yaw: this.yaw }; el.setPointerCapture?.(e.pointerId); });
+    el.addEventListener('pointerdown', (e) => {
+      if (this.showcase) { this.endShowcase(); return; } // bấm vào màn hình: bỏ qua hoạt cảnh
+      this.dragging = { x: e.clientX, yaw: this.yaw };
+      el.setPointerCapture?.(e.pointerId);
+    });
     el.addEventListener('pointermove', (e) => { if (this.dragging) this.yaw = this.dragging.yaw + (e.clientX - this.dragging.x) * 0.012; });
     const end = () => { this.dragging = null; };
     el.addEventListener('pointerup', end);
@@ -367,6 +415,11 @@ export class HomeStage {
       c.isMoving = false;
       c.updateAnimations?.(dt);
       c.root.rotation.y = this.yaw + Math.sin(this.time * 0.5) * 0.35;
+      if (this.showcase && this.showcase.update(dt)) {
+        this.showcase = null;
+        this.root.classList.remove('showcasing');
+        this.onShowcaseEnd?.();
+      }
       const pulse = 0.5 + 0.5 * Math.sin(this.time * 2.2);
       this.ringOuter.material.opacity = 0.65 + 0.3 * pulse;
       this.halo.material.opacity = 0.12 + 0.1 * pulse;
@@ -379,6 +432,7 @@ export class HomeStage {
   }
 
   stop() {
+    this.endShowcase();
     this.running = false;
     cancelAnimationFrame(this.raf);
   }

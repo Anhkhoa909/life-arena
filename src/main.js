@@ -117,10 +117,24 @@ function gotoMode(mode, champId = CHAMP_ID, view = null) {
   window.location.href = url.toString();
 }
 
+// Hẹn chiếu hoạt cảnh skin ở lần tải trang kế tiếp (sau khi tải lại để mặc / xem thử skin)
+function requestShowcase(skinId) {
+  if (!SKINS[skinId]?.showcase) return;
+  try { sessionStorage.setItem('lifeArena.showcase', skinId); } catch { /* bỏ qua */ }
+}
+function takeShowcaseRequest() {
+  try {
+    const id = sessionStorage.getItem('lifeArena.showcase');
+    sessionStorage.removeItem('lifeArena.showcase');
+    return id;
+  } catch { return null; }
+}
+
 // Xem thử skin (kể cả chưa có): đổi sang đúng tướng của skin, ở màn hình chính hoặc Đấu tập
 function gotoTrySkin(skinId, view = null) {
   const s = SKINS[skinId];
   if (!s) return;
+  if (view !== 'practice') requestShowcase(skinId);
   const url = new URL(window.location.href);
   url.searchParams.delete('mode');
   url.searchParams.set('champ', s.champ);
@@ -722,6 +736,8 @@ function setHome(on) {
     });
   }
   if (on) homeStage.start(); else homeStage?.stop();
+  // Vừa xem thử / mặc skin có hoạt cảnh riêng: tự chiếu 1 lần
+  if (on && takeShowcaseRequest() === MY_SKIN?.id) setTimeout(() => homeStage.playShowcase(), 400);
   renderTryBar();
   input.enabled = !on;
   input.cancelAiming();
@@ -769,8 +785,13 @@ function renderHomeSkins() {
   box.querySelectorAll('.hs-skin[data-skin]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.skin || null;
     if (id === cur) return;
-    if (equipSkin(CHAMP_ID, id)) gotoMode('lobby'); // dựng lại tướng với trang phục mới
+    if (equipSkin(CHAMP_ID, id)) { if (id) requestShowcase(id); gotoMode('lobby'); } // dựng lại tướng với trang phục mới
   }));
+  // Skin đang mặc / xem thử có hoạt cảnh riêng: nút xem lại
+  if (MY_SKIN?.showcase) {
+    box.insertAdjacentHTML('beforeend', '<button class="hs-skin hs-play" id="hs-play">▶ Hoạt cảnh</button>');
+    $('hs-play').addEventListener('click', () => homeStage?.playShowcase());
+  }
   box.querySelectorAll('.hs-skin[data-try]').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.try !== cur) gotoTrySkin(b.dataset.try);
   }));
@@ -790,7 +811,7 @@ function renderTryBar() {
   bar.classList.add('show');
   $('tb-practice').onclick = () => isHome() ? setHome(false) : setHome(true);
   $('tb-stop').onclick = () => gotoMode('lobby', CHAMP_ID, isHome() ? null : 'practice');
-  if ($('tb-equip')) $('tb-equip').onclick = () => { equipSkin(CHAMP_ID, TRY_SKIN.id); gotoMode('lobby'); };
+  if ($('tb-equip')) $('tb-equip').onclick = () => { equipSkin(CHAMP_ID, TRY_SKIN.id); requestShowcase(TRY_SKIN.id); gotoMode('lobby'); };
 }
 
 // --- SỰ KIỆN NGỤC LINH HỒN: banner + bản đồ ngục 7 phòng ---

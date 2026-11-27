@@ -572,6 +572,11 @@
 - Vàng dùng kim loại vừa phải (metalness 0.35 + phát sáng): kim loại quá bóng mà không có cảnh phản chiếu thì tối thành nâu đất.
 - Người dùng thêm: sau mặt trời có **thêm 1 vòng to hơn, xoay nhanh hơn** (vòng ngoài bán kính 1.3, 16 tia, xoay ngược chiều 2.2 rad/s; vòng trong 0.8 rad/s - `champ.skinSpin`), **tóc kiểu Gojo**: tóc trắng dựng ngược, 13 mũi tóc cao vượt hẳn qua vương miện, ngả nhẹ ra sau, mái trắng rủ trước trán (chỉ lấy phong cách tóc trắng dựng ngược, không chép nhân vật - LIFEQUEST đã ghi rủi ro bản quyền Jujutsu Kaisen).
 
+### 72. Hoạt cảnh riêng của skin Shine Emperor Aris
+- Người dùng: làm đoạn animation cho skin, **riêng skin Aris thôi**.
+- `arisShowcase` (`skins.js`, `skin.showcase`), chiếu trên bệ trưng bày màn hình chính (`HomeStage.playShowcase`), ~5.8s: camera tiến gần, Aris cúi đầu, 2 vòng mặt trời tắt -> 46 đốm sáng từ khắp nơi đổ về ngực (quầng ngực lớn dần) -> giơ giáo lên trời, **cột sáng từ trời giáng xuống + chớp trắng** -> **2 vòng mặt trời bùng ra** (vượt cỡ rồi co về, vòng ngoài quay nhanh gấp 10 rồi chậm dần), áo choàng tung, sóng vàng loang trên bệ, đốm sáng bung ra -> chữ **SHINE EMPEROR ARIS · "Ánh sáng tự tìm đến ngài"** -> camera lùi về, trở về đứng.
+- Tự chiếu 1 lần khi vừa bấm xem thử / mặc skin (hẹn qua `sessionStorage lifeArena.showcase`); nút **▶ Hoạt cảnh** ở hàng Trang phục để xem lại; bấm vào màn hình để bỏ qua. Lúc chiếu ẩn chữ & nút màn hình chính.
+
 ### Việc có thể làm tiếp
 - Sự kiện Ngục Linh Hồn **đợt 2**: 5 skin còn lại (Thuật Gia Hoàng Gia, Tường Đá Oriaris, Vua Đen Vocalt, Sứ Giả Vocalt, Người Mang Cờ), Cửa hàng Ngục (đổi Linh Hồn Ấn), giao diện màn hình chính & khung tên. **Đợt 3**: Thử Thách Vua (bot tăng sức + luật riêng), mã quà tặng chéo với LIFEQUEST. Chờ người dùng đặt tên / tính cách 7 vị vua.
 - Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.

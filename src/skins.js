@@ -78,6 +78,121 @@ function makeAura(champ, color) {
   };
 }
 
+// ---------- HOẠT CẢNH RIÊNG CỦA SKIN ARIS (bệ trưng bày màn hình chính, ~5.8s) ----------
+// 1. Cúi đầu, hào quang tắt · 2. Đốm sáng khắp nơi đổ về ngực · 3. Giơ giáo lên trời, cột sáng giáng xuống, chớp trắng
+// 4. Hai vòng mặt trời bùng ra (vòng ngoài quay cực nhanh rồi chậm dần), sóng vàng trên bệ · 5. Tên skin hiện ra, trở về đứng.
+// ctx = { scene, camera, champ, ui: { flash(), title(on, text, sub) } }. update(dt) trả về true khi xong.
+const lerp = (a, b, k) => a + (b - a) * Math.min(1, Math.max(0, k));
+const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+function arisShowcase({ scene, camera, champ, ui }) {
+  const DUR = 5.8;
+  const camFrom = camera.position.clone();
+  const camNear = new THREE.Vector3(0, 5.4, 16.5);
+  const look = new THREE.Vector3(0, 3.4, 0);
+  const lookNear = new THREE.Vector3(0, 3.9, 0);
+  const halos = champ.skinSpin ?? [];
+  const add = (o) => { scene.add(o); return o; };
+  const glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+
+  // Đốm sáng đổ về: xuất phát trên mặt cầu bán kính 7-10 quanh người
+  const pGeo = new THREE.OctahedronGeometry(0.09, 0);
+  const parts = Array.from({ length: 46 }, (_, i) => {
+    const m = add(new THREE.Mesh(pGeo, glow(i % 3 ? 0xffe08a : 0xffffff, 0)));
+    const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+    const r = 7 + Math.random() * 3;
+    return { m, from: new THREE.Vector3(Math.sin(ph) * Math.cos(th) * r, 3.4 + Math.cos(ph) * r * 0.6, Math.sin(ph) * Math.sin(th) * r), delay: Math.random() * 0.9, out: new THREE.Vector3() };
+  });
+  const core = new THREE.Vector3(0, 3.6, 0.4);
+  // Cột sáng từ trời
+  const pillar = add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.6, 30, 24, 1, true), glow(0xfff2c0, 0)));
+  pillar.position.y = 15;
+  // Sóng vàng loang trên bệ
+  const wave = add(new THREE.Mesh(new THREE.RingGeometry(0.9, 1.1, 64), glow(0xffd76a, 0)));
+  wave.rotation.x = -Math.PI / 2;
+  wave.position.y = 0.55;
+  // Quầng sáng ở ngực khi gom ánh sáng
+  const orb = add(new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), glow(0xfff2c0, 0)));
+  orb.position.copy(core);
+
+  let t = 0, flashed = false, titled = false, untitled = false;
+  for (const h of halos) h.obj.scale.setScalar(0.001);
+
+  return {
+    update(dt) {
+      t += dt;
+      // Camera: tiến lại gần lúc đầu, lùi về lúc cuối
+      const camK = t < 1 ? ease(t / 1) : t > DUR - 1 ? 1 - ease((t - (DUR - 1)) / 1) : 1;
+      camera.position.lerpVectors(camFrom, camNear, camK);
+      camera.lookAt(new THREE.Vector3().lerpVectors(look, lookNear, camK));
+      champ.root.rotation.y = 0;
+
+      // Tư thế (đè lên hoạt ảnh đứng yên)
+      const bow = t < 2.2 ? ease(t / 0.6) : 1 - ease((t - 2.2) / 0.4);
+      champ.head.rotation.x = 0.45 * bow - 0.25 * (t > 2.3 && t < DUR - 0.8 ? ease((t - 2.3) / 0.4) : 0);
+      const raise = t < 2.2 ? 0 : t < DUR - 0.9 ? ease((t - 2.2) / 0.45) : 1 - ease((t - (DUR - 0.9)) / 0.7);
+      champ.rightShoulder.rotation.x = lerp(-0.2, -3.05, raise);
+      champ.rightShoulder.rotation.z = lerp(0, 0.15, raise);
+      champ.leftShoulder.rotation.x = lerp(0.1 * bow, -0.9, raise);
+      champ.leftShoulder.rotation.z = lerp(-0.25 * bow, -0.9, raise);
+      if (champ.skinCape) champ.skinCape.rotation.x = 0.2 + 0.7 * (t > 2.6 && t < 3.6 ? Math.sin(((t - 2.6) / 1) * Math.PI) : 0);
+
+      // Đốm sáng đổ về ngực (0.3 -> 2.4s), bung ra khi vòng mặt trời bùng (2.7s)
+      for (const p of parts) {
+        if (t < 2.7) {
+          const k = ease((t - 0.3 - p.delay) / 1.2);
+          p.m.position.lerpVectors(p.from, core, k);
+          p.m.material.opacity = t > 0.3 + p.delay ? (k < 1 ? 0.95 : 0) : 0;
+          if (k >= 1) p.out.copy(p.from).sub(core).normalize().multiplyScalar(6 + Math.random() * 4);
+        } else {
+          const k = (t - 2.7) / 1.4;
+          if (p.out.lengthSq() < 0.01) p.out.set(Math.random() - 0.5, Math.random(), Math.random() - 0.5).normalize().multiplyScalar(7);
+          p.m.position.copy(core).addScaledVector(p.out, ease(k));
+          p.m.material.opacity = k < 1 ? 0.9 * (1 - k) : 0;
+        }
+        p.m.rotation.y += dt * 6;
+      }
+      // Quầng ngực lớn dần khi gom sáng
+      orb.material.opacity = t < 2.6 ? 0.55 * ease((t - 0.5) / 1.8) : Math.max(0, 0.55 * (1 - (t - 2.6) / 0.3));
+      orb.scale.setScalar(0.4 + 1.2 * ease((t - 0.5) / 1.8));
+
+      // Cột sáng giáng xuống (2.45 -> 3.4s) + chớp trắng
+      const pk = t < 2.45 ? 0 : t < 2.65 ? (t - 2.45) / 0.2 : Math.max(0, 1 - (t - 2.65) / 0.8);
+      pillar.material.opacity = 0.55 * pk;
+      pillar.scale.set(1 + 0.5 * (1 - pk), 1, 1 + 0.5 * (1 - pk));
+      if (!flashed && t >= 2.65) { flashed = true; ui.flash(); }
+
+      // Hai vòng mặt trời bùng ra (vượt quá rồi co về), vòng ngoài quay cực nhanh rồi chậm dần
+      const hk = t < 2.7 ? 0 : (t - 2.7) / 0.6;
+      const s = hk <= 0 ? 0.001 : hk < 1 ? 1.35 * ease(hk) : lerp(1.35, 1, (hk - 1) / 0.6);
+      for (const h of halos) {
+        h.obj.scale.setScalar(Math.max(0.001, s));
+        if (t > 2.7) h.obj.rotation.z += dt * h.speed * (1 + 9 * Math.max(0, 1 - (t - 2.7) / 1.8));
+      }
+      // Sóng vàng loang
+      const wk = (t - 2.7) / 1.1;
+      wave.material.opacity = wk > 0 && wk < 1 ? 0.9 * (1 - wk) : 0;
+      wave.scale.setScalar(1 + 6 * ease(wk));
+
+      // Tên skin
+      if (!titled && t >= 3.1) { titled = true; ui.title(true, 'SHINE EMPEROR ARIS', 'Ánh sáng tự tìm đến ngài'); }
+      if (!untitled && t >= DUR - 1.1) { untitled = true; ui.title(false); }
+
+      if (t >= DUR) { this.dispose(); return true; }
+      return false;
+    },
+    dispose() {
+      for (const p of parts) { scene.remove(p.m); p.m.material.dispose(); }
+      pGeo.dispose();
+      for (const m of [pillar, wave, orb]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+      for (const h of halos) h.obj.scale.setScalar(1);
+      champ.head.rotation.x = 0;
+      camera.position.copy(camFrom);
+      camera.lookAt(look);
+      ui.title(false);
+    }
+  };
+}
+
 export const SKINS = {
   // Phần thưởng lớn nhất sự kiện Ngục Linh Hồn: giải phóng đủ 7 vị vua
   // Làm lại 27/11 (người dùng: "hoàng đế xấu quá"): bản đầu gần giống hệt Bạo Quân gốc (vốn trắng vàng).
@@ -208,7 +323,8 @@ export const SKINS = {
         }
       }
     },
-    aura: 0xffe08a
+    aura: 0xffe08a,
+    showcase: arisShowcase
   },
   // Phòng 7 (vị vua thời chiến tranh Bắc Ire, người từng biết Gusest)
   'brawler-gusest': {

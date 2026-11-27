@@ -506,6 +506,24 @@
     .hs-skin.locked { color: #a89cbc; border-style: dashed; }
     .hs-skin.locked.on { color: #1a1206; border-style: solid; }
 
+    /* ===== HOẠT CẢNH SKIN (bệ trưng bày) ===== */
+    .hs-skin.hs-play { color: #ffe08a; border-color: rgba(255, 215, 120, 0.6); }
+    #home-screen .hs-top, #home-screen .hs-champ, #home-screen .hs-modes, #home-screen .hs-event, #home-screen .hs-foot { transition: opacity 0.4s; }
+    #home-screen.showcasing .hs-top, #home-screen.showcasing .hs-champ, #home-screen.showcasing .hs-modes,
+    #home-screen.showcasing .hs-event, #home-screen.showcasing .hs-foot { opacity: 0; pointer-events: none; }
+    body:has(#home-screen.showcasing) #try-bar { opacity: 0; pointer-events: none; }
+    .hs-sc-flash { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 45%, #fffdf0, rgba(255, 240, 200, 0.6) 50%, rgba(255, 220, 140, 0) 80%); }
+    .hs-sc-flash.on { animation: hsFlash 0.9s ease-out; }
+    @keyframes hsFlash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+    .hs-sc-title {
+      position: absolute; left: 0; right: 0; bottom: 9%; z-index: 3; text-align: center; pointer-events: none;
+      opacity: 0; transform: translateY(14px); transition: opacity 0.6s, transform 0.6s;
+    }
+    .hs-sc-title.on { opacity: 1; transform: none; }
+    .hs-sc-title .t { font: 900 clamp(26px, 4.4vw, 52px) 'Segoe UI', sans-serif; letter-spacing: 0.32em; color: #fff3cf;
+      text-shadow: 0 0 24px rgba(255, 210, 110, 0.9), 0 0 60px rgba(255, 180, 60, 0.5); }
+    .hs-sc-title .s { margin-top: 6px; font: italic 600 clamp(13px, 1.6vw, 18px) 'Segoe UI', sans-serif; letter-spacing: 0.15em; color: #e8d6a8; }
+
     /* ===== XEM THỬ SKIN ===== */
     #try-bar {
       position: absolute; top: 76px; left: 50%; transform: translateX(-50%); z-index: 91; display: none; align-items: center; gap: 10px;
