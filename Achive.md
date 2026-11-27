@@ -464,6 +464,13 @@
 - Hiệu ứng quay về camera lấy camera thật từ `vfx.camera` (tướng bot / máy khách không được truyền camera điều khiển).
 - Chỉ đổi hình, không đổi chỉ số / cách chơi. `test_skills` 594/594, `test_online` 65/65, build OK, Edge headless từng tướng không lỗi JS.
 
+### 58. Ma Quân: Huyết Ấn +35% -> +15% sát thương (tìm ra nguồn sức mạnh thật)
+- Bot đấu bot trước khi sửa (10 trận/cặp): Thường - Ma Quân 63%, Hộ Vệ 57%, Hỏa Quyền 54%, Tiễn Nữ 53%, Bạo Quân 37%, Vạn Thú 33%, Đấu Sĩ 30%, Pháp Sư 19%; Khó - Ma Quân **100%** (70-0), Hộ Vệ 63%, Hỏa Quyền 53%, Đấu Sĩ 47%, Vạn Thú 40%, Pháp Sư 34%, Tiễn Nữ 30%, Bạo Quân 17%.
+- Thử từng chỉ số (mức Khó): hồi chiêu Z 3 / 4s, hút máu 60%, Z 280, bất tử 0 / 1s, máu 1000, bỏ choáng X, bỏ khoá lướt -> **vẫn thắng 93-100%**. Chỉ phần chiêu C tác động: bỏ 3 lượt Z + bỏ +35% -> 55%; bỏ miễn khống chế -> 74%.
+- Người dùng chọn (lần đầu biết có buff này): Huyết Ấn **+35% -> +15%**, giữ miễn khống chế 4s, 3 lượt Z, bất tử 2s. Kết quả: Thường 63% -> **47%**, Khó 100% -> **94%** (bot Khó nối combo C -> Z -> Z -> Z quá chuẩn; các bản giảm khác đều làm Thường tụt 37-44% mà Khó vẫn 81-99%).
+- `sim_bots.mjs` thêm `SIM_FOCUS=vampire,tyrant` (chỉ chạy cặp có tướng đó) và `SIM_PATCH='{"VAMPIRE_SKILLS":{"C":{"damageBonus":0.15}}}'` (thử số liệu không sửa code).
+- `test_skills` 594/594, `test_online` 65/65.
+
 ### Việc có thể làm tiếp
 - Hỏa Quyền: chơi thử lại sau buff.
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).

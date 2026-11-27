@@ -543,7 +543,7 @@ export const VAMPIRE_SKILLS = {
     range: 14.0,          // tầm đóng ấn
     pickRadius: 4.0,      // kẻ địch cách điểm ngắm trong khoảng này thì nhận ấn
     duration: 4.0,        // ấn tồn tại bao lâu
-    damageBonus: 0.35,    // +35% sát thương lên mục tiêu mang ấn
+    damageBonus: 0.15,    // +35% -> +15% sát thương lên mục tiêu mang ấn (người dùng, 27/11: bot Thường 63% -> 47%)
     lockDuration: 2.0,    // mục tiêu không lướt / nhảy / tốc biến được trong bấy lâu
     zCharges: 3,          // bật C xong: Z dùng liền 3 lần không hồi chiêu (trong thời gian ấn)
     zChargeGap: 0.3,      // nghỉ giữa 2 lần Z miễn hồi chiêu

@@ -2080,7 +2080,7 @@ console.log('\n[Ma Quân] C - Huyết Ấn Toả Hồn');
   check('ngắm ra chỗ trống xa mục tiêu: không tung', !vp.castSkill('C', new THREE.Vector3(-10, 0, 0), null, world, null) && vp.cdC === 0);
   check('đóng ấn được', vp.castSkill('C', new THREE.Vector3(0, 0, -12), null, world, null) && vp.markTarget === foe);
   check('mục tiêu bị khoá lướt', foe.isMobilityLocked);
-  // Đánh thường lên mục tiêu mang ấn: +35%
+  // Đánh thường lên mục tiêu mang ấn: +damageBonus
   foe.position.set(0, 0, -3);
   vp.faceTowards(foe.position);
   const hp0 = foe.health.current;

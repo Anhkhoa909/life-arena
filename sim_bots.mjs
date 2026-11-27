@@ -33,6 +33,25 @@ const { BotController } = await import('./src/bot.js');
 const { HealthPackManager } = await import('./src/healthPack.js');
 const { MAP, MATCH, CHAMPIONS } = await import('./src/skillConfig.js');
 
+// Thử số liệu mà không sửa code: SIM_PATCH='{"VAMPIRE_SKILLS":{"Z":{"cooldown":3}}}' (ghép sâu vào skillConfig)
+// Chỉ chạy các cặp có tướng này: SIM_FOCUS=vampire,tyrant
+const cfgModule = await import('./src/skillConfig.js');
+const deepMerge = (dst, src) => {
+  for (const [k, v] of Object.entries(src)) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && dst[k] && typeof dst[k] === 'object') deepMerge(dst[k], v);
+    else dst[k] = v;
+  }
+};
+if (process.env.SIM_PATCH) {
+  const patch = JSON.parse(process.env.SIM_PATCH);
+  for (const [name, val] of Object.entries(patch)) {
+    if (!cfgModule[name]) throw new Error(`SIM_PATCH: không có ${name} trong skillConfig.js`);
+    deepMerge(cfgModule[name], val);
+  }
+  console.log('SIM_PATCH:', process.env.SIM_PATCH);
+}
+const FOCUS = process.env.SIM_FOCUS ? process.env.SIM_FOCUS.split(',') : null;
+
 const N = Number(process.argv[2] || 20);
 const DIFF = process.argv[3] || 'hard';
 const MAX_MIN = Number(process.argv[4] || 8);
@@ -114,6 +133,7 @@ const t0 = Date.now();
 for (let i = 0; i < IDS.length; i++) {
   for (let j = i + 1; j < IDS.length; j++) {
     const a = IDS[i], b = IDS[j];
+    if (FOCUS && !FOCUS.includes(a) && !FOCUS.includes(b)) continue;
     let aw = 0, bw = 0;
     for (let k = 0; k < N; k++) {
       const aBlue = k % 2 === 0; // đổi phe xen kẽ
