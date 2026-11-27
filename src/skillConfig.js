@@ -325,7 +325,7 @@ export const TYRANT_SKILLS = {
   C: {
     cooldown: 6.0,        // 14 -> 8 -> 10 -> 8 -> 6 (người dùng: giúp Bạo Quân)
     manaCost: 120,
-    chargeTime: 1.0,      // thời gian nạp trước khi bắn
+    chargeTime: 0.8,      // thời gian nạp trước khi bắn (1.0 -> 0.8, người dùng: bot Khó 25% -> 50%)
     length: 34.0,         // chiều dài tia (26 -> 34)
     widthNear: 4.0,       // bề rộng ở sát Bạo Quân
     widthFar: 18.0,       // bề rộng ở cuối tia (trước đây tia thẳng rộng 7m)

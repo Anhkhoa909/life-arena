@@ -813,13 +813,17 @@ console.log('\n[Trận] Bot né chiêu');
     return { hit: def.health.current < hp0, bot };
   };
   const CASES = [['brawler', 'Z', 8], ['mage', 'C', 12], ['tyrant', 'Z', 10],
-    ['tyrant', 'C', 15], ['golem', 'X', 8], ['archer', 'C', 8]];
+    ['tyrant', 'C', 4], ['golem', 'X', 8], ['archer', 'C', 8]];
   for (const [kind, key, dist] of CASES) {
     check(`không né: ${kind} ${key} trúng`, shot(kind, key, dist, 0).hit);
     let hits = 0;
     for (let i = 0; i < 5; i++) if (shot(kind, key, dist, 1).hit) hits++;
     check(`luôn né (Khó): ${kind} ${key} không trúng`, hits === 0, `(trúng ${hits}/5)`);
   }
+  // Mặt Trời nạp 0.8s (người dùng, 27/11): từ ~8m trở ra đứng giữa vệt thì không né kịp (gần thì bị phá chiêu)
+  let sunHits = 0;
+  for (let i = 0; i < 5; i++) if (shot('tyrant', 'C', 15, 1).hit) sunHits++;
+  check('Mặt Trời nạp 0.8s: đứng giữa vệt ở 15m thì né không kịp', sunHits === 5, `(trúng ${sunHits}/5)`);
   // Mức Thường (mặc định) né được chiêu chậm
   let hitsN = 0;
   for (let i = 0; i < 5; i++) if (shot('mage', 'C', 12, 1, 'normal').hit) hitsN++;

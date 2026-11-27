@@ -481,6 +481,12 @@
 - Khó vẫn 0% với Tiễn Nữ / Ma Quân / Hỏa Quyền, 10% với Hộ Vệ; 25-30% số lần chết là lúc đứng nạp tia C.
 - `test_skills` 594/594, `test_online` 65/65 (1/4 lần chạy lỗi ngẫu nhiên "máu tướng 2 bên khớp" ở trận Đấu Sĩ vs Tiễn Nữ - có từ trước, không liên quan Bạo Quân).
 
+### 60. Bạo Quân: nạp Mặt Trời Phán Xét 1.0 -> 0.8s
+- Thử trên bot đấu bot (Bạo Quân, 20 trận/cặp, sau khi sửa bot mục 59): nạp 1.0s Khó 25% / Thường 63%; 0.9s 39% / 76%; **0.8s 50% / 80%**; 0.7s 65% / 83%.
+- Người dùng chọn **0.8s**: mức Khó là người chơi với nhau, chơi giỏi -> 50% là đẹp. Mức Thường thành 80% (chấp nhận).
+- Hệ quả (đo bot Khó phản xạ 0.25s, luôn né, đứng giữa vệt): 1.0s né được tới 15m; **0.8s chỉ né được khi đứng sát (~4m), từ 8m trở ra trúng chắc**. Người dùng: đứng gần thì tướng cận chiến (Đấu Sĩ...) phá chiêu được.
+- Test "luôn né Mặt Trời" đổi 15m -> 4m, thêm test 15m né không kịp. `test_skills` **595/595**, `test_online` 65/65.
+
 ### Việc có thể làm tiếp
 - Hỏa Quyền: chơi thử lại sau buff.
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).
