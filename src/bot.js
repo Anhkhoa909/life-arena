@@ -294,6 +294,10 @@ export class BotController {
       return;
     }
 
+    // PHÁP SƯ KẾT LIỄU KẺ BỎ CHẠY (combo của người dùng): Z ngắm ra SAU LƯNG -> giật lùi thành lao lên 6m,
+    // rồi Xóa Trắng ngay
+    if (this.kind === 'mage' && oppVisible && this.mageExecute(opp, oppDist, vfx)) return;
+
     // 2. GIAO TRANH VỚI TƯỚNG ĐỊCH
     if (oppVisible && oppDist < 18) {
       const oppUnderTower = this.underEnemyTower(opp.position, 0);
@@ -422,6 +426,45 @@ export class BotController {
     }
 
     if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // Đối thủ đủ yếu để 1 phát Xóa Trắng kết liễu, đang ở ngoài tầm giao tranh (đã bỏ chạy):
+  // - trong tầm C: tung C luôn (ngắm đón đầu theo thời gian cầu bay)
+  // - ngoài tầm C chưa quá 1 cú lao: Z ngắm ngược ra sau để lao lên, lượt nghĩ sau tung C
+  // Mức Dễ không biết combo này. Trả về true khi đang thực hiện (bỏ qua phần còn lại của lượt nghĩ).
+  mageExecute(opp, dist, vfx) {
+    const c = this.champ;
+    const K = MAGE_SKILLS;
+    this.trackOpp(opp);
+    const chasing = this.mageChase && this.world.time < this.mageChase.until;
+    if (!chasing) this.mageChase = null;
+    if (this.cfg.comboChance < 0.4 || this.retreating) return false;
+    if (!chasing && (dist < 18 || opp.health.current > K.C.damage)) return false;
+    if (!c.canCast('C') || this.skillGap > 0) return chasing;
+
+    if (dist <= K.C.range) {
+      const v = this.oppVel;
+      const p = opp.position;
+      const aim = v ? new THREE.Vector3(p.x + v.x * K.C.travelTime, 0, p.z + v.z * K.C.travelTime) : p.clone();
+      this.mageChase = null;
+      if (this.cast('C', this.aimAt(aim), vfx)) this.skillGap = randRange(this.cfg.skillGap);
+      return true;
+    }
+    if (chasing || dist > K.C.range + K.Z.backDistance - 1.5 || !c.canCast('Z') || c.isMobilityLocked) return chasing;
+    // Chỗ lao tới không được nằm trong tầm trụ địch (trừ khi độ khó dám lao trụ)
+    const fwd = new THREE.Vector3(opp.position.x - c.position.x, 0, opp.position.z - c.position.z).normalize();
+    const landing = c.position.clone().addScaledVector(fwd, K.Z.backDistance);
+    if (this.underEnemyTower(landing) && !this.cfg.canDive) return false;
+    if (!this.willCast(this.cfg.comboChance)) return false;
+    const behind = c.position.clone().addScaledVector(fwd, -5);
+    if (this.cast('Z', behind, vfx)) {
+      this.mageChase = { until: this.world.time + 1.0 };
+      this.skillGap = 0; // C ngay lượt nghĩ sau
+      this.moveGoal = opp.position;
+      this.sprint = true;
+      return true;
+    }
+    return false;
   }
 
   // ---------- BẠO QUÂN ----------

@@ -487,6 +487,12 @@
 - Hệ quả (đo bot Khó phản xạ 0.25s, luôn né, đứng giữa vệt): 1.0s né được tới 15m; **0.8s chỉ né được khi đứng sát (~4m), từ 8m trở ra trúng chắc**. Người dùng: đứng gần thì tướng cận chiến (Đấu Sĩ...) phá chiêu được.
 - Test "luôn né Mặt Trời" đổi 15m -> 4m, thêm test 15m né không kịp. `test_skills` **595/595**, `test_online` 65/65.
 
+### 61. Bot Pháp Sư học combo của người dùng: Z ngắm ra sau lưng để lao lên, rồi Xóa Trắng
+- Người dùng main Pháp Sư, chưa thua trận nào; mẹo: Thoái Cầu giật lùi NGƯỢC hướng ngắm -> ngắm ra sau lưng thì lao lên 6m, rồi Xóa Trắng kết liễu kẻ bỏ chạy.
+- `bot.js` `mageExecute()` (Thường / Khó): đối thủ máu ≤ 1000 (1 phát C), đã chạy ra ngoài 18m: trong tầm C (20m) thì C luôn (ngắm đón đầu theo 0.55s cầu bay); ngoài tầm C ≤ 24.5m thì Z ngắm ra sau lưng -> lượt nghĩ sau C. Không lao vào tầm trụ địch (trừ Khó).
+- Bot đấu bot (Pháp Sư, 20 trận/cặp): Khó 22% -> 24%, Thường 27% -> 23% (không đổi - combo chỉ ~0.3 lần/trận vì bot đối thủ rút về khi còn ~30% máu, ít khi vừa yếu vừa đứng 20-25m). Pháp Sư yếu trong sim là do bot chơi dở ở chỗ khác, không phải do tướng.
+- `test_skills` **600/600** (5 test mới), `test_online` 65/65.
+
 ### Việc có thể làm tiếp
 - Hỏa Quyền: chơi thử lại sau buff.
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).

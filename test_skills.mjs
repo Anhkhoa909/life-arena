@@ -2864,5 +2864,43 @@ console.log('\n[Tên] Tên riêng · danh hiệu, tên chiêu');
   check('bắn tia đủ Thiên Quang: báo giao diện hiện "Thiên Vương Phán Quyết"', fired.length === 1 && fired[0] === true);
 }
 
+console.log('\n[Bot Pháp Sư] Combo kết liễu: Z ngắm ra sau lưng để lao lên, rồi Xóa Trắng');
+{
+  const run = (oppHp, dist, diff = 'hard') => {
+    const scene = new THREE.Scene();
+    const world = new World();
+    const mg = world.add(new EraserMage(scene, { team: 'blue' }));
+    const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    mg.position.set(0, 0, 0);
+    foe.position.set(0, 0, -dist);
+    foe.health.current = oppHp;
+    const bot = new BotController(mg, world, diff);
+    bot.thinkTimer = 0;
+    bot.skillGap = 0; // bot mới tạo chờ 1s trước chiêu đầu
+    const casts = [];
+    const orig = mg.castSkill.bind(mg);
+    mg.castSkill = (key, aim, ...r) => { const ok = orig(key, aim, ...r); if (ok) casts.push({ key, aim: aim?.clone(), z: mg.position.z }); return ok; };
+    const dt = 1 / 60;
+    let minDist = Infinity;
+    for (let t = 0; t < 1.5; t += dt) {
+      foe.position.z -= 4 * dt; // đối thủ chạy ra xa
+      bot.update(dt, null); mg.update(dt, null, world, null); foe.update(dt, null, world, null); world.update(dt);
+      minDist = Math.min(minDist, horizontalDistance(mg.position, foe.position));
+    }
+    return { casts, minDist };
+  };
+  const K = MAGE_SKILLS;
+  const r = run(K.C.damage - 100, K.C.range + 2.5);
+  const z = r.casts.find(c => c.key === 'Z');
+  const ci = r.casts.findIndex(c => c.key === 'C');
+  check('đối thủ yếu ngoài tầm C: dùng Z ngắm ra sau lưng (lao về phía đối thủ)', !!z && z.aim.z > 0, JSON.stringify(r.casts.map(c => c.key)));
+  check('lao lên rồi mới Xóa Trắng (Z trước C)', !!z && ci > r.casts.indexOf(z));
+  check('sau cú lao đối thủ vào tầm C', r.minDist <= K.C.range, `(gần nhất ${r.minDist.toFixed(1)}m)`);
+  const full = run(CHAMPION.maxHp, K.C.range + 2.5);
+  check('đối thủ còn nhiều máu: không lao lên', !full.casts.some(c => c.key === 'Z'));
+  const easy = run(K.C.damage - 100, K.C.range + 2.5, 'easy');
+  check('mức Dễ không biết combo', !easy.casts.some(c => c.key === 'Z'));
+}
+
 console.log(`\nKết quả: ${passed} đạt, ${failed} lỗi`);
 process.exit(failed ? 1 : 0);
