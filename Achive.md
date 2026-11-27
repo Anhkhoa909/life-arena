@@ -505,7 +505,20 @@
 - Bot đấu bot (10 trận/cặp): **Khó 38%**, Thường 21%. Thua đậm Ma Quân (0%), Đấu Sĩ, Bạo Quân; thắng Tiễn Nữ, Pháp Sư, Vạn Thú. Là hỗ trợ: mạnh thật khi có 2v2.
 - `test_skills` **622/622** (22 test mới), `test_online` **67/67** (2 test mới), build OK, Edge headless: 3 chiêu hiện đúng, không lỗi JS, hiệu ứng dọn sạch sau chiêu.
 
+### 63. Tướng 10: Ảnh Sát · Nguyệt Ảnh Phi Tiêu (xạ thủ phi tiêu, 2 dạng trăng - ý tưởng của người dùng)
+- Người dùng tự thiết kế: đánh thường phi phi tiêu; Z tốc biến lên + bùng phi tiêu hình quạt lớn; X lướt tiến (ngắn hơn Z) + phi tiêu quanh người; C đổi dạng trăng. Chốt: là **xạ thủ**; mỗi dạng đổi luôn cách chiêu hoạt động; **Trăng Tròn (ánh sáng) sát thương x1.0, Trăng Khuất (bóng tối) x1.5**. File `src/shadow.js` (`MoonShadow`), số liệu `SHADOW_SKILLS` / `SHADOW_STATS`, id `shadow`.
+- **2 dạng** (C, hồi 3s, giữ dạng khi chết; bắt đầu Trăng Khuất): 🌑 Trăng Khuất x1.5, tiêu bay chậm (40 m/s), cắm **Ảnh Ấn** - đủ 3 ấn nổ thêm 160 (x1.5 = 240), 4s không cắm thì tan; Z quạt to. 🌕 Trăng Tròn x1.0, +20% tốc chạy, tiêu bay nhanh (56 m/s) **xuyên lính**; Z tốc biến xa; X làm chậm 35%. Vầng trăng sau đầu: trăng khuyết tím / trăng tròn vàng; ô C hiện dạng sẽ đổi sang ("Hóa Trăng Tròn / Hóa Trăng Khuất") & sáng khi Trăng Tròn.
+- **Đánh thường Nguyệt Tiêu**: tầm 11m, 140 (đòn 4: 210), x dạng trăng.
+- **Z Ảnh Bộ Tán Tiêu** (7s): tốc biến 5m (🌕 7.5m) theo hướng ngắm rồi quạt 126° dài 9m (🌕 90° / 7m), 550 (🌑 825). Bị giam thì không tốc biến, quạt vẫn bung.
+- **X Nguyệt Luân Toàn Tiêu** (5s): lướt 3.5m theo hướng ngắm, vòng phi tiêu bán kính 5m, 400 (🌑 600); 🌕 chậm 35% 1.5s. Ngắm ra sau lưng = lùi mà vẫn trúng kẻ áp sát.
+- Vùng chỉ báo mới `dashArea` (`indicators.js`): vệt lướt + quạt / vòng tròn tại chỗ lướt tới; Z có `recastIndicator` riêng cho Trăng Tròn (`isRecast('Z')` = đang Trăng Tròn).
+- Chơi qua mạng: `netExt` gửi dạng trăng + số Ảnh Ấn trên đối thủ; `netCastState` gửi dạng lúc tung để máy khách diễn lại đúng.
+- Bản đầu (máu 2100, tầm 10.5m, Z 400, X 300, tiêu tối 30 m/s): bot đấu bot **0 thắng / 90 trận**. Soi trận: tiêu chậm trượt người đang thả diều; bot tốc biến Z thẳng vào mặt đối thủ rồi bị dồn 1400 máu / 0.8s; X không dùng lần nào (bot đứng 8.5m, X chỉ với 7.5m); tướng tầm xa khác giữ ~10m nên hay đứng ngoài tầm. Sửa bot (`fightShadow`): Z chỉ để kết liễu / đuổi kẻ ra khỏi tầm; X ngắm ra sau lưng khi tướng cận chiến áp sát, ngắm tới khi đối thủ đánh xa; rút lui thì đổi Trăng Tròn + X / Z về nhà; đánh nhau ở Trăng Khuất, đuổi xa thì Trăng Tròn. Chỉnh số: tiêu 30 -> 40 m/s, tầm 10.5 -> 11m, Z 400 -> 550, X 300 -> 400, máu 2100 -> 2700.
+- Bot đấu bot (10 trận/cặp): **Khó 37%**, Thường 28%. Thắng Đấu Sĩ (8-2), Bạo Quân (7-3), Pháp Sư (6-4); thua đậm **Tiễn Nữ 0-10**, Vạn Thú 1-8.
+- `test_skills` **653/653** (31 test mới), `test_online` **69/69** (2 test mới), build OK, Edge headless: 3 chiêu + 2 dạng hiện đúng, không lỗi JS, hiệu ứng dọn sạch.
+
 ### Việc có thể làm tiếp
+- Ảnh Sát: chơi thử thật (bot chưa biết hết mẹo ngắm X / Z ra sau lưng); xem Tiễn Nữ có khắc chế quá không (bot 0-10).
 - Hỏa Quyền: chơi thử lại sau buff.
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).
 - Vàng & đồ: chơi thử; xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).

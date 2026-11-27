@@ -1,0 +1,750 @@
+import * as THREE from 'three';
+import { RobloxCharacter } from './character.js';
+import { SHADOW_SKILLS, SHADOW_STATS, CHAMPION, TOWER } from './skillConfig.js';
+import { horizontalDistance } from './world.js';
+import { soundFX } from './audio.js';
+import { box, stdMat, addFace, addBoots } from './modelParts.js';
+
+// ========================================================
+// TƯỚNG 10: ẢNH SÁT · NGUYỆT ẢNH PHI TIÊU (xạ thủ phi tiêu, ý tưởng của người dùng, 27/11/2026)
+//  Đánh thường - Nguyệt Tiêu    : phi phi tiêu tầm xa
+//  2 DẠNG TRĂNG (C đổi qua lại):
+//    🌑 Trăng Khuất (bóng tối)   : sát thương x1.5; tiêu bay chậm, trúng tướng cắm Ảnh Ấn (đủ 3 ấn thì nổ);
+//                                  Z quạt to hơn
+//    🌕 Trăng Tròn (ánh sáng)    : sát thương x1.0, +20% tốc chạy; tiêu bay nhanh, xuyên lính;
+//                                  Z tốc biến xa hơn; X làm chậm
+//  Z - Ảnh Bộ Tán Tiêu          : tốc biến lên trước, bung phi tiêu hình quạt lớn
+//  X - Nguyệt Luân Toàn Tiêu    : lướt tới ngắn, xoay vòng phi tiêu quanh người
+//  C - Nguyệt Biến              : đổi dạng trăng
+// Máy khách chơi qua mạng (isPuppet) chỉ vẽ: không gây sát thương, không cắm ấn (ấn & dạng trăng theo chủ phòng).
+// Hiệu ứng KHÔNG gắn đèn (thêm/bớt đèn làm Three.js biên dịch lại shader -> khựng hình).
+// ========================================================
+
+// Phe Xanh: áo chàm, viền xanh trăng; phe Đỏ: áo tím mận, viền hồng
+const SHADOW_PALETTES = {
+  blue: { torso: 0x2a2f5a, legs: 0x171a33, accent: 0x7fd8ff, accentEmissive: 0x0b3a55, skin: 0xf5cd30, hood: 0x1d2142 },
+  red: { torso: 0x4a1f3a, legs: 0x22101e, accent: 0xff7aa8, accentEmissive: 0x55102c, skin: 0xf5cd30, hood: 0x2e1226 }
+};
+
+const DARK = 0x8a6bff;      // tím bóng tối (Trăng Khuất)
+const DARK_DEEP = 0x3a1f8f;
+const MOON = 0xfff1c2;      // vàng trăng (Trăng Tròn)
+const SILVER = 0xe6ecff;
+
+// Phi tiêu 4 cánh, nằm ngang
+const starShape = new THREE.Shape();
+for (let i = 0; i < 8; i++) {
+  const a = (i / 8) * Math.PI * 2;
+  const r = i % 2 === 0 ? 1 : 0.3;
+  if (i === 0) starShape.moveTo(Math.sin(a) * r, Math.cos(a) * r);
+  else starShape.lineTo(Math.sin(a) * r, Math.cos(a) * r);
+}
+starShape.closePath();
+const starGeo = new THREE.ShapeGeometry(starShape);
+starGeo.rotateX(-Math.PI / 2);
+
+// Trăng khuyết: phần giữa vòng tròn lớn và vòng tròn lệch sang phải
+const crescentShape = new THREE.Shape();
+crescentShape.absarc(0, 0, 1, 1.12, Math.PI * 2 - 1.12, false);
+crescentShape.absarc(0.45, 0, 0.9, Math.PI * 2 - 1.586, 1.586, true);
+const crescentGeo = new THREE.ShapeGeometry(crescentShape, 24);
+
+const ringGeo = new THREE.RingGeometry(0.9, 1, 48);
+const circleGeo = new THREE.CircleGeometry(1, 48);
+const sphereGeo = new THREE.SphereGeometry(1, 12, 8);
+const SHARED = new Set([starGeo, crescentGeo, ringGeo, circleGeo, sphereGeo]);
+
+function glowMat(color, opacity) {
+  return new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+  });
+}
+
+function disposeTree(obj) {
+  const mats = new Set();
+  obj.traverse(o => {
+    if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose();
+    if (o.material && !o.material.userData.shared) mats.add(o.material);
+  });
+  for (const m of mats) m.dispose();
+}
+
+function flatMesh(geo, mat, y = 0.06) {
+  const m = new THREE.Mesh(geo, mat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = y;
+  return m;
+}
+
+export class MoonShadow extends RobloxCharacter {
+  constructor(scene, opts = {}) {
+    const team = opts.team || 'blue';
+    super(scene, {
+      name: 'Ảnh Sát',
+      ...opts,
+      kit: SHADOW_SKILLS,
+      stats: SHADOW_STATS,
+      championId: 'shadow',
+      palette: SHADOW_PALETTES[team] || SHADOW_PALETTES.blue
+    });
+    this.autoFire = true;      // máy tính: giữ chuột trái = phi liên tục
+    this.form = 'dark';        // 'dark' (Trăng Khuất) | 'full' (Trăng Tròn)
+    this.shots = [];           // phi tiêu đang bay (đánh thường)
+    this.marks = new Map();    // Ảnh Ấn: mục tiêu -> { count, timer, group, meshes[] }
+    this.effects = [];         // hiệu ứng tạm: { timer, duration, delay, tick(k), dispose() }
+    this.applyFormLook();
+  }
+
+  // ---------- MÔ HÌNH: mũ trùm, khăn che mặt, khăn quàng dài, phi tiêu trên tay, vầng trăng sau đầu ----------
+  buildModel() {
+    super.buildModel();
+    const P = this.palette;
+    const hoodMat = stdMat(this, P.hood, { roughness: 0.75 });
+    const clothMat = stdMat(this, P.torso, { roughness: 0.7 });
+    const legMat = stdMat(this, P.legs, { roughness: 0.7 });
+    const accentMat = stdMat(this, P.accent, { emissive: P.accentEmissive, roughness: 0.35 });
+    const steelMat = stdMat(this, 0xc9d2e8, { roughness: 0.25, metalness: 0.6 });
+
+    addFace(this, this.head, { eye: 0x241a4a, brow: 0x1a1430, mood: 'fierce' });
+
+    // Mũ trùm: đỉnh + 2 bên + sau gáy, chừa mặt
+    box(this.head, hoodMat, 1.42, 0.36, 1.42, 0, 0.74, 0);
+    for (const s of [-1, 1]) box(this.head, hoodMat, 0.16, 1.25, 1.3, s * 0.68, 0.1, -0.05);
+    box(this.head, hoodMat, 1.42, 1.35, 0.3, 0, 0.1, -0.62);
+    box(this.head, hoodMat, 1.42, 0.2, 0.18, 0, 0.5, 0.62);   // vành mũ trên trán
+    // Khăn che nửa dưới mặt
+    box(this.head, clothMat, 1.3, 0.42, 0.1, 0, -0.32, 0.65);
+    // Dải băng trán màu phe, 2 đuôi bay sau gáy
+    box(this.head, accentMat, 1.46, 0.12, 1.46, 0, 0.42, 0);
+    this.headTails = [];
+    for (const s of [-1, 1]) {
+      const t = box(this.head, accentMat, 0.12, 0.08, 0.9, s * 0.15, 0.42, -1.1);
+      t.rotation.y = s * 0.25;
+      this.headTails.push(t);
+    }
+
+    // Khăn quàng dài quấn cổ + vạt buông sau lưng (lắc theo nhịp chạy)
+    box(this.torso, accentMat, 2.1, 0.32, 1.15, 0, 0.9, 0);
+    this.scarf = new THREE.Group();
+    this.scarf.position.set(0.45, 0.85, -0.6);
+    this.torso.add(this.scarf);
+    const tail = box(this.scarf, accentMat, 0.42, 2.2, 0.1, 0, -1.1, 0);
+    tail.position.y = -1.1;
+
+    // Đai lưng + túi phi tiêu sau lưng
+    box(this.torso, legMat, 2.06, 0.3, 1.06, 0, -0.75, 0);
+    for (const s of [-1, 1]) {
+      const st = new THREE.Mesh(starGeo, steelMat);
+      st.rotation.x = Math.PI / 2;
+      st.scale.setScalar(0.32);
+      st.position.set(s * 0.45, -0.75, -0.56);
+      this.torso.add(st);
+    }
+    // Vạt áo ngắn
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.25, 0.7, 8), clothMat);
+    skirt.position.y = -1.2;
+    this.torso.add(skirt);
+    addBoots(this, legMat);
+    // Băng quấn cổ tay
+    for (const arm of [this.leftArm, this.rightArm]) box(arm, accentMat, 1.06, 0.2, 1.06, 0, -0.45, 0);
+
+    // Phi tiêu cầm trên tay phải (xoay tròn)
+    this.handStar = new THREE.Mesh(starGeo, steelMat);
+    this.handStar.scale.setScalar(0.55);
+    this.handStar.position.set(0, -1.05, 0.3);
+    this.rightArm.add(this.handStar);
+
+    // Vầng trăng sau đầu: trăng khuyết tím (Trăng Khuất) / trăng tròn vàng (Trăng Tròn)
+    this.moonGroup = new THREE.Group();
+    this.moonGroup.position.set(0, 1.15, -1.05);
+    this.head.add(this.moonGroup);
+    this.moonCrescent = new THREE.Mesh(crescentGeo, glowMat(DARK, 0.9));
+    this.moonCrescent.scale.setScalar(0.75);
+    this.moonCrescent.rotation.z = 0.5;
+    this.moonGroup.add(this.moonCrescent);
+    this.moonFull = new THREE.Mesh(circleGeo, glowMat(MOON, 0.9));
+    this.moonFull.scale.setScalar(0.7);
+    this.moonGroup.add(this.moonFull);
+    this.moonHalo = new THREE.Mesh(circleGeo, glowMat(MOON, 0.25));
+    this.moonHalo.scale.setScalar(1.15);
+    this.moonHalo.position.z = -0.02;
+    this.moonGroup.add(this.moonHalo);
+
+    // Vật liệu phi tiêu dùng chung (không đưa vào this.materials để khỏi mờ theo bụi cỏ)
+    this.starMats = { dark: new THREE.MeshBasicMaterial({ color: DARK, side: THREE.DoubleSide }), full: new THREE.MeshBasicMaterial({ color: MOON, side: THREE.DoubleSide }) };
+    for (const m of Object.values(this.starMats)) m.userData.shared = true;
+  }
+
+  // Đổi hình theo dạng trăng: vầng trăng sau đầu, màu phi tiêu trên tay
+  applyFormLook() {
+    if (!this.moonGroup) return;
+    const full = this.isFullMoon;
+    this.moonCrescent.visible = !full;
+    this.moonFull.visible = full;
+    this.moonHalo.material.color.setHex(full ? MOON : DARK);
+    this.handStar.material = full ? this.starMats.full : this.starMats.dark;
+  }
+
+  // ---------- DẠNG TRĂNG ----------
+  get isFullMoon() {
+    return this.form === 'full';
+  }
+
+  setForm(form) {
+    if (form !== 'dark' && form !== 'full') return;
+    this.form = form;
+    this.applyFormLook();
+  }
+
+  get damageMultiplier() {
+    const M = SHADOW_SKILLS.MOON;
+    return this.isFullMoon ? M.fullDamage : M.darkDamage;
+  }
+
+  get moveSpeedMultiplier() {
+    return this.isFullMoon ? 1 + SHADOW_SKILLS.MOON.fullSpeedBonus : 1;
+  }
+
+  dmg(base) {
+    return Math.round(base * this.damageMultiplier);
+  }
+
+  // Z ở dạng Trăng Tròn có vùng chỉ báo riêng (tốc biến xa hơn, quạt nhỏ hơn)
+  isRecast(key) {
+    return key === 'Z' && this.isFullMoon;
+  }
+
+  // ---------- TIỆN ÍCH ----------
+  forwardTo(aim) {
+    const dir = aim ? new THREE.Vector3(aim.x - this.position.x, 0, aim.z - this.position.z) : new THREE.Vector3();
+    if (dir.lengthSq() < 0.01) dir.set(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));
+    return dir.normalize();
+  }
+
+  foes(targets) {
+    return this.getSkillTargets(targets).filter(u => !u.isStructure && !u.isDead);
+  }
+
+  addEffect(duration, tick, dispose, delay = 0) {
+    this.effects.push({ timer: 0, duration, delay, tick, dispose });
+  }
+
+  // Tốc biến tức thời theo hướng (bị giam thì đứng nguyên). Trả về true nếu có dịch chuyển.
+  blink(dir, dist) {
+    if (this.isMobilityLocked || dist <= 0) return false;
+    const from = this.position.clone().setY(0);
+    const dest = from.clone().addScaledVector(dir, dist);
+    this.world?.clampToBounds(dest, this.hitRadius);
+    this.isDashing = false;
+    this.isGrounded = true;
+    this.jumpVelocity = 0;
+    this.position.copy(dest);
+    this.group.position.copy(dest);
+    this.spawnAfterimage(from, dest);
+    return true;
+  }
+
+  castSkill(key, aimPoint, vfx, targets, camera) {
+    if (key === 'Z') return this.castFan(aimPoint, vfx, targets, camera);
+    if (key === 'X') return this.castWheel(aimPoint, vfx, targets, camera);
+    if (key === 'C') return this.castMoonShift(camera);
+    return false;
+  }
+
+  // Giữ tương thích với code gọi theo tên chiêu (bot, test)
+  castSkillZ(aim, vfx, targets, camera) { return this.castSkill('Z', aim, vfx, targets, camera); }
+  castSkillX(aim, vfx, targets, camera) { return this.castSkill('X', aim, vfx, targets, camera); }
+  castSkillC(vfx, targets, camera, aim = null) { return this.castSkill('C', aim, vfx, targets, camera); }
+
+  // ---------- ĐÁNH THƯỜNG: NGUYỆT TIÊU ----------
+  // Bay thẳng theo hướng nhìn; hỗ trợ ngắm như Tiễn Nữ.
+  // Trăng Khuất: bay chậm, trúng mục tiêu đầu tiên. Trăng Tròn: bay nhanh, xuyên qua lính (trúng tất cả), dừng ở tướng / trụ.
+  punch(vfx, targets) {
+    if (!this.canAct || this.isPunching || this.isBusy || this.attackCooldown > 0) return false;
+    if (this.isParalyzed && !this.replaying) return false;
+    const cfg = SHADOW_SKILLS.M1;
+
+    const dir = new THREE.Vector3(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));
+    let best = null;
+    let bestAngle = cfg.aimAssist;
+    for (const t of this.getAttackTargets(targets)) {
+      if (this.world && !this.world.canSee(this.team, t)) continue;
+      const to = new THREE.Vector3(t.position.x - this.position.x, 0, t.position.z - this.position.z);
+      const d = to.length();
+      if (d - (t.hitRadius ?? 1) > cfg.range || d < 0.01) continue;
+      const ang = Math.acos(THREE.MathUtils.clamp(dir.dot(to.normalize()), -1, 1));
+      if (ang < bestAngle) { bestAngle = ang; best = t; }
+    }
+    if (best) {
+      dir.set(best.position.x - this.position.x, 0, best.position.z - this.position.z).normalize();
+      this.faceTowards(best.position);
+    }
+
+    const full = this.isFullMoon;
+    const finisher = this.comboIndex === 3;
+    const mesh = new THREE.Mesh(starGeo, full ? this.starMats.full : this.starMats.dark);
+    mesh.scale.setScalar(finisher ? 0.62 : 0.45);
+    const muzzle = 1.2;
+    mesh.position.copy(this.position).addScaledVector(dir, muzzle).setY(2.8);
+    this.scene.add(mesh);
+    this.shots.push({
+      mesh, dir: dir.clone(), traveled: 0, maxTravel: cfg.range - muzzle,
+      speed: full ? cfg.speedFull : cfg.speedDark, full, pierced: new Set(), trailCd: 0,
+      damage: this.dmg(finisher ? cfg.finisherDamage : cfg.damage), kind: finisher ? 'crit' : 'basic'
+    });
+
+    this.isPunching = true;
+    this.punchTimer = 0.22;
+    this.attackCooldown = cfg.interval;
+    soundFX.playPunchWhoosh(this.comboIndex);
+    this.comboIndex = (this.comboIndex + 1) % 4;
+    this.comboTimer = 1.5;
+    return true;
+  }
+
+  updateShot(s, i, dt, vfx, targets) {
+    const cfg = SHADOW_SKILLS.M1;
+    const step = Math.min(s.speed * dt, s.maxTravel - s.traveled);
+    const from = s.mesh.position.clone();
+    s.mesh.position.addScaledVector(s.dir, step);
+    s.mesh.rotation.y += dt * 30;
+    s.trailCd -= dt;
+    if (s.trailCd <= 0) {
+      s.trailCd = s.full ? 0.02 : 0.03;
+      this.spawnMote(s.mesh.position.clone().addScaledVector(s.dir, -0.5), s.full ? MOON : DARK, s.full ? 0.14 : 0.2, 0.25);
+    }
+
+    // Xét va chạm theo cả đoạn bay trong khung hình, theo thứ tự gần -> xa
+    const hits = [];
+    for (const t of this.getAttackTargets(targets)) {
+      if (s.pierced.has(t)) continue;
+      if (t.isStructure && s.traveled > TOWER.siegeReach) continue; // không bắn trụ từ ngoài tầm trụ
+      const r = t.hitRadius ?? CHAMPION.hitRadius;
+      const along = THREE.MathUtils.clamp((t.position.x - from.x) * s.dir.x + (t.position.z - from.z) * s.dir.z, 0, step);
+      const px = from.x + s.dir.x * along - t.position.x;
+      const pz = from.z + s.dir.z * along - t.position.z;
+      if (Math.hypot(px, pz) > cfg.hitRadius + r) continue;
+      hits.push({ t, along });
+    }
+    hits.sort((a, b) => a.along - b.along);
+    s.traveled += step;
+    for (const { t, along } of hits) {
+      const at = from.clone().addScaledVector(s.dir, along);
+      t.takeDamage(s.damage, s.kind, this);
+      soundFX.playHitImpact(s.kind === 'crit');
+      if (vfx) vfx.spawnHitSparks(at.clone());
+      this.spawnSpark(at, s.full ? MOON : DARK, s.kind === 'crit' ? 1.4 : 0.9);
+      // Trăng Tròn: xuyên lính, bay tiếp
+      if (s.full && t.isMinion) { s.pierced.add(t); continue; }
+      if (!s.full && !t.isDead) this.addMark(t);
+      this.removeShot(i);
+      return;
+    }
+    if (s.traveled >= s.maxTravel - 1e-6) this.removeShot(i);
+  }
+
+  removeShot(i) {
+    this.scene.remove(this.shots[i].mesh);
+    this.shots.splice(i, 1);
+  }
+
+  // ---------- NỘI TẠI: ẢNH ẤN (chỉ Trăng Khuất) ----------
+  marksOn(target) {
+    return this.marks.get(target)?.count ?? 0;
+  }
+
+  get totalMarks() {
+    let n = 0;
+    for (const m of this.marks.values()) n += m.count;
+    return n;
+  }
+
+  // Phi tiêu Trăng Khuất trúng tướng: cắm 1 ấn; đủ marksNeeded thì nổ thêm sát thương & xoá ấn
+  addMark(target) {
+    if (this.isPuppet) return;
+    if (!(target.isChampion || target.isDummy) || target.isDead || !target.group) return;
+    const P = SHADOW_SKILLS.PASSIVE;
+    const n = this.marksOn(target) + 1;
+    if (n >= P.marksNeeded) {
+      this.clearMarks(target);
+      this.spawnMarkBurst(target.position.clone());
+      target.takeDamage(this.dmg(P.burstDamage), 'skill', this);
+      return;
+    }
+    this.setMarks(target, n);
+  }
+
+  // Đặt số ấn trên mục tiêu (máy khách: theo chủ phòng)
+  setMarks(target, n) {
+    if (!target?.group) return;
+    let m = this.marks.get(target);
+    if (n <= 0) { if (m) this.clearMarks(target); return; }
+    if (!m) {
+      const group = new THREE.Group();
+      group.position.y = 5.4;
+      target.group.add(group);
+      m = { count: 0, timer: 0, group, meshes: [] };
+      this.marks.set(target, m);
+    }
+    m.count = n;
+    m.timer = SHADOW_SKILLS.PASSIVE.duration;
+    while (m.meshes.length < n) {
+      const c = new THREE.Mesh(crescentGeo, glowMat(DARK, 0.95));
+      c.scale.setScalar(0.42);
+      m.group.add(c);
+      m.meshes.push(c);
+      this.spawnMote(target.position.clone().setY(5.4), DARK, 0.5, 0.3);
+    }
+    while (m.meshes.length > n) {
+      const c = m.meshes.pop();
+      m.group.remove(c);
+      c.material.dispose();
+    }
+    // Rải đều quanh đầu, mặt trăng quay ra ngoài
+    m.meshes.forEach((c, k) => {
+      const a = (k / Math.max(1, n)) * Math.PI * 2;
+      c.position.set(Math.sin(a) * 0.8, 0, Math.cos(a) * 0.8);
+      c.rotation.y = a;
+    });
+  }
+
+  clearMarks(target) {
+    const m = this.marks.get(target);
+    if (!m) return;
+    m.group.parent?.remove(m.group);
+    for (const c of m.meshes) c.material.dispose();
+    this.marks.delete(target);
+  }
+
+  clearAllMarks() {
+    for (const t of [...this.marks.keys()]) this.clearMarks(t);
+  }
+
+  updateMarks(dt) {
+    for (const [t, m] of this.marks) {
+      m.timer -= dt;
+      if (t.isDead || m.timer <= 0) { this.clearMarks(t); continue; }
+      m.group.rotation.y += dt * 2.5;
+      // Nhấp nháy khi sắp tan
+      const blink = m.timer < 0.8 ? 0.5 + 0.5 * Math.sin(this.animTime * 25) : 1;
+      for (const c of m.meshes) c.material.opacity = 0.95 * blink;
+    }
+  }
+
+  die(killer = null) {
+    super.die(killer);
+    this.clearAllMarks();
+  }
+
+  respawn() {
+    super.respawn();
+    this.clearAllMarks();
+  }
+
+  // ---------- Z: ẢNH BỘ TÁN TIÊU ----------
+  castFan(aim, vfx, targets, camera) {
+    if (!this.beginCast('Z')) return false;
+    const cfg = SHADOW_SKILLS.Z;
+    const full = this.isFullMoon;
+    const dir = this.forwardTo(aim);
+    this.faceTowards(this.position.clone().add(dir));
+    this.blink(dir, full ? cfg.blinkFull : cfg.blinkDark);
+
+    const length = full ? cfg.fanLengthFull : cfg.fanLengthDark;
+    const angle = full ? cfg.fanAngleFull : cfg.fanAngleDark;
+    const origin = this.position.clone().setY(0);
+    for (const t of this.foes(targets)) {
+      if (!this.inFan(origin, dir, length, angle, t)) continue;
+      t.takeDamage(this.dmg(cfg.damage), 'skill', this);
+      this.spawnSpark(t.position.clone().setY(2.6), full ? MOON : DARK, 1.6);
+    }
+    this.spawnFanVolley(origin, dir, length, angle, full);
+    this.castPoseTimer = 0.18;
+    soundFX.playDash();
+    soundFX.playPunchWhoosh(3);
+    camera?.addShake?.(0.15);
+    return true;
+  }
+
+  // Mục tiêu nằm trong hình quạt (tâm origin, hướng dir, bán kính length, góc angle) - tính cả thân mục tiêu
+  inFan(origin, dir, length, angle, t) {
+    const r = t.hitRadius ?? CHAMPION.hitRadius;
+    const dx = t.position.x - origin.x, dz = t.position.z - origin.z;
+    const d = Math.hypot(dx, dz);
+    if (d > length + r) return false;
+    if (d <= r + 0.5) return true;
+    const ang = Math.acos(THREE.MathUtils.clamp((dx * dir.x + dz * dir.z) / d, -1, 1));
+    return ang <= angle / 2 + Math.asin(Math.min(1, r / d));
+  }
+
+  // ---------- X: NGUYỆT LUÂN TOÀN TIÊU ----------
+  castWheel(aim, vfx, targets, camera) {
+    if (!this.beginCast('X')) return false;
+    const cfg = SHADOW_SKILLS.X;
+    const full = this.isFullMoon;
+    const dir = this.forwardTo(aim);
+    this.faceTowards(this.position.clone().add(dir));
+    this.blink(dir, cfg.dashDistance);
+
+    const center = this.position.clone().setY(0);
+    for (const t of this.foes(targets)) {
+      const r = t.hitRadius ?? CHAMPION.hitRadius;
+      if (horizontalDistance(t.position, center) > cfg.radius + r) continue;
+      t.takeDamage(this.dmg(cfg.damage), 'skill', this);
+      if (full && !t.isDead) t.applySlow?.(cfg.slow, cfg.slowDuration);
+      this.spawnSpark(t.position.clone().setY(2.6), full ? MOON : DARK, 1.2);
+    }
+    this.spawnWheel(full);
+    this.castPoseTimer = 0.15;
+    soundFX.playDash();
+    camera?.addShake?.(0.12);
+    return true;
+  }
+
+  // ---------- C: NGUYỆT BIẾN ----------
+  castMoonShift(camera) {
+    if (!this.beginCast('C')) return false;
+    this.setForm(this.isFullMoon ? 'dark' : 'full');
+    this.spawnMoonFlash();
+    this.castPoseTimer = 0.12;
+    soundFX.playLeapLaunch();
+    camera?.addShake?.(0.08);
+    return true;
+  }
+
+  // ---------- HIỆU ỨNG ----------
+  // Đốm sáng mờ dần
+  spawnMote(pos, color, size = 0.2, life = 0.25, vel = null) {
+    const m = new THREE.Mesh(sphereGeo, glowMat(color, 0.7));
+    m.position.copy(pos);
+    m.scale.setScalar(size);
+    this.scene.add(m);
+    const p0 = pos.clone();
+    this.addEffect(life, (k) => {
+      if (vel) m.position.set(p0.x + vel.x * k * life, p0.y + vel.y * k * life, p0.z + vel.z * k * life);
+      m.scale.setScalar(size * (1 - 0.6 * k));
+      m.material.opacity = 0.7 * (1 - k);
+    }, () => { this.scene.remove(m); m.material.dispose(); });
+  }
+
+  // Chớp sáng hình sao 4 cánh khi trúng
+  spawnSpark(pos, color, size = 1) {
+    const s = new THREE.Mesh(starGeo, glowMat(color, 0.95));
+    s.rotation.x = Math.PI / 2;
+    s.position.copy(pos);
+    this.scene.add(s);
+    this.addEffect(0.22, (k) => {
+      s.scale.setScalar(size * (0.4 + 1.2 * k));
+      s.rotation.z += 0.2;
+      s.material.opacity = 0.95 * (1 - k);
+    }, () => { this.scene.remove(s); s.material.dispose(); });
+  }
+
+  spawnRing(pos, radius, color, duration = 0.3, y = 0.08) {
+    const ring = flatMesh(ringGeo, glowMat(color, 0.9), y);
+    ring.position.x = pos.x;
+    ring.position.z = pos.z;
+    ring.scale.setScalar(0.3);
+    this.scene.add(ring);
+    this.addEffect(duration, (k) => {
+      ring.scale.setScalar(0.3 + radius * Math.sqrt(k));
+      ring.material.opacity = 0.9 * (1 - k);
+    }, () => { this.scene.remove(ring); ring.material.dispose(); });
+  }
+
+  // Tốc biến: chuỗi bóng mờ từ chỗ cũ tới chỗ mới + vòng ở 2 đầu
+  spawnAfterimage(from, to) {
+    const color = this.isFullMoon ? MOON : DARK;
+    const seg = to.clone().sub(from);
+    const n = Math.max(3, Math.round(seg.length() * 1.5));
+    for (let i = 0; i <= n; i++) {
+      const p = from.clone().addScaledVector(seg, i / n);
+      for (const y of [1.6, 2.8, 4.0]) this.spawnMote(p.clone().setY(y), color, 0.35 - 0.05 * (y - 1.6), 0.3 + 0.15 * (i / n));
+    }
+    // Bóng người mờ ở chỗ cũ
+    const ghost = new THREE.Mesh(new THREE.BoxGeometry(1.8, 4.6, 0.9), glowMat(this.isFullMoon ? MOON : DARK_DEEP, 0.45));
+    ghost.position.set(from.x, 2.4, from.z);
+    ghost.rotation.y = this.currentYaw;
+    this.scene.add(ghost);
+    this.addEffect(0.35, (k) => {
+      ghost.material.opacity = 0.45 * (1 - k);
+      ghost.scale.y = 1 + 0.3 * k;
+    }, () => { this.scene.remove(ghost); ghost.geometry.dispose(); ghost.material.dispose(); });
+    this.spawnRing(from, 1.6, color, 0.25);
+    this.spawnRing(to, 2.2, color, 0.3);
+  }
+
+  // Z: vùng quạt loé sáng + loạt phi tiêu bay toả ra
+  spawnFanVolley(origin, dir, length, angle, full) {
+    const color = full ? MOON : DARK;
+    const yaw = Math.atan2(dir.x, dir.z);
+    const holder = new THREE.Group();
+    holder.position.set(origin.x, 0, origin.z);
+    holder.rotation.y = yaw;
+    const start = -Math.PI / 2 - angle / 2; // tâm quạt hướng về +Z (như vùng chỉ báo 'sector')
+    const fill = flatMesh(new THREE.CircleGeometry(length, 40, start, angle), glowMat(full ? MOON : DARK_DEEP, 0.4));
+    const edge = flatMesh(new THREE.RingGeometry(length - 0.35, length, 40, 1, start, angle), glowMat(color, 0.9), 0.08);
+    holder.add(fill, edge);
+    this.scene.add(holder);
+    this.addEffect(0.4, (k) => {
+      fill.material.opacity = 0.4 * (1 - k);
+      edge.material.opacity = 0.9 * (1 - k);
+    }, () => { this.scene.remove(holder); disposeTree(holder); });
+
+    const count = full ? 7 : 11;
+    const stars = [];
+    for (let i = 0; i < count; i++) {
+      const a = yaw - angle / 2 + angle * (i / (count - 1));
+      const s = new THREE.Mesh(starGeo, full ? this.starMats.full : this.starMats.dark);
+      s.scale.setScalar(0.55);
+      s.position.set(origin.x, 2.6, origin.z);
+      this.scene.add(s);
+      stars.push({ s, dx: Math.sin(a), dz: Math.cos(a) });
+    }
+    this.addEffect(0.28, (k) => {
+      const d = length * Math.min(1, k * 1.1);
+      for (const st of stars) {
+        st.s.position.set(origin.x + st.dx * d, 2.6 - 1.2 * k, origin.z + st.dz * d);
+        st.s.rotation.y += 0.6;
+        if (Math.random() < 0.4) this.spawnMote(st.s.position.clone(), color, 0.18, 0.2);
+      }
+    }, () => { for (const st of stars) this.scene.remove(st.s); });
+  }
+
+  // X: vòng phi tiêu xoay quanh người, nở rộng ra tới bán kính chiêu
+  spawnWheel(full) {
+    const cfg = SHADOW_SKILLS.X;
+    const color = full ? MOON : DARK;
+    const stars = [];
+    for (let i = 0; i < 8; i++) {
+      const s = new THREE.Mesh(starGeo, full ? this.starMats.full : this.starMats.dark);
+      s.scale.setScalar(0.6);
+      this.scene.add(s);
+      stars.push(s);
+    }
+    const disc = flatMesh(circleGeo, glowMat(full ? MOON : DARK_DEEP, 0.35));
+    this.scene.add(disc);
+    this.addEffect(0.38, (k) => {
+      const c = this.position;
+      const r = 1 + (cfg.radius - 1) * Math.min(1, k * 1.4);
+      stars.forEach((s, i) => {
+        const a = (i / stars.length) * Math.PI * 2 + k * Math.PI * 3;
+        s.position.set(c.x + Math.sin(a) * r, 2.4, c.z + Math.cos(a) * r);
+        s.rotation.y += 0.7;
+        if (Math.random() < 0.35) this.spawnMote(s.position.clone(), color, 0.16, 0.18);
+      });
+      disc.position.set(c.x, 0.06, c.z);
+      disc.scale.setScalar(r);
+      disc.material.opacity = 0.35 * (1 - k);
+    }, () => {
+      for (const s of stars) this.scene.remove(s);
+      this.scene.remove(disc);
+      disc.material.dispose();
+    });
+    this.spawnRing(this.position, cfg.radius, color, 0.35);
+  }
+
+  // C: vòng ánh trăng toả ra + vầng trăng lớn mọc lên rồi tan
+  spawnMoonFlash() {
+    const full = this.isFullMoon; // dạng MỚI
+    const color = full ? MOON : DARK;
+    const r = SHADOW_SKILLS.C.flashRadius;
+    this.spawnRing(this.position, r, color, 0.4);
+    this.spawnRing(this.position, r * 0.6, SILVER, 0.3, 0.1);
+    const big = new THREE.Mesh(full ? circleGeo : crescentGeo, glowMat(color, 0.85));
+    this.scene.add(big);
+    this.addEffect(0.6, (k) => {
+      big.position.set(this.position.x, 5 + 2.5 * k, this.position.z);
+      big.lookAt(big.position.x, big.position.y, big.position.z + 1);
+      big.scale.setScalar(1 + 1.6 * k);
+      big.material.opacity = 0.85 * (1 - k);
+    }, () => { this.scene.remove(big); big.material.dispose(); });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const p = new THREE.Vector3(this.position.x + Math.sin(a) * 1.2, 0.6, this.position.z + Math.cos(a) * 1.2);
+      this.spawnMote(p, color, 0.22, 0.55, new THREE.Vector3(Math.sin(a) * 3, 9, Math.cos(a) * 3));
+    }
+  }
+
+  // Ảnh Ấn nổ: quả cầu bóng tối co lại rồi bung ra
+  spawnMarkBurst(pos) {
+    const orb = new THREE.Mesh(sphereGeo, glowMat(DARK, 0.8));
+    orb.position.set(pos.x, 2.8, pos.z);
+    this.scene.add(orb);
+    this.addEffect(0.35, (k) => {
+      const s = k < 0.4 ? 1.8 * (1 - k / 0.4) + 0.4 : 0.4 + 3.2 * (k - 0.4) / 0.6;
+      orb.scale.setScalar(s);
+      orb.material.opacity = k < 0.4 ? 0.8 : 0.8 * (1 - (k - 0.4) / 0.6);
+    }, () => { this.scene.remove(orb); orb.material.dispose(); });
+    this.spawnRing(pos, 3, DARK, 0.35);
+    this.spawnSpark(pos.clone().setY(3), DARK, 2.2);
+  }
+
+  // ---------- CẬP NHẬT MỖI KHUNG HÌNH ----------
+  updateSkills(dt, vfx, targets, camera) {
+    for (let i = this.shots.length - 1; i >= 0; i--) this.updateShot(this.shots[i], i, dt, vfx, targets);
+    this.updateMarks(dt);
+
+    if (this.moonGroup) {
+      this.moonGroup.visible = !this.isDead;
+      const pulse = 1 + 0.06 * Math.sin(this.animTime * 4);
+      this.moonHalo.scale.setScalar(1.15 * pulse);
+      this.moonHalo.material.opacity = this.isFullMoon ? 0.3 : 0.18;
+      this.moonCrescent.rotation.z = 0.5 + 0.1 * Math.sin(this.animTime * 2);
+    }
+
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const e = this.effects[i];
+      if (e.delay > 0) { e.delay -= dt; continue; }
+      e.timer += dt;
+      const k = Math.min(1, e.timer / e.duration);
+      e.tick(k);
+      if (k >= 1) {
+        e.dispose();
+        this.effects.splice(i, 1);
+      }
+    }
+  }
+
+  // ---------- TƯ THẾ: vung tay phi tiêu, khăn quàng bay theo nhịp chạy ----------
+  updateAnimations(dt) {
+    super.updateAnimations(dt);
+    if (!this.handStar) return;
+    const throwing = this.isPunching && this.punchTimer > 0;
+    if (throwing) {
+      // Vung tay phải từ sau ra trước
+      const k = 1 - this.punchTimer / 0.22;
+      this.rightShoulder.rotation.x = -2.4 + k * 2.0;
+      this.rightShoulder.rotation.z = 0.2;
+    } else if (this.castPoseTimer > 0) {
+      const k = Math.min(1, 25 * dt);
+      this.rightShoulder.rotation.x = THREE.MathUtils.lerp(this.rightShoulder.rotation.x, -1.6, k);
+      this.leftShoulder.rotation.x = THREE.MathUtils.lerp(this.leftShoulder.rotation.x, -1.6, k);
+    }
+    this.handStar.rotation.y += dt * (throwing ? 30 : 6);
+    this.handStar.visible = !throwing;
+    const sway = this.isMoving ? Math.sin(this.runCycle * 2) * 0.2 : Math.sin(this.animTime * 2) * 0.05;
+    this.scarf.rotation.x = (this.isMoving ? 0.7 : 0.15) + sway;
+    for (const t of this.headTails) t.rotation.x = (this.isMoving ? 0.5 : 0.1) + sway;
+  }
+
+  // ---------- CHƠI QUA MẠNG ----------
+  // Dạng trăng lúc tung chiêu: máy khách diễn lại Z / X đúng dạng, C đổi đúng chiều
+  netCastState() {
+    return { fm: this.isFullMoon ? 1 : 0 };
+  }
+
+  applyNetCastState(v) {
+    if (v && 'fm' in v) this.setForm(v.fm ? 'full' : 'dark');
+  }
+
+  netExt(opp) {
+    return { fm: this.isFullMoon ? 1 : 0, mk: opp ? this.marksOn(opp) : 0 };
+  }
+
+  applyNetExt(ext, opp) {
+    const form = ext.fm ? 'full' : 'dark';
+    if (form !== this.form) this.setForm(form);
+    if (opp) this.setMarks(opp, ext.mk ?? 0);
+  }
+}

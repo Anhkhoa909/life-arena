@@ -178,6 +178,31 @@ export class SkillIndicatorManager {
       root.add(part.squeeze);
     }
 
+    if (spec.type === 'dashArea') {
+      // Vệt lướt (dải mảnh + chấm chỗ tới) rồi vùng quạt / vòng tròn tại chỗ lướt tới (Ảnh Sát)
+      part.lineGroup = new THREE.Group();
+      const pathGeo = new THREE.PlaneGeometry(0.6, spec.dash);
+      pathGeo.translate(0, spec.dash / 2, 0);
+      const path = new THREE.Mesh(pathGeo, mat(0xffffff, 0.55));
+      path.rotation.x = Math.PI / 2;
+      part.lineGroup.add(path);
+      const spot = flat(new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 32), mat(0xffffff, 0.85)), 0.02);
+      spot.position.z = spec.dash;
+      part.lineGroup.add(spot);
+      const area = new THREE.Group();
+      area.position.z = spec.dash;
+      if (spec.angle >= Math.PI * 2 - 1e-6) {
+        area.add(flat(new THREE.Mesh(new THREE.CircleGeometry(spec.length, 48), mat(col.fill, 0.32))));
+        area.add(flat(new THREE.Mesh(new THREE.RingGeometry(spec.length - 0.3, spec.length + 0.05, 48), mat(col.edge, 0.85)), 0.01));
+      } else {
+        const start = -Math.PI / 2 - spec.angle / 2; // tâm quạt hướng về +Z
+        area.add(flat(new THREE.Mesh(new THREE.CircleGeometry(spec.length, 48, start, spec.angle), mat(col.fill, 0.32))));
+        area.add(flat(new THREE.Mesh(new THREE.RingGeometry(spec.length - 0.3, spec.length + 0.05, 48, 1, start, spec.angle), mat(col.edge, 0.85)), 0.01));
+      }
+      part.lineGroup.add(area);
+      root.add(part.lineGroup);
+    }
+
     if (spec.type === 'circle') {
       part.circle = new THREE.Group();
       part.circle.add(flat(new THREE.Mesh(new THREE.CircleGeometry(spec.radius, 64), mat(col.fill, 0.32))));

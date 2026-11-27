@@ -87,7 +87,7 @@ export const BOT_DIFFICULTY = {
 export const DEFAULT_BOT_DIFFICULTY = 'normal';
 
 // Tướng bot được chọn ngẫu nhiên mỗi trận (cả 6 tướng đều có AI)
-export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost'];
+export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow'];
 
 // --- BẢN ĐỒ 1 ĐƯỜNG (đường chạy dọc trục Z) ---
 // Phe Xanh (người chơi) ở +Z, phe Đỏ (bot) ở -Z
@@ -796,6 +796,78 @@ export const FROST_STATS = {
 };
 
 // ========================================================
+// TƯỚNG 10: ẢNH SÁT · NGUYỆT ẢNH PHI TIÊU - xạ thủ phi tiêu, 2 dạng trăng (ý tưởng của người dùng, 27/11/2026)
+// C đổi dạng (người dùng): TRĂNG KHUẤT (bóng tối) sát thương x1.5 · TRĂNG TRÒN (ánh sáng) sát thương x1.0 + chạy nhanh.
+// Mỗi dạng đổi luôn cách các chiêu hoạt động (bảng người dùng chọn). Số liệu dưới đây là gốc (x1.0), dạng tối tự nhân.
+// ========================================================
+export const SHADOW_SKILLS = {
+  // 2 DẠNG TRĂNG (C đổi qua lại, giữ nguyên dạng khi chết / hồi sinh). Bắt đầu trận ở Trăng Khuất.
+  MOON: {
+    darkDamage: 1.5,        // Trăng Khuất: mọi sát thương x1.5 (người dùng)
+    fullDamage: 1.0,        // Trăng Tròn: x1.0 (người dùng)
+    fullSpeedBonus: 0.2     // Trăng Tròn: +20% tốc chạy
+  },
+
+  // CHIÊU 1: ẢNH BỘ TÁN TIÊU - tốc biến lên trước rồi bung phi tiêu hình quạt lớn từ chỗ đứng mới
+  Z: {
+    cooldown: 7.0,
+    manaCost: 60,
+    blinkDark: 5.0,         // Trăng Khuất: tốc biến ngắn, quạt to
+    blinkFull: 7.5,         // Trăng Tròn: tốc biến xa hơn, quạt nhỏ hơn
+    fanLengthDark: 9.0,
+    fanLengthFull: 7.0,
+    fanAngleDark: Math.PI * 0.7,  // 126°
+    fanAngleFull: Math.PI * 0.5,  // 90°
+    damage: 550             // Trăng Khuất: 825. 400 -> 550 (bot đấu bot: dồn sát thương kém xa Phong Linh)
+  },
+
+  // CHIÊU 2: NGUYỆT LUÂN TOÀN TIÊU - lướt tiến ngắn rồi xoay vòng phi tiêu quanh người
+  X: {
+    cooldown: 5.0,
+    manaCost: 45,
+    dashDistance: 3.5,      // ngắn hơn tốc biến Z (người dùng)
+    radius: 5.0,
+    damage: 400,            // Trăng Khuất: 600. 300 -> 400 (như Z)
+    slow: 0.35,             // chỉ Trăng Tròn: làm chậm
+    slowDuration: 1.5
+  },
+
+  // CHIÊU CUỐI: NGUYỆT BIẾN - đổi dạng trăng (nổ một vòng ánh trăng quanh người cho đẹp, không sát thương)
+  C: {
+    cooldown: 3.0,          // không cho đổi liên tục
+    manaCost: 0,
+    flashRadius: 4.0
+  },
+
+  // ĐÁNH THƯỜNG (M1): phi phi tiêu. Trăng Khuất bay chậm + cắm Ảnh Ấn; Trăng Tròn bay nhanh + xuyên lính
+  M1: {
+    range: 11.0,            // 10.5 -> 11 (bằng Phong Linh): tướng tầm xa khác bắn 12-13m, đứng ngoài tầm hoài
+    speedDark: 40.0,        // 30 -> 40: bot đấu bot 0/90 - tiêu chậm quá, đối thủ chạy thả diều là trượt
+    speedFull: 56.0,
+    hitRadius: 0.8,
+    interval: 0.55,
+    aimAssist: 0.45,
+    damage: 140,            // Trăng Khuất: 210 (Phong Linh 230)
+    finisherDamage: 210
+  },
+
+  // NỘI TẠI: ẢNH ẤN (chỉ Trăng Khuất) - phi tiêu trúng tướng cắm 1 ấn bóng; đủ 3 ấn thì nổ thêm sát thương
+  PASSIVE: {
+    marksNeeded: 3,
+    burstDamage: 160,       // Trăng Khuất: 240
+    duration: 4.0           // không cắm thêm trong bấy lâu thì ấn tan
+  }
+};
+
+// Chỉ số riêng. Bản đầu máu 2100 (mỏng hơn Phong Linh): bot đấu bot 0 thắng / 90 trận - chết ~8 mạng/trận
+// dù gây sát thương ngang tướng khác (cả 2 chiêu đều lướt TỚI, không có chiêu lùi như Phong Linh) -> 2700.
+export const SHADOW_STATS = {
+  maxHp: 2700,
+  maxMana: 500,
+  manaRegen: 18
+};
+
+// ========================================================
 // VÀNG & TRANG BỊ (người dùng, 26/11/2026): đánh lính / hạ tướng kiếm vàng, mua đồ Ở BẤT CỨ ĐÂU.
 // Không bắt đánh đòn cuối: lính chết gần mình là có vàng; ai ra đòn cuối được thêm một ít.
 // Mua trùng món được (người dùng), tối đa 4 ô. Bán lại được 60% giá.
@@ -881,7 +953,8 @@ export const BOT_BUILDS = {
   vampire: ['boots', 'sword', 'heart', 'blade'],
   beast: ['tome', 'crown', 'armor', 'eclipse'],
   flame: ['boots', 'blade', 'heart', 'cape'],
-  frost: ['tome', 'lotus', 'heart', 'crown']
+  frost: ['tome', 'lotus', 'heart', 'crown'],
+  shadow: ['bow', 'phoenix', 'bloodgem', 'windblade']
 };
 
 // ========================================================
@@ -893,6 +966,8 @@ export const BOT_BUILDS = {
 //   'point'    : vòng tầm + vùng tròn tại chuột (bị giới hạn tầm)
 //   'converge' : như 'point' + 2 đường chéo từ hai bên người tới điểm
 //   'squeeze'  : vòng tầm + 2 bức tường dọc hướng ngắm ở 2 bên điểm chọn (sóng ép của Băng Tâm)
+//   'dashArea' : vệt lướt dài `dash` theo hướng ngắm + vùng quạt (bán kính length, góc angle; angle >= 2π là vòng tròn)
+//                tại chỗ lướt tới (Ảnh Sát)
 // ========================================================
 // Tên: phong cách Hán Việt kiếm hiệp đồng bộ + tên riêng · danh hiệu (người dùng chọn, 24/11/2026).
 // name = tên riêng (hiện trên thanh máu bot, chip phòng đấu), title = danh hiệu; champLabel() ghép cả hai.
@@ -1032,6 +1107,34 @@ export const CHAMPIONS = {
       Z: { name: 'Băng Phong Vạn Lý', desc: `Đóng băng vùng cực lớn bán kính ${FROST_SKILLS.Z.radius}m trong ${FROST_SKILLS.Z.duration}s: kẻ địch trong vùng chậm ${Math.round(FROST_SKILLS.Z.slow * 100)}%`, indicator: { type: 'point', range: FROST_SKILLS.Z.range, radius: FROST_SKILLS.Z.radius } },
       X: { name: 'Băng Liên', desc: `Hoa sen băng nở bán kính ${FROST_SKILLS.X.radius}m, sau ${FROST_SKILLS.X.delay}s đóng băng kẻ địch trong vùng ${FROST_SKILLS.X.freeze}s, ${FROST_SKILLS.X.damage} sát thương`, indicator: { type: 'point', range: FROST_SKILLS.X.range, radius: FROST_SKILLS.X.radius } },
       C: { name: 'Song Triều Hợp Bích', desc: `2 bức tường sóng ép vào từ 2 bên, cuốn kẻ địch về giữa; đập nhau: ${FROST_SKILLS.C.damage} sát thương, choáng ${FROST_SKILLS.C.stun}s. Đồng đội bị sóng đi qua hồi ${FROST_SKILLS.C.allyHeal} máu`, indicator: { type: 'squeeze', range: FROST_SKILLS.C.range, width: FROST_SKILLS.C.sideDistance * 2, length: FROST_SKILLS.C.wallLength } }
+    }
+  },
+  shadow: {
+    id: 'shadow',
+    name: 'Ảnh Sát',
+    title: 'Nguyệt Ảnh Phi Tiêu',
+    role: 'Xạ thủ · phi tiêu, 2 dạng trăng, cơ động',
+    color: '#9d8cff',
+    kit: SHADOW_SKILLS,
+    basic: { name: 'Nguyệt Tiêu', desc: `Phi phi tiêu tầm ${SHADOW_SKILLS.M1.range}m. 🌑 Trăng Khuất: tiêu bay chậm, trúng tướng cắm Ảnh Ấn - đủ ${SHADOW_SKILLS.PASSIVE.marksNeeded} ấn thì nổ thêm ${SHADOW_SKILLS.PASSIVE.burstDamage} sát thương. 🌕 Trăng Tròn: tiêu bay nhanh, xuyên qua lính` },
+    skills: {
+      Z: {
+        name: 'Ảnh Bộ Tán Tiêu',
+        desc: `Tốc biến lên trước rồi bung phi tiêu hình quạt ${SHADOW_SKILLS.Z.damage} sát thương. 🌑 quạt to hơn (${SHADOW_SKILLS.Z.fanLengthDark}m) · 🌕 tốc biến xa hơn (${SHADOW_SKILLS.Z.blinkFull}m)`,
+        indicator: { type: 'dashArea', dash: SHADOW_SKILLS.Z.blinkDark, length: SHADOW_SKILLS.Z.fanLengthDark, angle: SHADOW_SKILLS.Z.fanAngleDark },
+        recastIndicator: { type: 'dashArea', dash: SHADOW_SKILLS.Z.blinkFull, length: SHADOW_SKILLS.Z.fanLengthFull, angle: SHADOW_SKILLS.Z.fanAngleFull }
+      },
+      X: {
+        name: 'Nguyệt Luân Toàn Tiêu',
+        desc: `Lướt tới ${SHADOW_SKILLS.X.dashDistance}m, xoay vòng phi tiêu quanh người bán kính ${SHADOW_SKILLS.X.radius}m: ${SHADOW_SKILLS.X.damage} sát thương. 🌕 làm chậm ${Math.round(SHADOW_SKILLS.X.slow * 100)}%`,
+        indicator: { type: 'dashArea', dash: SHADOW_SKILLS.X.dashDistance, length: SHADOW_SKILLS.X.radius, angle: Math.PI * 2 }
+      },
+      C: {
+        name: 'Nguyệt Biến',
+        formNames: { dark: 'Hóa Trăng Tròn', full: 'Hóa Trăng Khuất' }, // ô C hiện dạng sẽ đổi sang
+        desc: `Đổi dạng trăng. 🌑 Trăng Khuất: sát thương x${SHADOW_SKILLS.MOON.darkDamage}. 🌕 Trăng Tròn: sát thương x${SHADOW_SKILLS.MOON.fullDamage}, +${Math.round(SHADOW_SKILLS.MOON.fullSpeedBonus * 100)}% tốc chạy. Hồi ${SHADOW_SKILLS.C.cooldown}s`,
+        indicator: { type: 'circle', radius: SHADOW_SKILLS.C.flashRadius }
+      }
     }
   }
 };

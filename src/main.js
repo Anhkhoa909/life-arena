@@ -23,6 +23,7 @@ import { BloodVampire } from './vampire.js';
 import { BeastMage } from './beast.js';
 import { FlameFist } from './flame.js';
 import { FrostHealer } from './frost.js';
+import { MoonShadow } from './shadow.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
@@ -114,6 +115,7 @@ function createChampion(id, opts) {
   if (id === 'beast') return new BeastMage(scene, opts);
   if (id === 'flame') return new FlameFist(scene, opts);
   if (id === 'frost') return new FrostHealer(scene, opts);
+  if (id === 'shadow') return new MoonShadow(scene, opts);
   return new RobloxCharacter(scene, { ...opts, name: opts.name || CHAMPIONS.brawler.name });
 }
 
@@ -990,6 +992,11 @@ function updateHotbar() {
   // Bạo Quân: ô C rực cam & đổi tên thành Thiên Vương Phán Quyết khi Thiên Quang đủ bậc
   slots.C.slot?.classList.toggle('empowered', !!character.isEmpowered);
   if (CHAMP.skills.C.empoweredName) setText($('name-c'), character.isEmpowered ? CHAMP.skills.C.empoweredName : CHAMP.skills.C.name);
+  // Ảnh Sát: ô C hiện dạng trăng sẽ đổi sang; ô C sáng khi đang Trăng Tròn
+  if (CHAMP.skills.C.formNames && character.form) {
+    setText($('name-c'), CHAMP.skills.C.formNames[character.form]);
+    slots.C.slot?.classList.toggle('empowered', character.form === 'full');
+  }
 
   if (dashCdOverlay && slotDash) {
     const cd = character.dashCooldown;

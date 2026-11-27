@@ -2987,6 +2987,196 @@ console.log('\n[Băng Tâm] Hàn Thủy Y Nữ: vùng băng, hoa sen đóng băn
   }
 }
 
+console.log('\n[Ảnh Sát] Nguyệt Ảnh Phi Tiêu: 2 dạng trăng, tốc biến quạt, vòng phi tiêu, Ảnh Ấn');
+{
+  const { MoonShadow } = await import('./src/shadow.js');
+  const { SHADOW_SKILLS: S, SHADOW_STATS: SS } = await import('./src/skillConfig.js');
+  const setup = () => {
+    const scene = new THREE.Scene();
+    const world = new World();
+    const sh = world.add(new MoonShadow(scene, { team: 'blue' }));
+    const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    sh.position.set(0, 0, 0);
+    sh.facingAngle = Math.PI; // nhìn về -Z
+    foe.health.max = foe.health.current = 99999;
+    return { scene, world, sh, foe };
+  };
+  const run = (world, units, seconds) => {
+    const dt = 1 / 60;
+    for (let t = 0; t < seconds; t += dt) { for (const u of units) u.update(dt, null, world, null); world.update(dt); }
+  };
+  const ready = (sh) => { sh.cdZ = sh.cdX = sh.cdC = 0; sh.mana.current = sh.mana.max; sh.castPoseTimer = 0; };
+  const lost = (u) => u.health.max - u.health.current;
+  const near = (u, amount) => Math.abs(lost(u) - amount) <= 12; // mục tiêu tự hồi máu trong lúc chờ
+  const shoot = (sh, world, foe, units, wait = 0.6) => {
+    sh.attackCooldown = 0; sh.isPunching = false; sh.castPoseTimer = 0; sh.comboIndex = 0;
+    sh.faceTowards(foe.position); sh.punch(null, world); run(world, units, wait);
+  };
+
+  {
+    const { sh } = setup();
+    check(`máu ${SS.maxHp}, đánh thường tầm ${S.M1.range}m, bắt đầu ở Trăng Khuất`, sh.health.max === SS.maxHp && sh.kit.M1.range === S.M1.range && sh.form === 'dark');
+    check(`Trăng Khuất: sát thương x${S.MOON.darkDamage}, tốc chạy bình thường`, sh.damageMultiplier === S.MOON.darkDamage && sh.moveSpeedMultiplier === 1);
+  }
+  // C: đổi dạng qua lại, có hồi chiêu
+  {
+    const { world, sh } = setup();
+    ready(sh);
+    check('C tung được', sh.castSkill('C', null, null, world, null));
+    check(`C: thành Trăng Tròn - sát thương x${S.MOON.fullDamage}, +${S.MOON.fullSpeedBonus * 100}% tốc chạy`, sh.form === 'full' && sh.damageMultiplier === S.MOON.fullDamage && Math.abs(sh.moveSpeedMultiplier - (1 + S.MOON.fullSpeedBonus)) < 1e-9);
+    sh.castPoseTimer = 0;
+    check(`C: hồi ${S.C.cooldown}s mới đổi lại được`, !sh.castSkill('C', null, null, world, null) && sh.form === 'full');
+    // Trăng Tròn chạy nhanh hơn thật
+    const p0 = sh.position.clone();
+    sh.applyMovement(new THREE.Vector3(1, 0, 0), true, false, 1);
+    check('Trăng Tròn: chạy nhanh hơn 20%', Math.abs((sh.position.x - p0.x) - sh.walkSpeed * (1 + S.MOON.fullSpeedBonus)) < 1e-6);
+    run(world, [sh], S.C.cooldown + 0.1);
+    check('C: hết hồi chiêu đổi về Trăng Khuất', sh.castSkill('C', null, null, world, null) && sh.form === 'dark');
+    sh.die(null); sh.respawn();
+    check('chết / hồi sinh: giữ nguyên dạng trăng', sh.form === 'dark');
+  }
+  // Đánh thường: Trăng Khuất x1.5
+  {
+    const { world, sh, foe } = setup();
+    foe.position.set(0, 0, -7);
+    shoot(sh, world, foe, [sh, foe]);
+    const d = Math.round(S.M1.damage * S.MOON.darkDamage);
+    check(`Trăng Khuất: phi tiêu ${d} sát thương (x${S.MOON.darkDamage}), cắm 1 Ảnh Ấn`, near(foe, d) && sh.marksOn(foe) === 1, `(mất ${lost(foe)}, ấn ${sh.marksOn(foe)})`);
+  }
+  // Nội tại: đủ 3 ấn thì nổ thêm, xoá ấn
+  {
+    const { world, sh, foe } = setup();
+    foe.position.set(0, 0, -7);
+    for (let i = 0; i < S.PASSIVE.marksNeeded; i++) shoot(sh, world, foe, [sh, foe]);
+    const expect = S.PASSIVE.marksNeeded * Math.round(S.M1.damage * S.MOON.darkDamage) + Math.round(S.PASSIVE.burstDamage * S.MOON.darkDamage);
+    check(`nội tại: ${S.PASSIVE.marksNeeded} phát trúng thì Ảnh Ấn nổ thêm ${Math.round(S.PASSIVE.burstDamage * S.MOON.darkDamage)}`, near(foe, expect) && sh.marksOn(foe) === 0, `(mất ${lost(foe)}, cần ${expect})`);
+    shoot(sh, world, foe, [sh, foe]);
+    run(world, [sh, foe], S.PASSIVE.duration + 0.2);
+    check('nội tại: không cắm thêm thì ấn tan', sh.marksOn(foe) === 0);
+  }
+  // Trăng Tròn: tiêu xuyên lính, trúng tướng phía sau; không cắm ấn; sát thương x1.0
+  {
+    const { world, sh, foe } = setup();
+    sh.setForm('full');
+    foe.position.set(0, 0, -8);
+    const mn = world.add(new Minion(new THREE.Scene(), 'red', 'melee', new THREE.Vector3(0, 0, -4)));
+    mn.position.set(0, 0, -4);
+    mn.health.max = mn.health.current = 99999;
+    shoot(sh, world, foe, [sh, foe]);
+    check(`Trăng Tròn: tiêu xuyên lính, trúng cả tướng phía sau (${S.M1.damage})`, near(mn, S.M1.damage) && near(foe, S.M1.damage), `(lính mất ${lost(mn)}, tướng mất ${lost(foe)})`);
+    check('Trăng Tròn: không cắm Ảnh Ấn', sh.marksOn(foe) === 0);
+  }
+  {
+    const { world, sh, foe } = setup();
+    foe.position.set(0, 0, -8);
+    const mn = world.add(new Minion(new THREE.Scene(), 'red', 'melee', new THREE.Vector3(0, 0, -4)));
+    mn.position.set(0, 0, -4);
+    mn.health.max = mn.health.current = 99999;
+    shoot(sh, world, foe, [sh, foe]);
+    check('Trăng Khuất: lính đứng chắn đỡ phi tiêu', lost(mn) > 0 && lost(foe) === 0);
+  }
+  // Trăng Tròn bay nhanh hơn
+  {
+    const a = setup(), b = setup();
+    b.sh.setForm('full');
+    for (const s of [a, b]) { s.foe.position.set(0, 0, -10); s.sh.faceTowards(s.foe.position); s.sh.punch(null, s.world); run(s.world, [s.sh], 0.1); }
+    check('Trăng Tròn: phi tiêu bay nhanh hơn Trăng Khuất', b.sh.shots.length && a.sh.shots.length && b.sh.shots[0].traveled > a.sh.shots[0].traveled * 1.4);
+  }
+  // Z: tốc biến tới + quạt; Trăng Khuất quạt to, Trăng Tròn tốc biến xa
+  {
+    const { world, sh, foe } = setup();
+    ready(sh);
+    foe.position.set(S.Z.fanLengthDark * 0.5, 0, -S.Z.blinkDark - S.Z.fanLengthDark * 0.6); // lệch góc ~40°, ngoài quạt Trăng Tròn
+    const behind = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'red' }));
+    behind.position.set(0, 0, 3);
+    check('Z tung được', sh.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null));
+    check(`Z Trăng Khuất: tốc biến ${S.Z.blinkDark}m`, Math.abs(sh.position.z + S.Z.blinkDark) < 1e-6);
+    const d = Math.round(S.Z.damage * S.MOON.darkDamage);
+    check(`Z Trăng Khuất: quạt to ${S.Z.fanLengthDark}m trúng ${d}`, lost(foe) === d, `(mất ${lost(foe)})`);
+    check('Z: kẻ địch sau lưng không trúng', lost(behind) === 0);
+  }
+  {
+    const { world, sh, foe } = setup();
+    ready(sh);
+    sh.setForm('full');
+    foe.position.set(S.Z.fanLengthDark * 0.5, 0, -S.Z.blinkDark - S.Z.fanLengthDark * 0.6);
+    const front = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'red' }));
+    front.position.set(0, 0, -S.Z.blinkFull - 4);
+    sh.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null);
+    check(`Z Trăng Tròn: tốc biến xa hơn (${S.Z.blinkFull}m)`, Math.abs(sh.position.z + S.Z.blinkFull) < 1e-6);
+    check(`Z Trăng Tròn: quạt nhỏ hơn - kẻ lệch góc không trúng, kẻ phía trước trúng ${S.Z.damage}`, lost(foe) === 0 && lost(front) === S.Z.damage, `(lệch mất ${lost(foe)}, trước mất ${lost(front)})`);
+  }
+  // Z: bị giam (Thánh Vực) thì không tốc biến, quạt vẫn bung
+  {
+    const { world, sh, foe } = setup();
+    ready(sh);
+    sh.lockMobility(2);
+    foe.position.set(0, 0, -5);
+    sh.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null);
+    check('Z: bị giam thì đứng nguyên, quạt vẫn trúng', sh.position.length() < 1e-6 && lost(foe) > 0);
+  }
+  // X: lướt tới ngắn + vòng phi tiêu; Trăng Tròn làm chậm
+  {
+    const { world, sh, foe } = setup();
+    ready(sh);
+    foe.position.set(S.X.radius - 0.5, 0, -S.X.dashDistance);
+    const out = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'red' }));
+    out.position.set(-(S.X.radius + 2.5), 0, -S.X.dashDistance);
+    check('X tung được', sh.castSkill('X', new THREE.Vector3(0, 0, -10), null, world, null));
+    check(`X: lướt tới ${S.X.dashDistance}m (ngắn hơn Z)`, Math.abs(sh.position.z + S.X.dashDistance) < 1e-6 && S.X.dashDistance < S.Z.blinkDark);
+    const d = Math.round(S.X.damage * S.MOON.darkDamage);
+    check(`X Trăng Khuất: vòng phi tiêu ${d} sát thương, không làm chậm`, lost(foe) === d && !foe.isSlowed, `(mất ${lost(foe)})`);
+    check('X: ngoài vòng không trúng', lost(out) === 0);
+  }
+  {
+    const { world, sh, foe } = setup();
+    ready(sh);
+    sh.setForm('full');
+    foe.position.set(0, 0, -S.X.dashDistance - 2);
+    sh.castSkill('X', new THREE.Vector3(0, 0, -10), null, world, null);
+    check(`X Trăng Tròn: ${S.X.damage} sát thương + chậm ${S.X.slow * 100}%`, lost(foe) === S.X.damage && foe.isSlowed && Math.abs(foe.slowFactor - (1 - S.X.slow)) < 1e-9);
+  }
+  // Chơi qua mạng: trạng thái dạng trăng & ấn gửi / nhận được; máy khách không gây sát thương
+  {
+    const a = setup(), b = setup();
+    a.sh.setForm('full');
+    a.sh.setMarks(a.foe, 2);
+    const ext = a.sh.netExt(a.foe);
+    b.sh.applyNetExt(ext, b.foe);
+    check('mạng: máy khách nhận đúng dạng trăng & số ấn', b.sh.form === 'full' && b.sh.marksOn(b.foe) === 2);
+    b.sh.applyNetCastState({ fm: 0 });
+    check('mạng: diễn lại chiêu theo dạng lúc tung', b.sh.form === 'dark');
+  }
+  {
+    const { world, sh, foe } = setup();
+    world.puppet = true;
+    ready(sh);
+    foe.position.set(0, 0, -6);
+    sh.replaying = true;
+    sh.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null);
+    sh.replaying = false;
+    run(world, [sh, foe], 0.3);
+    check('máy khách: quạt chỉ vẽ, không trừ máu', lost(foe) === 0);
+  }
+  // Hiệu ứng dọn sạch sau chiêu
+  {
+    const { world, sh, foe } = setup();
+    const before = world.units.length;
+    const sceneKids0 = sh.scene.children.length;
+    ready(sh);
+    foe.position.set(0, 0, -6);
+    sh.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null);
+    run(world, [sh, foe], 1);
+    ready(sh);
+    sh.castSkill('X', new THREE.Vector3(0, 0, -10), null, world, null);
+    run(world, [sh, foe], 1);
+    ready(sh);
+    sh.castSkill('C', null, null, world, null);
+    run(world, [sh, foe], 1.5);
+    check('hiệu ứng chiêu dọn sạch', sh.effects.length === 0 && sh.scene.children.length === sceneKids0 && world.units.length === before, `(effects ${sh.effects.length}, scene ${sh.scene.children.length}/${sceneKids0})`);
+  }
+}
+
 console.log('\n[Bot Pháp Sư] Combo kết liễu: Z ngắm ra sau lưng để lao lên, rồi Xóa Trắng');
 {
   const run = (oppHp, dist, diff = 'hard') => {

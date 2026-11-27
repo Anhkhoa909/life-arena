@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, FLAME_SKILLS, FROST_SKILLS, BOT_BUILDS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
+import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, FLAME_SKILLS, FROST_SKILLS, SHADOW_SKILLS, BOT_BUILDS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { missingParts } from './economy.js';
 
@@ -196,7 +196,7 @@ export class BotController {
 
   // Chiêu thoát thân khi bị đuổi lúc rút lui (null: không có)
   get escapeKey() {
-    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C', vampire: 'X', beast: 'X', flame: 'X', frost: 'X' }[this.kind] ?? null;
+    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C', vampire: 'X', beast: 'X', flame: 'X', frost: 'X', shadow: 'X' }[this.kind] ?? null;
   }
 
   // Chiêu dọn lính tụ đông: { key, radius, range } (null: chỉ đánh thường)
@@ -284,11 +284,20 @@ export class BotController {
       }
       // Bị đuổi sát: Đấu Sĩ dậm đất làm choáng, Pháp Sư giật lùi + tung cầu choáng,
       // Hộ Vệ Cõng Chạy (tăng tốc - nếu đối thủ đứng sát thì khiêng luôn về nhà)
+      // Ảnh Sát: rút lui thì đổi sang Trăng Tròn (+20% tốc chạy)
+      if (this.kind === 'shadow' && !c.isFullMoon && c.canCast('C') && this.skillGap <= 0) {
+        if (this.cast('C', null, vfx)) this.skillGap = 0.3;
+      }
       const escapeKey = this.escapeKey;
       if (escapeKey && oppVisible && oppDist < 8 && c.canCast(escapeKey) && this.skillGap <= 0 && this.willCast()) {
-        // Ma Quân đang Huyết Cuồng: X là tốc biến -> tốc biến về phía nhà, không lao vào đối thủ
-        const aim = c.isRecast?.(escapeKey) ? home.clone() : this.aimAt(opp.position);
+        // Ma Quân đang Huyết Cuồng: X là tốc biến -> tốc biến về phía nhà, không lao vào đối thủ.
+        // Ảnh Sát: X lướt TỚI -> lướt về phía nhà
+        const aim = c.isRecast?.(escapeKey) || this.kind === 'shadow' ? home.clone() : this.aimAt(opp.position);
         this.cast(escapeKey, aim, vfx);
+        this.skillGap = randRange(this.cfg.skillGap);
+      } else if (this.kind === 'shadow' && oppVisible && oppDist < 6 && !c.canCast('X') && c.canCast('Z') && this.skillGap <= 0 && this.willCast()) {
+        // Ảnh Sát hết X: tốc biến Z về phía nhà
+        this.cast('Z', home.clone(), vfx);
         this.skillGap = randRange(this.cfg.skillGap);
       }
       return;
@@ -315,6 +324,7 @@ export class BotController {
         else if (this.kind === 'beast') this.fightBeast(opp, oppDist, vfx);
         else if (this.kind === 'flame') this.fightFlame(opp, oppDist, vfx);
         else if (this.kind === 'frost') this.fightFrost(opp, oppDist, vfx);
+        else if (this.kind === 'shadow') this.fightShadow(opp, oppDist, vfx);
         else this.fight(opp, oppDist, vfx);
         return;
       }
@@ -806,6 +816,59 @@ export class BotController {
       } else if (c.canCast('X') && dist <= K.X.range + 2 && (opp.isSlowed || opp.isControlled || c.getCooldown('Z') > 3)) {
         // Đối thủ đang chậm trong vùng băng: khó thoát hoa sen
         if (this.willCast(opp.isSlowed ? cfg.comboChance : cfg.skillChance)) cast = this.cast('X', lead(K.X.delay), vfx);
+      }
+      if (cast) this.skillGap = randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // ---------- ẢNH SÁT ----------
+  // Đánh nhau ở Trăng Khuất (sát thương x1.5), đuổi theo / chạy thì Trăng Tròn (chạy nhanh).
+  // Thả diều giữ cách ~8.5m phi tiêu. Z tốc biến + quạt khi đối thủ trong tầm quạt (kết liễu / đuổi kẻ bỏ chạy);
+  // X lướt tới xoay vòng khi đối thủ đứng gần chỗ lướt tới.
+  fightShadow(opp, dist, vfx) {
+    const c = this.champ;
+    const cfg = this.cfg;
+    const K = SHADOW_SKILLS;
+    const keepDist = K.M1.range - 2;
+    this.trackOpp(opp);
+
+    const away = new THREE.Vector3(c.position.x - opp.position.x, 0, c.position.z - opp.position.z);
+    if (away.lengthSq() < 0.01) away.set(0, 0, c.team === 'red' ? -1 : 1);
+    away.normalize();
+    this.moveGoal = opp.position.clone().addScaledVector(away, keepDist);
+    this.world.clampToBounds?.(this.moveGoal, c.hitRadius);
+    this.stopDistance = 1.0;
+    this.sprint = dist > K.M1.range + 4;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      const full = c.isFullMoon;
+      const blink = full ? K.Z.blinkFull : K.Z.blinkDark;
+      const fan = full ? K.Z.fanLengthFull : K.Z.fanLengthDark;
+      const zDmg = K.Z.damage * c.damageMultiplier;
+      const oppMelee = opp.kit?.M1?.range === undefined;
+      const lethal = opp.health.current <= zDmg * 1.1;
+      // Muốn dạng nào: trong tầm đánh thì Trăng Khuất, đối thủ ở xa (đang đuổi) thì Trăng Tròn
+      const wantFull = dist > K.M1.range + 4;
+      // Lướt theo hướng ngắm -> ngắm ra sau lưng là lùi: X lùi 3.5m, vòng phi tiêu bán kính 5m vẫn trúng kẻ đang áp sát
+      const back = c.position.clone().addScaledVector(away, 6);
+      if (c.canCast('C') && wantFull !== full && (cfg.comboChance >= 0.4 || Math.random() < 0.5)) {
+        cast = this.cast('C', null, vfx);
+      } else if (oppMelee && dist <= 4.5 && c.canCast('X')) {
+        if (this.willCast()) cast = this.cast('X', back, vfx);
+      } else if (oppMelee && dist <= 3.5 && c.health.ratio < 0.5 && c.canCast('Z') && cfg.comboChance >= 0.4) {
+        // Nguy: tốc biến Z ra sau thoát thân (quạt bắn ra sau, bỏ sát thương)
+        if (this.willCast()) cast = this.cast('Z', back, vfx);
+      } else if (c.canCast('Z') && dist >= blink * 0.6 && dist <= blink + fan - 1.5 &&
+          // Tốc biến lao vào là tự đưa mặt cho đối thủ: chỉ để kết liễu / đuổi kẻ chạy khỏi tầm phi tiêu
+          (lethal || dist > K.M1.range - 0.5 || opp.isControlled) &&
+          (!this.underEnemyTower(opp.position) || (cfg.canDive && lethal))) {
+        if (this.willCast(lethal ? cfg.comboChance + 0.3 : cfg.skillChance)) cast = this.cast('Z', this.leadAim(opp, 40), vfx);
+      } else if (c.canCast('X') && dist <= K.X.dashDistance + K.X.radius + 0.5 && (!oppMelee || opp.health.ratio < 0.4)) {
+        // Vòng phi tiêu: lướt tới vừa đủ để vòng chạm đối thủ (từ khoảng cách thả diều vẫn với tới)
+        if (this.willCast()) cast = this.cast('X', this.aimAt(opp.position), vfx);
       }
       if (cast) this.skillGap = randRange(cfg.skillGap);
     }
