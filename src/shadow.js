@@ -749,7 +749,11 @@ export class MoonShadow extends RobloxCharacter {
 
     const punching = this.isPunching && this.punchTimer > 0;
     const skillThrow = this.throwTimer > 0;
-    const swing = (t, dur) => -2.5 + (1 - t / dur) * 2.1; // vung từ sau đầu ra trước
+    // Vung từ SAU LƯNG ra TRƯỚC MẶT (+0.7: tay ra sau, -1.7: tay duỗi thẳng ra trước lúc buông phi tiêu)
+    const swing = (t, dur) => {
+      const p = Math.min(1, (1 - t / dur) * 1.4); // vung nhanh rồi giữ tay ở phía trước
+      return 0.7 - (1 - (1 - p) * (1 - p)) * 2.4;
+    };
     const k = Math.min(1, 25 * dt);
 
     // Tay phải: phi (đánh thường / loạt chiêu) hoặc giơ lên khi niệm chiêu
