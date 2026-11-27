@@ -3265,6 +3265,40 @@ console.log('\n[Sự kiện] Ngục Linh Hồn: 7 phòng, nhiệm vụ, xích đ
   globalThis.localStorage = prevLS;
 }
 
+console.log('\n[Skin Aris] Chiêu hiệu ứng riêng: chỉ đẹp hơn, sát thương y hệt, dọn sạch hiệu ứng');
+{
+  const SK = await import('./src/skins.js');
+  // Đánh thường 4 đòn, tụ sáng, Z trúng (tốc biến) + Z lần 2, X, C; trả về máu đối thủ mất & số vật thể còn trong scene
+  const run = (skin) => {
+    const scene = new THREE.Scene();
+    const world = new World();
+    const ty = world.add(new SunTyrant(scene, { team: 'blue', skin }));
+    const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    foe.health.max = foe.health.current = 999999;
+    foe.hpRegen = 0;
+    foe.position.set(0, 0, -10);
+    const dt = 1 / 60;
+    const step = (sec) => { for (let t = 0; t < sec; t += dt) { ty.update(dt, null, world, null); foe.update(dt, null, world, null); world.update(dt); } };
+    const base = scene.children.length;
+    const ready = () => { ty.cdZ = ty.cdX = ty.cdC = 0; ty.mana.current = ty.mana.max; ty.castPoseTimer = 0; };
+    ty.setGathering(true); ty.gatherHeld = 99; step(0.5); ty.setGathering(false);
+    ready(); ty.castSkill('Z', foe.position.clone(), null, world, null); step(0.6);
+    ready(); ty.castSkill('Z', foe.position.clone(), null, world, null); step(0.6);
+    for (let i = 0; i < 4; i++) { ty.attackCooldown = 0; ty.isPunching = false; ty.faceTowards(foe.position); ty.punch(null, world); step(0.35); }
+    ready(); ty.castSkill('X', null, null, world, null); step(0.5);
+    ready(); ty.castSkill('C', foe.position.clone(), null, world, null); step(2.0);
+    const mid = scene.children.length;
+    ty.removeSanctuary(); step(3);
+    return { lost: foe.health.max - foe.health.current, extra: scene.children.length - base, mid, ty };
+  };
+  const plain = run(null);
+  const shine = run(SK.SKINS['tyrant-aris']);
+  check('skin Aris bật hiệu ứng riêng, bản gốc thì không', shine.ty.shine && !plain.ty.shine);
+  check('sát thương y hệt bản gốc', plain.lost > 0 && Math.abs(plain.lost - shine.lost) <= 2, `(gốc ${plain.lost}, Aris ${shine.lost})`);
+  check('trong lúc tung chiêu có nhiều hiệu ứng hơn bản gốc', shine.mid > plain.mid, `(gốc ${plain.mid}, Aris ${shine.mid})`);
+  check('xong chiêu: dọn sạch hiệu ứng như bản gốc', shine.extra === plain.extra && shine.ty.effects.length === 0, `(gốc +${plain.extra}, Aris +${shine.extra}, còn ${shine.ty.effects.length} hiệu ứng)`);
+}
+
 console.log('\n[Sự kiện đợt 2] 5 skin mới, Cửa hàng Ngục, đổi Ruby, hồ sơ (khung tên / giao diện / danh hiệu)');
 {
   const store = new Map();

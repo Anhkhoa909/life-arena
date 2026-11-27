@@ -594,6 +594,16 @@
   - **Giao diện "Ngục Linh Hồn"** (`HomeStage.drawPrison`): tường gạch đá tối, 2 cửa phòng giam song sắt có lửa hồn tím, 7 xích treo từ trần (xích đã đứt: gãy ngắn, ánh vàng), cột sáng vàng rọi xuống bệ; mỗi xích đứt cả ngục ấm & sáng hơn; đốm hồn tím bay lên.
 - `test_skills` **709/709** (27 test mới), `test_online` 69/69, build OK. Edge headless: 5 skin trên bệ, giao diện ngục, mua ở cửa hàng, bảng hồ sơ - không lỗi JS.
 
+### 74. Chiêu riêng của skin Shine Emperor Aris
+- Người dùng: mặc skin Aris thì chiêu "siêu đẹp". Chỉ thêm hình ảnh (`skin.fx = 'shine'`, `SunTyrant.shine`), **sát thương / tầm / hồi chiêu y hệt bản gốc** (test so 2 bản).
+- Chủ đề: vàng ròng + trắng + **xanh ngọc bích**, vòng mặt trời có tia (như 2 vòng sau đầu), cột sáng từ trời, ánh sáng tự bay về phía ngài.
+  - **Đánh thường**: thêm lưỡi chém ngọc bích, lấp lánh 4 cánh dọc mép; đòn cuối toả tia nắng + vòng mặt trời bùng ra.
+  - **Z Phi Giáo**: giáo có cánh vàng, ngọc xanh, vòng mặt trời quay quanh thân giáo, đuôi sao chổi, lông vũ & đốm ngọc bay theo. Trúng: **cột sáng giáng xuống mục tiêu** + tia nắng + vòng mặt trời bùng. Tốc biến: tan thành lông vũ, hiện ra trong cột sáng, ánh sáng đổ về.
+  - **X Thánh Vực**: lúc bật cột sáng giáng lên Aris + tia nắng toả khắp vòng; sàn có vòng hào quang 24 tia xoay ngược, vòng ngọc bích, **vòng mặt trời khổng lồ lơ lửng trên trời**, vòm sáng mờ, ánh sáng rơi từ trời vào vòng.
+  - **C Mặt Trời Phán Xét**: thêm vòng mặt trời ngoài quay, lõi ngọc bích, ánh sáng khắp nơi đổ về mặt trời khi nạp; bắn: tia thần thánh mảnh quanh tia chính, chuỗi vòng sáng chạy dọc đường bắn, tia nắng ở gốc, cột sáng + vòng mặt trời khổng lồ ở cuối tia, lông vũ rơi dọc vệt.
+  - **Tụ Hào Quang** (giữ chuột): ánh sáng từ xung quanh bay về ngực.
+- `test_skills` 713/713 (4 test mới), Edge headless: Đấu tập thử đủ chiêu, không lỗi JS.
+
 ### Việc có thể làm tiếp
 - Sự kiện Ngục Linh Hồn **đợt 3**: Thử Thách Vua (bot tăng sức + luật riêng), mã quà tặng chéo với LIFEQUEST, hiệu ứng hạ gục "Xích Đứt". Chờ người dùng đặt tên / tính cách 7 vị vua.
 - Khung tên / danh hiệu mới chỉ hiện ở màn hình chính (chưa hiện trong trận / cho đối thủ qua mạng).

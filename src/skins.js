@@ -360,6 +360,7 @@ export const SKINS = {
       }
     },
     aura: 0xffe08a,
+    fx: 'shine',            // chiêu có hiệu ứng riêng (tyrant.js: shineSlash / dressShineSpear / ...)
     showcase: arisShowcase
   },
   // Phòng 7 (vị vua thời chiến tranh Bắc Ire, người từng biết Gusest)

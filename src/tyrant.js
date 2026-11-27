@@ -27,6 +27,7 @@ const HAIR = 0xf3dc98; // tóc hơi ngả vàng
 
 const GOLD = 0xffd54a;
 const LIGHT = 0xfff6d0;
+const SAPPHIRE = 0x5aa0ff; // xanh ngọc bích (skin Shine Emperor Aris)
 const SUN_MIN = 0.3;  // bán kính mặt trời lúc mới hiện
 const SUN_MAX = 2.6;  // bán kính khi nạp đầy
 
@@ -61,7 +62,7 @@ function makeFlyingSpear() {
 
 function disposeTree(obj) {
   obj.traverse(o => {
-    if (o.geometry && o.geometry !== sphereGeo && o.geometry !== cylGeo && o.geometry !== circleGeo && o.geometry !== ringGeo) {
+    if (o.geometry && o.geometry !== sphereGeo && o.geometry !== cylGeo && o.geometry !== circleGeo && o.geometry !== ringGeo && o.geometry !== fxBoxGeo && o.geometry !== featherGeo) {
       o.geometry.dispose();
     }
     if (o.material) o.material.dispose();
@@ -146,6 +147,7 @@ export class SunTyrant extends RobloxCharacter {
       this.radiance = Math.min(this.radianceMax, this.radiance + dt / P.secondsPerLevel);
       this.radianceIdle = 0;
       if (this.radianceLevel > before) this.spawnRingFlash(this.position.clone(), 2 + this.radianceLevel, 0.35);
+      if (this.shine) this.shineGather(dt);
       if (!wasFull && this.isEmpowered) soundFX.playStunChime();
     } else {
       this.radianceIdle += dt;
@@ -281,7 +283,10 @@ export class SunTyrant extends RobloxCharacter {
     const starting = this.canAct && !this.isPunching && !this.isDashing && !this.isLeaping && this.attackCooldown <= 0;
     const combo = this.comboIndex;
     const hit = super.punch(vfx, targets);
-    if (starting) this.spawnSlash(combo === 3);
+    if (starting) {
+      this.spawnSlash(combo === 3);
+      if (this.shine) this.shineSlash(combo === 3);
+    }
     return hit;
   }
 
@@ -454,6 +459,7 @@ export class SunTyrant extends RobloxCharacter {
     mesh.position.copy(this.position).addScaledVector(dir, 1.0);
     mesh.position.y = 2.6;
     mesh.rotation.y = Math.atan2(dir.x, dir.z);
+    if (this.shine) this.dressShineSpear(mesh, isRecast);
     if (isRecast) mesh.scale.setScalar(1.8); // giáo siêu xa: to hơn hẳn
     this.scene.add(mesh);
     // Lần phi 2: giáo siêu xa, nhanh, đau, không tốc biến
@@ -481,6 +487,7 @@ export class SunTyrant extends RobloxCharacter {
     if (s.trailCd <= 0) {
       s.trailCd = 0.02;
       this.spawnMote(s.mesh.position.clone().addScaledVector(s.dir, -1.5), s.isRecast ? 0xffa21f : GOLD, s.isRecast ? 0.45 : 0.25, 0.3, 0.3);
+      if (this.shine) this.shineSpearTrail(s);
     }
 
     for (const target of this.getSkillTargets(targets)) {
@@ -493,6 +500,7 @@ export class SunTyrant extends RobloxCharacter {
       if (vfx) vfx.spawnHitSparks(s.mesh.position.clone());
       this.spawnRingFlash(target.position.clone(), s.isRecast ? 3.2 : 2.0, 0.3);
       this.spawnCrossFlare(target.position.clone().setY(2.8), s.isRecast ? 5 : 3, s.isRecast ? 0.4 : 0.28);
+      if (this.shine) this.shineSpearHit(target.position.clone(), s.isRecast);
 
       if (!s.isRecast) {
         // Lần phi đầu: tốc biến tới mục tiêu (nếu còn hành động được và không bị giam) + được phi lần 2
@@ -521,6 +529,7 @@ export class SunTyrant extends RobloxCharacter {
     const p = target.position.clone().addScaledVector(back, cfg.blinkOffset);
     p.y = 0;
     this.world?.clampToBounds(p, this.hitRadius);
+    if (this.shine) this.shineBlink(this.position.clone(), p.clone());
 
     this.isDashing = false;
     this.isLeaping = false;
@@ -600,6 +609,7 @@ export class SunTyrant extends RobloxCharacter {
 
     // trapped: đơn vị địch bị giam -> vòng xích sáng dưới chân
     this.sanctuary = { center, timer: cfg.duration, group, floor, edge, inner, wall, glyph, pillars, moteCd: 0, trapped: new Map() };
+    if (this.shine) this.dressShineSanctuary(this.sanctuary);
     this.spawnFeathers(this.position, 10);
     this.updateCage();
     this.castPoseTimer = 0.2;
@@ -624,6 +634,7 @@ export class SunTyrant extends RobloxCharacter {
     s.edge.material.opacity = 0.85 * blink;
     s.wall.material.opacity = 0.12 * blink;
     s.glyph.rotation.y += dt * 0.6;
+    if (s.shine) this.updateShineSanctuary(s, dt, blink);
     s.pillars.forEach((pl, i) => {
       pl.material.opacity = (0.25 + 0.2 * Math.sin(this.animTime * 5 + i)) * blink;
       pl.scale.y = 7 * Math.min(1, (cfg.duration - s.timer) * 6); // mọc lên lúc mới bật
@@ -737,6 +748,7 @@ export class SunTyrant extends RobloxCharacter {
     this.scene.add(telegraph);
 
     this.sun = { dir, origin: this.position.clone().setY(0), timer: 0, fired: false, sunGroup, corona, spikes, telegraph };
+    if (this.shine) this.dressShineSun(this.sun);
 
     soundFX.playLeapLaunch();
     camera?.addShake?.(0.15);
@@ -779,6 +791,7 @@ export class SunTyrant extends RobloxCharacter {
     if (this.camera) s.spikes.quaternion.copy(this.camera.quaternion);
     s.spikes.rotateZ(s.spikeAngle);
     s.telegraph.material.opacity = 0.12 + 0.25 * t + 0.08 * Math.sin(this.animTime * 25);
+    if (s.shine) this.updateShineSun(s, dt);
 
     // Kẻ địch đứng trong vệt sáng lúc nạp: chậm & không lướt được (ra khỏi vệt thì hết ngay)
     for (const u of this.getSkillTargets(targets)) {
@@ -840,6 +853,7 @@ export class SunTyrant extends RobloxCharacter {
       p.y = 0.5 + Math.random() * 2;
       this.spawnMote(p, Math.random() < 0.5 ? GOLD : LIGHT, 0.3 + Math.random() * 0.3, 3, 0.6);
     }
+    if (s.shine) this.shineBeam(from, s.origin.clone(), s.dir.clone(), empowered);
     // Vệt cháy trên mặt đất
     const scorch = s.telegraph;
     scorch.material.color.setHex(LIGHT);
@@ -958,6 +972,322 @@ export class SunTyrant extends RobloxCharacter {
       this.scene.remove(ring);
       ring.material.dispose();
     });
+  }
+
+  // ========================================================
+  // HIỆU ỨNG RIÊNG SKIN SHINE EMPEROR ARIS (người dùng: "chiêu siêu đẹp")
+  // Chỉ là hình ảnh: sát thương / tầm / hồi chiêu y như bản gốc.
+  // Chủ đề: vàng ròng + trắng ánh sáng + xanh ngọc bích (ngọc trên vương miện / giáo), vòng mặt trời có tia,
+  // cột sáng từ trời giáng xuống, ánh sáng tự bay về phía ngài.
+  // ========================================================
+  get shine() {
+    return this.skin?.fx === 'shine';
+  }
+
+  // Vòng mặt trời có tia (giống 2 vòng sau đầu Aris). Dựng đứng trong mặt phẳng XY.
+  makeSunHalo(radius, rays = 16, color = GOLD, opacity = 0.85) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(radius, Math.max(0.03, radius * 0.035), 6, 64), glowMat(color, opacity)));
+    for (let i = 0; i < rays; i++) {
+      const a = (i / rays) * Math.PI * 2;
+      const len = radius * (i % 2 ? 0.2 : 0.38);
+      const r = new THREE.Mesh(fxBoxGeo, glowMat(i % 2 ? color : LIGHT, opacity));
+      r.scale.set(Math.min(0.12, radius * 0.035), len, 0.02);
+      r.position.set(Math.sin(a) * (radius * 1.08 + len / 2), Math.cos(a) * (radius * 1.08 + len / 2), 0);
+      r.rotation.z = -a;
+      g.add(r);
+    }
+    return g;
+  }
+
+  // Cột sáng từ trời giáng xuống
+  spawnSkyPillar(pos, radius = 1.2, duration = 0.6) {
+    const outer = new THREE.Mesh(cylGeo, glowMat(LIGHT, 0.7));
+    const core = new THREE.Mesh(cylGeo, glowMat(0xffffff, 0.95));
+    for (const m of [outer, core]) { m.position.set(pos.x, 15, pos.z); this.scene.add(m); }
+    this.addEffect(duration, (k) => {
+      const grow = Math.min(1, k / 0.12);
+      outer.scale.set(radius * (0.3 + 0.7 * grow) * (1 + 0.4 * k), 30 * grow, radius * (0.3 + 0.7 * grow) * (1 + 0.4 * k));
+      core.scale.set(radius * 0.32 * (1 - k * 0.8), 30 * grow, radius * 0.32 * (1 - k * 0.8));
+      outer.material.opacity = 0.65 * (1 - k);
+      core.material.opacity = 0.95 * (1 - k * k);
+    }, () => { for (const m of [outer, core]) { this.scene.remove(m); m.material.dispose(); } });
+  }
+
+  // Tia nắng toả tròn trên mặt đất
+  spawnSunburst(pos, radius, duration = 0.5, n = 16) {
+    const g = new THREE.Group();
+    g.position.set(pos.x, 0.12, pos.z);
+    const spin = Math.random() * Math.PI;
+    const rays = [];
+    for (let i = 0; i < n; i++) {
+      const a = spin + (i / n) * Math.PI * 2;
+      const m = new THREE.Mesh(fxBoxGeo, glowMat(i % 2 ? GOLD : LIGHT, 0.95));
+      m.rotation.y = a;
+      g.add(m);
+      rays.push({ m, a, len: radius * (i % 2 ? 0.65 : 1) });
+    }
+    this.scene.add(g);
+    this.addEffect(duration, (k) => {
+      const e = Math.sqrt(k);
+      for (const r of rays) {
+        const L = r.len * e;
+        r.m.scale.set(0.08 + 0.3 * (1 - k), 0.02, Math.max(0.01, L * 0.7));
+        const c = 0.4 + L * 0.5;
+        r.m.position.set(Math.sin(r.a) * c, 0, Math.cos(r.a) * c);
+        r.m.material.opacity = 0.95 * (1 - k);
+      }
+    }, () => { this.scene.remove(g); g.traverse(o => o.material?.dispose()); });
+  }
+
+  // Vòng mặt trời dựng đứng bùng ra (luôn quay mặt về camera)
+  spawnHaloBurst(pos, radius, duration = 0.5) {
+    const h = this.makeSunHalo(1, 16, GOLD, 0.9);
+    h.position.copy(pos);
+    this.scene.add(h);
+    const mats = [];
+    h.traverse(o => o.material && mats.push(o.material));
+    this.addEffect(duration, (k) => {
+      if (this.camera) h.quaternion.copy(this.camera.quaternion);
+      h.rotateZ(k * 3);
+      h.scale.setScalar(0.2 + radius * (1 - (1 - k) * (1 - k)));
+      for (const m of mats) m.opacity = 0.9 * (1 - k);
+    }, () => { this.scene.remove(h); disposeTree(h); });
+  }
+
+  // Đốm sáng bay VỀ một điểm (ánh sáng tự tìm đến ngài). getTarget() -> Vector3
+  spawnInflow(from, getTarget, color = GOLD, size = 0.16, life = 0.5) {
+    const m = new THREE.Mesh(featherGeo, glowMat(color, 0));
+    m.scale.setScalar(size);
+    m.position.copy(from);
+    this.scene.add(m);
+    this.addEffect(life, (k) => {
+      const e = k * k * (3 - 2 * k);
+      m.position.lerpVectors(from, getTarget(), e);
+      m.rotation.y += 0.3;
+      m.material.opacity = 0.95 * Math.sin(k * Math.PI);
+    }, () => { this.scene.remove(m); m.material.dispose(); });
+  }
+
+  // Lấp lánh 4 cánh nhỏ (quay về camera)
+  spawnSparkle(pos, size = 0.6, life = 0.35, color = LIGHT) {
+    const g = new THREE.Group();
+    g.position.copy(pos);
+    for (const [w, h] of [[size, size * 0.12], [size * 0.12, size * 1.4]]) {
+      const b = new THREE.Mesh(fxBoxGeo, glowMat(color, 1));
+      b.scale.set(w, h, 0.02);
+      g.add(b);
+    }
+    this.scene.add(g);
+    this.addEffect(life, (k) => {
+      if (this.camera) g.quaternion.copy(this.camera.quaternion);
+      g.scale.setScalar(Math.sin(k * Math.PI) * 1.2);
+      g.children.forEach(b => { b.material.opacity = 1 - k; });
+    }, () => { this.scene.remove(g); g.traverse(o => o.material?.dispose()); });
+  }
+
+  // Đánh thường: thêm lưỡi chém xanh ngọc bên trong, lấp lánh dọc mép; đòn cuối có tia nắng + vòng mặt trời
+  shineSlash(finisher) {
+    const reach = TYRANT_SKILLS.M1.reach;
+    const g = new THREE.Group();
+    g.position.set(this.position.x, this.position.y + 2.5, this.position.z);
+    g.rotation.y = this.facingAngle;
+    g.rotation.z = (this.comboIndex % 2 === 0 ? -1 : 1) * 0.3;
+    const arcLen = finisher ? 3.0 : 2.3;
+    const geo = new THREE.RingGeometry(reach * 0.35, reach * 0.62, 32, 1, -Math.PI / 2 - arcLen / 2, arcLen);
+    const arc = new THREE.Mesh(geo, glowMat(SAPPHIRE, 0.8));
+    arc.rotation.x = -Math.PI / 2;
+    g.add(arc);
+    this.scene.add(g);
+    this.addEffect(finisher ? 0.32 : 0.24, (k) => {
+      arc.scale.set(0.8 + 0.5 * k, 0.8 + 0.5 * k, 1);
+      arc.material.opacity = 0.8 * (1 - k * k);
+    }, () => { this.scene.remove(g); disposeTree(g); });
+    // Lấp lánh dọc mép lưỡi chém
+    const f = new THREE.Vector3(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));
+    const side = new THREE.Vector3(f.z, 0, -f.x);
+    for (let i = 0; i < (finisher ? 7 : 4); i++) {
+      const t = (Math.random() - 0.5) * 1.6;
+      const p = this.position.clone().addScaledVector(f, reach * (0.9 + 0.3 * Math.random()) * Math.cos(t)).addScaledVector(side, reach * Math.sin(t));
+      p.y = 2 + Math.random() * 1.2;
+      this.spawnSparkle(p, 0.5 + Math.random() * 0.4, 0.3 + Math.random() * 0.15, Math.random() < 0.3 ? SAPPHIRE : LIGHT);
+    }
+    if (finisher) {
+      const front = this.position.clone().addScaledVector(f, reach);
+      this.spawnSunburst(front, 4, 0.4, 12);
+      this.spawnHaloBurst(front.clone().setY(2.6), 2.2, 0.4);
+    }
+  }
+
+  // Giáo bay: cánh vàng, ngọc xanh, vòng mặt trời quay quanh thân giáo
+  dressShineSpear(mesh, isRecast) {
+    const goldM = new THREE.MeshBasicMaterial({ color: 0xffd76a });
+    for (const s of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.5, 4), goldM.clone());
+      wing.position.set(s * 0.55, 0, 2.2);
+      wing.rotation.set(Math.PI / 2, 0, s * -1.05);
+      mesh.add(wing);
+    }
+    goldM.dispose();
+    const orb = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: SAPPHIRE }));
+    orb.scale.setScalar(0.3);
+    orb.position.z = 2.35;
+    mesh.add(orb);
+    const halo = this.makeSunHalo(0.75, 12, GOLD, 0.9);
+    halo.position.z = 1.2;           // vòng nằm vuông góc thân giáo (mặt phẳng XY, giáo dọc +Z)
+    mesh.add(halo);
+    const tail = new THREE.Mesh(cylGeo, glowMat(LIGHT, 0.4)); // đuôi sao chổi phía sau
+    tail.rotation.x = Math.PI / 2;
+    tail.scale.set(0.4, isRecast ? 6 : 4, 0.4);
+    tail.position.z = -(isRecast ? 5 : 4);
+    mesh.add(tail);
+    mesh.userData.shineHalo = halo;
+  }
+
+  // Vệt giáo bay: lông vũ & đốm xanh ngọc bay ngược
+  shineSpearTrail(s) {
+    s.mesh.userData.shineHalo?.rotateZ(0.35);
+    const back = s.mesh.position.clone().addScaledVector(s.dir, -2.2);
+    if (Math.random() < 0.5) this.spawnMote(back.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8)), SAPPHIRE, 0.18, 0.4, 0.35);
+    if (Math.random() < 0.35) this.spawnSparkle(back, 0.6, 0.3);
+  }
+
+  // Giáo trúng: cột sáng giáng xuống mục tiêu, tia nắng, vòng mặt trời bùng ra
+  shineSpearHit(pos, isRecast) {
+    this.spawnSkyPillar(pos, isRecast ? 2 : 1.3, isRecast ? 0.8 : 0.55);
+    this.spawnSunburst(pos, isRecast ? 7 : 4.5, 0.5, isRecast ? 20 : 14);
+    this.spawnHaloBurst(pos.clone().setY(2.8), isRecast ? 4.5 : 2.8, 0.45);
+  }
+
+  // Tốc biến: tan thành lông vũ ở chỗ cũ, hiện ra trong cột sáng ở chỗ mới
+  shineBlink(from, to) {
+    this.spawnFeathers(from, 10);
+    this.spawnSkyPillar(to, 1.1, 0.5);
+    this.spawnHaloBurst(to.clone().setY(3.2), 2.2, 0.4);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      this.spawnInflow(new THREE.Vector3(to.x + Math.sin(a) * 4, 1 + Math.random() * 4, to.z + Math.cos(a) * 4), () => to.clone().setY(3), i % 3 ? GOLD : SAPPHIRE, 0.16, 0.35);
+    }
+  }
+
+  // Thánh Vực: vòng hào quang hoàng gia trên sàn (24 tia, xoay ngược), vòng ngọc bích,
+  // vòng mặt trời khổng lồ lơ lửng trên cao, vòm sáng mờ. Lúc bật: cột sáng giáng lên Aris + tia nắng toả.
+  dressShineSanctuary(s) {
+    const R = TYRANT_SKILLS.X.radius;
+    const floorHalo = this.makeSunHalo(R * 0.72, 24, GOLD, 0.28);
+    floorHalo.rotation.x = -Math.PI / 2;
+    floorHalo.position.y = 0.04;
+    s.group.add(floorHalo);
+    const sapRing = new THREE.Mesh(ringGeo, glowMat(SAPPHIRE, 0.45));
+    sapRing.rotation.x = -Math.PI / 2;
+    sapRing.scale.setScalar(R * 0.5);
+    sapRing.position.y = 0.05;
+    s.group.add(sapRing);
+    const sky = this.makeSunHalo(2.2, 16, GOLD, 0.55);
+    sky.position.y = 9.5;
+    s.group.add(sky);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), glowMat(LIGHT, 0.07));
+    dome.scale.set(R, R * 0.55, R);
+    s.group.add(dome);
+    s.shine = { floorHalo, sapRing, sky, dome, cd: 0 };
+    this.spawnSkyPillar(this.position, 2.2, 0.8);
+    this.spawnSunburst(this.position, R * 1.1, 0.6, 24);
+    this.spawnHaloBurst(this.position.clone().setY(4), 5, 0.6);
+  }
+
+  updateShineSanctuary(s, dt, blink) {
+    const sh = s.shine;
+    if (!sh) return;
+    sh.floorHalo.rotateZ(-dt * 0.5);
+    sh.sapRing.scale.setScalar(TYRANT_SKILLS.X.radius * (0.5 + 0.04 * Math.sin(this.animTime * 3)));
+    sh.sapRing.material.opacity = 0.45 * blink;
+    if (this.camera) sh.sky.quaternion.copy(this.camera.quaternion);
+    sh.sky.rotateZ(this.animTime * 0.9);
+    sh.sky.scale.setScalar(Math.min(1, (TYRANT_SKILLS.X.duration - s.timer) * 3));
+    sh.dome.material.opacity = (0.05 + 0.03 * Math.sin(this.animTime * 2.5)) * blink;
+    // Đốm sáng trên trời rơi chậm vào vòng
+    sh.cd -= dt;
+    if (sh.cd <= 0) {
+      sh.cd = 0.07;
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * TYRANT_SKILLS.X.radius * 0.9;
+      const p = new THREE.Vector3(s.center.x + Math.sin(a) * r, 0.2, s.center.z + Math.cos(a) * r);
+      this.spawnInflow(p.clone().setY(9), () => p, Math.random() < 0.25 ? SAPPHIRE : LIGHT, 0.14, 0.9);
+    }
+  }
+
+  // Mặt Trời Phán Xét: vòng mặt trời ngoài 16 tia quay ngược, lõi ngọc bích; lúc nạp ánh sáng đổ về mặt trời
+  dressShineSun(s) {
+    const outer = this.makeSunHalo(2.0, 16, GOLD, 0.45);
+    s.sunGroup.add(outer);
+    const sap = new THREE.Mesh(sphereGeo, glowMat(SAPPHIRE, 0.45));
+    sap.scale.setScalar(0.65);
+    s.sunGroup.add(sap);
+    s.shine = { outer, cd: 0 };
+    this.spawnSkyPillar(this.position, 1.4, 0.5);
+  }
+
+  updateShineSun(s, dt) {
+    const sh = s.shine;
+    if (!sh) return;
+    if (this.camera) sh.outer.quaternion.copy(this.camera.quaternion);
+    sh.spin = (sh.spin || 0) + dt * 2;
+    sh.outer.rotateZ(sh.spin);
+    sh.cd -= dt;
+    if (sh.cd <= 0) {
+      sh.cd = 0.025;
+      const c = s.sunGroup.position;
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1), r = 9 + Math.random() * 4;
+      const from = new THREE.Vector3(c.x + Math.sin(ph) * Math.cos(th) * r, Math.max(0.5, c.y + Math.cos(ph) * r * 0.7), c.z + Math.sin(ph) * Math.sin(th) * r);
+      this.spawnInflow(from, () => c, Math.random() < 0.25 ? SAPPHIRE : (Math.random() < 0.5 ? GOLD : LIGHT), 0.2, 0.45);
+    }
+  }
+
+  // Bắn tia: thêm các tia thần thánh mảnh quanh tia chính, chuỗi vòng sáng chạy dọc đường bắn,
+  // tia nắng ở gốc, vòng mặt trời khổng lồ ở cuối tia, lông vũ ánh sáng rơi dọc vệt
+  shineBeam(from, origin, dir, empowered) {
+    const cfg = TYRANT_SKILLS.C;
+    const side = new THREE.Vector3(dir.z, 0, -dir.x);
+    const rays = [];
+    for (let i = 0; i < (empowered ? 9 : 6); i++) {
+      const k = 0.35 + Math.random() * 0.65;
+      const half = (cfg.widthNear + (cfg.widthFar - cfg.widthNear) * k) / 2;
+      const to = origin.clone().addScaledVector(dir, cfg.length * k).addScaledVector(side, (Math.random() - 0.5) * 2 * half).setY(0.3);
+      const seg = to.clone().sub(from);
+      const m = new THREE.Mesh(cylGeo, glowMat(i % 3 ? LIGHT : SAPPHIRE, 0.8));
+      m.position.copy(from).addScaledVector(seg, 0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), seg.clone().normalize());
+      m.scale.set(0.12, seg.length(), 0.12);
+      this.scene.add(m);
+      rays.push(m);
+      this.spawnSparkle(to.clone().setY(1), 1.2, 0.4);
+    }
+    this.addEffect(cfg.beamDuration * 0.9, (k) => {
+      for (const m of rays) { m.material.opacity = 0.8 * (1 - k); m.scale.x = m.scale.z = 0.12 + 0.25 * Math.sin(k * Math.PI); }
+    }, () => { for (const m of rays) { this.scene.remove(m); m.material.dispose(); } });
+    // Vòng sáng chạy dọc đường bắn
+    for (let i = 1; i <= 4; i++) {
+      const k = i / 4;
+      const p = origin.clone().addScaledVector(dir, cfg.length * k);
+      this.addEffect(i * 0.045, () => {}, () => this.spawnRingFlash(p, (cfg.widthNear + (cfg.widthFar - cfg.widthNear) * k) * 0.7, 0.35));
+    }
+    this.spawnSunburst(origin, empowered ? 11 : 8, 0.6, 24);
+    const end = origin.clone().addScaledVector(dir, cfg.length).setY(3.5);
+    this.spawnHaloBurst(end, empowered ? 9 : 6.5, 0.7);
+    this.spawnSkyPillar(end.clone().setY(0), empowered ? 3.2 : 2.4, 0.7);
+    for (let i = 0; i < (empowered ? 14 : 9); i++) {
+      const p = origin.clone().addScaledVector(dir, cfg.length * Math.random()).addScaledVector(side, (Math.random() - 0.5) * cfg.widthFar * 0.8);
+      this.spawnFeathers(p, 1);
+    }
+  }
+
+  // Tụ Hào Quang (giữ chuột): ánh sáng từ xung quanh bay về ngực
+  shineGather(dt) {
+    this.shineGatherCd = (this.shineGatherCd ?? 0) - dt;
+    if (this.shineGatherCd > 0) return;
+    this.shineGatherCd = this.isEmpowered ? 0.05 : 0.09;
+    const a = Math.random() * Math.PI * 2, r = 3.5 + Math.random() * 2;
+    const from = new THREE.Vector3(this.position.x + Math.sin(a) * r, 1 + Math.random() * 4.5, this.position.z + Math.cos(a) * r);
+    this.spawnInflow(from, () => this.position.clone().setY(3.4), Math.random() < 0.25 ? SAPPHIRE : GOLD, 0.15, 0.5);
   }
 
   // ---------- CẬP NHẬT MỖI KHUNG HÌNH ----------
