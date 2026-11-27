@@ -452,9 +452,9 @@ export const SKINS = {
       }
       // Giáp vai bạc nhiều lớp
       for (const [sh, s] of [[champ.leftShoulder, -1], [champ.rightShoulder, 1]]) {
-        box(sh, silver, 1.4, 0.34, 1.36, s * 0.06, 0.28, 0, true);
-        box(sh, silver, 1.3, 0.28, 1.28, s * 0.12, 0.02, 0);
-        box(sh, gold, 1.42, 0.06, 1.38, s * 0.06, 0.13, 0);
+        box(sh, silver, 1.4, 0.34, 1.36, s * 0.06, 0.12, 0, true);
+        box(sh, silver, 1.3, 0.28, 1.28, s * 0.12, -0.14, 0);
+        box(sh, gold, 1.42, 0.06, 1.38, s * 0.06, -0.03, 0);
       }
       // Găng tay & giáp tay bạc, đốt ngón vàng
       for (const arm of [champ.leftArm, champ.rightArm]) {
@@ -621,8 +621,8 @@ export const SKINS = {
       }
       // Cầu vai vàng có tua
       for (const [sh, s] of [[champ.leftShoulder, -1], [champ.rightShoulder, 1]]) {
-        box(sh, gold, 1.2, 0.14, 1.1, 0, 0.52, 0);
-        for (const z of [-0.4, -0.2, 0, 0.2, 0.4]) box(sh, gold, 0.06, 0.3, 0.06, s * 0.6, 0.32, z);
+        box(sh, gold, 1.16, 0.14, 1.1, 0, 0.07, 0);
+        for (const z of [-0.4, -0.2, 0, 0.2, 0.4]) box(sh, gold, 0.06, 0.32, 0.06, s * 0.55, -0.15, z);
       }
       // Cổ tay vàng + găng trắng
       for (const arm of [champ.leftArm, champ.rightArm]) {
@@ -727,10 +727,10 @@ export const SKINS = {
         plate.rotation.set(Math.cos(a) * 0.2, a, -Math.sin(a) * 0.2);
       }
       // Giáp vai trái (tay cầm cung) nhiều lớp; vai phải đệm da
-      box(champ.leftShoulder, bronze, 1.4, 0.34, 1.34, -0.06, 0.3, 0, true);
-      box(champ.leftShoulder, bronze, 1.3, 0.26, 1.26, -0.12, 0.04, 0);
-      box(champ.leftShoulder, gold, 1.42, 0.06, 1.36, -0.06, 0.14, 0);
-      box(champ.rightShoulder, leather, 1.2, 0.26, 1.16, 0.04, 0.3, 0);
+      box(champ.leftShoulder, bronze, 1.4, 0.34, 1.34, -0.06, 0.12, 0, true);
+      box(champ.leftShoulder, bronze, 1.3, 0.26, 1.26, -0.12, -0.14, 0);
+      box(champ.leftShoulder, gold, 1.42, 0.06, 1.36, -0.06, -0.03, 0);
+      box(champ.rightShoulder, leather, 1.16, 0.26, 1.12, 0.04, 0.1, 0);
       // Giáp tay vàng đồng, ủng da cao có giáp gối
       for (const arm of [champ.leftArm, champ.rightArm]) {
         box(arm, bronze, 1.1, 0.6, 1.1, 0, -0.5, 0);
@@ -879,11 +879,11 @@ export const SKINS = {
       T.add(fauld);
       // Giáp vai gai nhọn
       for (const [sh, s] of [[champ.leftShoulder, -1], [champ.rightShoulder, 1]]) {
-        box(sh, armor, 1.45, 0.45, 1.4, s * 0.05, 0.3, 0, true);
-        box(sh, gem, 1.47, 0.06, 1.42, s * 0.05, 0.1, 0);
+        box(sh, armor, 1.45, 0.45, 1.4, s * 0.05, 0.18, 0, true);
+        box(sh, gem, 1.47, 0.06, 1.42, s * 0.05, -0.02, 0);
         for (const [x, z, h] of [[0, 0, 0.9], [0.35, -0.35, 0.6], [-0.35, -0.35, 0.6]]) {
           const sp = new THREE.Mesh(new THREE.ConeGeometry(0.14, h, 5), black);
-          sp.position.set(s * (0.3 + x * 0.5), 0.55 + h / 2, z);
+          sp.position.set(s * (0.3 + x * 0.5), 0.4 + h / 2, z);
           sp.rotation.z = -s * 0.5;
           sh.add(sp);
         }
@@ -1024,8 +1024,8 @@ export const SKINS = {
       // Xích chéo người
       addChain(T, iron, V(-1.08, 0.85, 0.6), V(1.0, -0.6, 0.6), 0.85);
       // Giáp vai trái khắc lỗ khoá, găng đen viền đỏ, ủng buộc dây
-      box(champ.leftShoulder, iron, 1.36, 0.36, 1.3, -0.06, 0.28, 0);
-      box(champ.leftShoulder, eye, 0.1, 0.18, 0.04, -0.06, 0.28, 0.66);
+      box(champ.leftShoulder, iron, 1.36, 0.36, 1.3, -0.06, 0.14, 0);
+      box(champ.leftShoulder, eye, 0.1, 0.18, 0.04, -0.06, 0.14, 0.66);
       for (const arm of [champ.leftArm, champ.rightArm]) {
         box(arm, pants, 1.08, 0.75, 1.08, 0, -0.62, 0);
         box(arm, crimson, 1.1, 0.08, 1.1, 0, -0.26, 0);
