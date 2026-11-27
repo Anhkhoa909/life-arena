@@ -3082,50 +3082,70 @@ console.log('\n[Ảnh Sát] Nguyệt Ảnh Phi Tiêu: 2 dạng trăng, tốc bi�
     for (const s of [a, b]) { s.foe.position.set(0, 0, -10); s.sh.faceTowards(s.foe.position); s.sh.punch(null, s.world); run(s.world, [s.sh], 0.1); }
     check('Trăng Tròn: phi tiêu bay nhanh hơn Trăng Khuất', b.sh.shots.length && a.sh.shots.length && b.sh.shots[0].traveled > a.sh.shots[0].traveled * 1.4);
   }
-  // Z: tốc biến tới + quạt; Trăng Khuất quạt to, Trăng Tròn tốc biến xa
+  // Z: tốc biến tới + phi LIÊN TỤC nhiều loạt hình quạt; Trăng Khuất quạt to, Trăng Tròn tốc biến xa
+  const zTotal = (mult) => S.Z.waves * Math.round(S.Z.damagePerWave * mult);
   {
     const { world, sh, foe } = setup();
     ready(sh);
-    foe.position.set(S.Z.fanLengthDark * 0.5, 0, -S.Z.blinkDark - S.Z.fanLengthDark * 0.6); // lệch góc ~40°, ngoài quạt Trăng Tròn
+    foe.position.set(0, 0, -S.Z.blinkDark - 8); // thẳng trước mặt, cách chỗ tốc biến tới 8m
     const behind = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'red' }));
     behind.position.set(0, 0, 3);
     check('Z tung được', sh.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null));
     check(`Z Trăng Khuất: tốc biến ${S.Z.blinkDark}m`, Math.abs(sh.position.z + S.Z.blinkDark) < 1e-6);
-    const d = Math.round(S.Z.damage * S.MOON.darkDamage);
-    check(`Z Trăng Khuất: quạt to ${S.Z.fanLengthDark}m trúng ${d}`, lost(foe) === d, `(mất ${lost(foe)})`);
+    run(world, [sh, foe, behind], 0.05);
+    check('Z: phi liên tục - mới loạt đầu chưa trúng hết', lost(foe) < zTotal(S.MOON.darkDamage));
+    run(world, [sh, foe, behind], 1.2);
+    check(`Z Trăng Khuất: trúng đủ ${S.Z.waves} loạt = ${zTotal(S.MOON.darkDamage)}`, near(foe, zTotal(S.MOON.darkDamage)), `(mất ${lost(foe)})`);
     check('Z: kẻ địch sau lưng không trúng', lost(behind) === 0);
+    check('Z: phi tiêu bay xong thì dọn sạch', sh.blades.length === 0 && sh.volleys.length === 0);
+  }
+  {
+    const { world, sh, foe } = setup();
+    ready(sh);
+    foe.position.set(0, 0, -S.Z.blinkDark - (S.Z.fanLengthDark - 1)); // gần cuối tầm quạt Trăng Khuất
+    sh.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null);
+    run(world, [sh, foe], 1.2);
+    check(`Z Trăng Khuất: quạt dài ${S.Z.fanLengthDark}m vẫn trúng ở cuối tầm`, lost(foe) > 0);
   }
   {
     const { world, sh, foe } = setup();
     ready(sh);
     sh.setForm('full');
-    foe.position.set(S.Z.fanLengthDark * 0.5, 0, -S.Z.blinkDark - S.Z.fanLengthDark * 0.6);
+    // Lệch góc ~70° so với hướng ngắm (ngoài quạt 90° của Trăng Tròn)
+    foe.position.set(7.5, 0, -S.Z.blinkFull - 2.7);
     const front = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'red' }));
-    front.position.set(0, 0, -S.Z.blinkFull - 4);
+    front.position.set(0, 0, -S.Z.blinkFull - 6);
     sh.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null);
     check(`Z Trăng Tròn: tốc biến xa hơn (${S.Z.blinkFull}m)`, Math.abs(sh.position.z + S.Z.blinkFull) < 1e-6);
-    check(`Z Trăng Tròn: quạt nhỏ hơn - kẻ lệch góc không trúng, kẻ phía trước trúng ${S.Z.damage}`, lost(foe) === 0 && lost(front) === S.Z.damage, `(lệch mất ${lost(foe)}, trước mất ${lost(front)})`);
+    run(world, [sh, foe, front], 1.2);
+    check(`Z Trăng Tròn: kẻ lệch góc không trúng, kẻ phía trước trúng ${zTotal(1)}`, lost(foe) === 0 && near(front, zTotal(1)), `(lệch mất ${lost(foe)}, trước mất ${lost(front)})`);
   }
-  // Z: bị giam (Thánh Vực) thì không tốc biến, quạt vẫn bung
+  // Z: bị giam (Thánh Vực) thì không tốc biến, vẫn phi
   {
     const { world, sh, foe } = setup();
     ready(sh);
     sh.lockMobility(2);
     foe.position.set(0, 0, -5);
     sh.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null);
-    check('Z: bị giam thì đứng nguyên, quạt vẫn trúng', sh.position.length() < 1e-6 && lost(foe) > 0);
+    run(world, [sh, foe], 1);
+    check('Z: bị giam thì đứng nguyên, phi tiêu vẫn trúng', sh.position.length() < 1e-6 && lost(foe) > 0);
   }
-  // X: lướt tới ngắn + vòng phi tiêu; Trăng Tròn làm chậm
+  // X: lướt tới ngắn + xoay nhiều vòng phi tiêu liên tục; Trăng Tròn làm chậm
+  const xTotal = (mult) => S.X.waves * Math.round(S.X.damagePerWave * mult);
   {
     const { world, sh, foe } = setup();
     ready(sh);
-    foe.position.set(S.X.radius - 0.5, 0, -S.X.dashDistance);
+    foe.position.set(3, 0, -S.X.dashDistance); // sát bên cạnh chỗ lướt tới
+    const far = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'red' }));
+    far.position.set(0, 0, -S.X.dashDistance - (S.X.radius - 0.5)); // gần cuối tầm vòng
+    far.health.max = far.health.current = 99999;
     const out = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'red' }));
     out.position.set(-(S.X.radius + 2.5), 0, -S.X.dashDistance);
     check('X tung được', sh.castSkill('X', new THREE.Vector3(0, 0, -10), null, world, null));
     check(`X: lướt tới ${S.X.dashDistance}m (ngắn hơn Z)`, Math.abs(sh.position.z + S.X.dashDistance) < 1e-6 && S.X.dashDistance < S.Z.blinkDark);
-    const d = Math.round(S.X.damage * S.MOON.darkDamage);
-    check(`X Trăng Khuất: vòng phi tiêu ${d} sát thương, không làm chậm`, lost(foe) === d && !foe.isSlowed, `(mất ${lost(foe)})`);
+    run(world, [sh, foe, far, out], 1.3);
+    check(`X Trăng Khuất: trúng đủ ${S.X.waves} vòng = ${xTotal(S.MOON.darkDamage)}, không làm chậm`, near(foe, xTotal(S.MOON.darkDamage)) && !foe.isSlowed, `(mất ${lost(foe)})`);
+    check(`X: vòng to ${S.X.radius}m - kẻ ở gần cuối tầm vẫn trúng`, lost(far) > 0);
     check('X: ngoài vòng không trúng', lost(out) === 0);
   }
   {
@@ -3134,7 +3154,10 @@ console.log('\n[Ảnh Sát] Nguyệt Ảnh Phi Tiêu: 2 dạng trăng, tốc bi�
     sh.setForm('full');
     foe.position.set(0, 0, -S.X.dashDistance - 2);
     sh.castSkill('X', new THREE.Vector3(0, 0, -10), null, world, null);
-    check(`X Trăng Tròn: ${S.X.damage} sát thương + chậm ${S.X.slow * 100}%`, lost(foe) === S.X.damage && foe.isSlowed && Math.abs(foe.slowFactor - (1 - S.X.slow)) < 1e-9);
+    run(world, [sh, foe], 0.3);
+    check(`X Trăng Tròn: trúng thì chậm ${S.X.slow * 100}%`, foe.isSlowed && Math.abs(foe.slowFactor - (1 - S.X.slow)) < 1e-9);
+    run(world, [sh, foe], 1);
+    check(`X Trăng Tròn: trúng đủ ${S.X.waves} vòng = ${xTotal(1)}`, near(foe, xTotal(1)), `(mất ${lost(foe)})`);
   }
   // Chơi qua mạng: trạng thái dạng trăng & ấn gửi / nhận được; máy khách không gây sát thương
   {
@@ -3156,7 +3179,7 @@ console.log('\n[Ảnh Sát] Nguyệt Ảnh Phi Tiêu: 2 dạng trăng, tốc bi�
     sh.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null);
     sh.replaying = false;
     run(world, [sh, foe], 0.3);
-    check('máy khách: quạt chỉ vẽ, không trừ máu', lost(foe) === 0);
+    check('máy khách: phi tiêu chỉ vẽ, không trừ máu', lost(foe) === 0);
   }
   // Hiệu ứng dọn sạch sau chiêu
   {

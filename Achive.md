@@ -517,6 +517,13 @@
 - Bot đấu bot (10 trận/cặp): **Khó 37%**, Thường 28%. Thắng Đấu Sĩ (8-2), Bạo Quân (7-3), Pháp Sư (6-4); thua đậm **Tiễn Nữ 0-10**, Vạn Thú 1-8.
 - `test_skills` **653/653** (31 test mới), `test_online` **69/69** (2 test mới), build OK, Edge headless: 3 chiêu + 2 dạng hiện đúng, không lỗi JS, hiệu ứng dọn sạch.
 
+### 64. Ảnh Sát: Z / X phi liên tục, tầm to hơn
+- Người dùng: "tầm 2 chiêu nhỏ quá, phi tiêu phải phi liên tục chứ không phải 1 phát hết".
+- **Z**: quạt 9 -> **14m** (🌕 7 -> 11m); sau tốc biến phi liên tục **5 loạt** (cách 0.15s), mỗi loạt 9 phi tiêu (🌕 7) bay thật 38 m/s, loạt lẻ lệch nửa khe để phủ kín quạt; xuyên mục tiêu, mỗi loạt trúng 1 mục tiêu tối đa 1 lần, **110 / loạt** (đủ 5 loạt = 550, 🌑 825 - giữ tổng như cũ).
+- **X**: vòng 5 -> **8m**; xoay **4 vòng** liên tục (cách 0.2s), mỗi vòng 10 phi tiêu toả đều, vòng sau lệch góc; **100 / vòng** (đủ = 400, 🌑 600); 🌕 trúng là chậm. Vòng & quạt phi từ chỗ đứng hiện tại (vẫn chạy được trong lúc phi).
+- Bot đấu bot (Khó, 10 trận/cặp): **40%** (trước 37%). Thắng đậm Pháp Sư 10-0, Băng Tâm 8-2, Tiễn Nữ 7-3; thua sạch Bạo Quân, Ma Quân, Hỏa Quyền.
+- `test_skills` **658/658**, `test_online` 69/69.
+
 ### Việc có thể làm tiếp
 - Ảnh Sát: chơi thử thật (bot chưa biết hết mẹo ngắm X / Z ra sau lưng); xem Tiễn Nữ có khắc chế quá không (bot 0-10).
 - Hỏa Quyền: chơi thử lại sau buff.

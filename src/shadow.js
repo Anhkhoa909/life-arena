@@ -13,8 +13,8 @@ import { box, stdMat, addFace, addBoots } from './modelParts.js';
 //                                  Z quạt to hơn
 //    🌕 Trăng Tròn (ánh sáng)    : sát thương x1.0, +20% tốc chạy; tiêu bay nhanh, xuyên lính;
 //                                  Z tốc biến xa hơn; X làm chậm
-//  Z - Ảnh Bộ Tán Tiêu          : tốc biến lên trước, bung phi tiêu hình quạt lớn
-//  X - Nguyệt Luân Toàn Tiêu    : lướt tới ngắn, xoay vòng phi tiêu quanh người
+//  Z - Ảnh Bộ Tán Tiêu          : tốc biến lên trước, phi liên tục nhiều loạt phi tiêu hình quạt lớn
+//  X - Nguyệt Luân Toàn Tiêu    : lướt tới ngắn, xoay nhiều vòng phi tiêu liên tục quanh người
 //  C - Nguyệt Biến              : đổi dạng trăng
 // Máy khách chơi qua mạng (isPuppet) chỉ vẽ: không gây sát thương, không cắm ấn (ấn & dạng trăng theo chủ phòng).
 // Hiệu ứng KHÔNG gắn đèn (thêm/bớt đèn làm Three.js biên dịch lại shader -> khựng hình).
@@ -90,6 +90,8 @@ export class MoonShadow extends RobloxCharacter {
     this.autoFire = true;      // máy tính: giữ chuột trái = phi liên tục
     this.form = 'dark';        // 'dark' (Trăng Khuất) | 'full' (Trăng Tròn)
     this.shots = [];           // phi tiêu đang bay (đánh thường)
+    this.volleys = [];         // Z / X đang phi liên tục: { key, wave, timer, ... }
+    this.blades = [];          // phi tiêu của Z / X đang bay
     this.marks = new Map();    // Ảnh Ấn: mục tiêu -> { count, timer, group, meshes[] }
     this.effects = [];         // hiệu ứng tạm: { timer, duration, delay, tick(k), dispose() }
     this.applyFormLook();
@@ -452,13 +454,9 @@ export class MoonShadow extends RobloxCharacter {
 
     const length = full ? cfg.fanLengthFull : cfg.fanLengthDark;
     const angle = full ? cfg.fanAngleFull : cfg.fanAngleDark;
-    const origin = this.position.clone().setY(0);
-    for (const t of this.foes(targets)) {
-      if (!this.inFan(origin, dir, length, angle, t)) continue;
-      t.takeDamage(this.dmg(cfg.damage), 'skill', this);
-      this.spawnSpark(t.position.clone().setY(2.6), full ? MOON : DARK, 1.6);
-    }
-    this.spawnFanVolley(origin, dir, length, angle, full);
+    // Phi liên tục từng loạt theo hình quạt (updateVolleys tung từng loạt từ chỗ đứng hiện tại)
+    this.volleys.push({ key: 'Z', dir: dir.clone(), full, length, angle, wave: 0, timer: 0, targets });
+    this.spawnFanFlash(this.position.clone().setY(0), dir, length, angle, full, cfg.waves * cfg.waveInterval + length / cfg.bladeSpeed);
     this.castPoseTimer = 0.18;
     soundFX.playDash();
     soundFX.playPunchWhoosh(3);
@@ -466,15 +464,89 @@ export class MoonShadow extends RobloxCharacter {
     return true;
   }
 
-  // Mục tiêu nằm trong hình quạt (tâm origin, hướng dir, bán kính length, góc angle) - tính cả thân mục tiêu
-  inFan(origin, dir, length, angle, t) {
-    const r = t.hitRadius ?? CHAMPION.hitRadius;
-    const dx = t.position.x - origin.x, dz = t.position.z - origin.z;
-    const d = Math.hypot(dx, dz);
-    if (d > length + r) return false;
-    if (d <= r + 0.5) return true;
-    const ang = Math.acos(THREE.MathUtils.clamp((dx * dir.x + dz * dir.z) / d, -1, 1));
-    return ang <= angle / 2 + Math.asin(Math.min(1, r / d));
+  // ---------- PHI LIÊN TỤC (Z quạt, X vòng): tung từng loạt, mỗi phi tiêu bay thật ----------
+  updateVolleys(dt) {
+    for (let i = this.volleys.length - 1; i >= 0; i--) {
+      const v = this.volleys[i];
+      const cfg = SHADOW_SKILLS[v.key];
+      if (this.isDead) { this.volleys.splice(i, 1); continue; }
+      v.timer += dt;
+      while (v.wave < cfg.waves && v.timer >= v.wave * cfg.waveInterval) {
+        this.emitWave(v);
+        v.wave++;
+      }
+      if (v.wave >= cfg.waves) this.volleys.splice(i, 1);
+    }
+  }
+
+  emitWave(v) {
+    const cfg = SHADOW_SKILLS[v.key];
+    const origin = this.position.clone().setY(2.6);
+    const hitSet = new Set(); // mỗi loạt trúng 1 mục tiêu tối đa 1 lần
+    const damage = this.dmg(cfg.damagePerWave);
+    const slow = v.key === 'X' && v.full;
+    if (v.key === 'Z') {
+      const n = v.full ? cfg.perWaveFull : cfg.perWaveDark;
+      const yaw = Math.atan2(v.dir.x, v.dir.z);
+      const step = v.angle / (n - 1);
+      const off = v.wave % 2 ? step * 0.5 : 0; // loạt lẻ lệch nửa khe -> phủ kín quạt
+      for (let k = 0; k < n; k++) {
+        const a = yaw - v.angle / 2 + step * k + off;
+        if (a > yaw + v.angle / 2 + 1e-6) continue;
+        this.spawnBlade(origin, a, v.length, cfg, damage, hitSet, false, v.full, v.targets);
+      }
+      soundFX.playPunchWhoosh(v.wave % 4);
+    } else {
+      const n = cfg.perWave;
+      const base = this.facingAngle + v.wave * (Math.PI / n); // mỗi vòng lệch nửa khe
+      for (let k = 0; k < n; k++) {
+        this.spawnBlade(origin, base + (k / n) * Math.PI * 2, cfg.radius, cfg, damage, hitSet, slow, v.full, v.targets);
+      }
+      this.spawnRing(this.position, 2.5, v.full ? MOON : DARK, 0.2);
+      soundFX.playPunchWhoosh(v.wave % 4);
+    }
+  }
+
+  spawnBlade(origin, ang, maxTravel, cfg, damage, hitSet, slow, full, targets) {
+    const mesh = new THREE.Mesh(starGeo, full ? this.starMats.full : this.starMats.dark);
+    mesh.scale.setScalar(0.5);
+    mesh.position.copy(origin);
+    this.scene.add(mesh);
+    this.blades.push({
+      mesh, dir: new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)), traveled: 0, maxTravel,
+      speed: cfg.bladeSpeed, hitRadius: cfg.hitRadius, damage, hitSet, slow, full, targets, trailCd: Math.random() * 0.05
+    });
+  }
+
+  // Phi tiêu xuyên qua mục tiêu, trúng mọi kẻ địch trên đường (mỗi loạt 1 lần / mục tiêu)
+  updateBlade(b, i, dt, targets) {
+    const X = SHADOW_SKILLS.X;
+    const step = Math.min(b.speed * dt, b.maxTravel - b.traveled);
+    const from = b.mesh.position.clone();
+    b.mesh.position.addScaledVector(b.dir, step);
+    b.mesh.rotation.y += dt * 28;
+    b.trailCd -= dt;
+    if (b.trailCd <= 0) {
+      b.trailCd = 0.06;
+      this.spawnMote(b.mesh.position.clone(), b.full ? MOON : DARK, 0.16, 0.2);
+    }
+    for (const t of this.foes(targets ?? b.targets)) {
+      if (b.hitSet.has(t)) continue;
+      const r = t.hitRadius ?? CHAMPION.hitRadius;
+      const along = THREE.MathUtils.clamp((t.position.x - from.x) * b.dir.x + (t.position.z - from.z) * b.dir.z, 0, step);
+      const px = from.x + b.dir.x * along - t.position.x;
+      const pz = from.z + b.dir.z * along - t.position.z;
+      if (Math.hypot(px, pz) > b.hitRadius + r) continue;
+      b.hitSet.add(t);
+      t.takeDamage(b.damage, 'skill', this);
+      if (b.slow && !t.isDead) t.applySlow?.(X.slow, X.slowDuration);
+      this.spawnSpark(from.clone().addScaledVector(b.dir, along), b.full ? MOON : DARK, 0.9);
+    }
+    b.traveled += step;
+    if (b.traveled >= b.maxTravel - 1e-6) {
+      this.scene.remove(b.mesh);
+      this.blades.splice(i, 1);
+    }
   }
 
   // ---------- X: NGUYỆT LUÂN TOÀN TIÊU ----------
@@ -486,15 +558,9 @@ export class MoonShadow extends RobloxCharacter {
     this.faceTowards(this.position.clone().add(dir));
     this.blink(dir, cfg.dashDistance);
 
-    const center = this.position.clone().setY(0);
-    for (const t of this.foes(targets)) {
-      const r = t.hitRadius ?? CHAMPION.hitRadius;
-      if (horizontalDistance(t.position, center) > cfg.radius + r) continue;
-      t.takeDamage(this.dmg(cfg.damage), 'skill', this);
-      if (full && !t.isDead) t.applySlow?.(cfg.slow, cfg.slowDuration);
-      this.spawnSpark(t.position.clone().setY(2.6), full ? MOON : DARK, 1.2);
-    }
-    this.spawnWheel(full);
+    // Xoay vòng phi liên tục quanh người (vòng theo chỗ đứng hiện tại, vẫn chạy được)
+    this.volleys.push({ key: 'X', full, wave: 0, timer: 0, targets });
+    this.spawnWheelFlash(full, cfg.waves * cfg.waveInterval + cfg.radius / cfg.bladeSpeed);
     this.castPoseTimer = 0.15;
     soundFX.playDash();
     camera?.addShake?.(0.12);
@@ -574,74 +640,44 @@ export class MoonShadow extends RobloxCharacter {
     this.spawnRing(to, 2.2, color, 0.3);
   }
 
-  // Z: vùng quạt loé sáng + loạt phi tiêu bay toả ra
-  spawnFanVolley(origin, dir, length, angle, full) {
+  // Z: vùng quạt mờ trên đất trong lúc phi (báo vùng phi tiêu sẽ bay qua)
+  spawnFanFlash(origin, dir, length, angle, full, duration) {
     const color = full ? MOON : DARK;
-    const yaw = Math.atan2(dir.x, dir.z);
     const holder = new THREE.Group();
     holder.position.set(origin.x, 0, origin.z);
-    holder.rotation.y = yaw;
+    holder.rotation.y = Math.atan2(dir.x, dir.z);
     const start = -Math.PI / 2 - angle / 2; // tâm quạt hướng về +Z (như vùng chỉ báo 'sector')
-    const fill = flatMesh(new THREE.CircleGeometry(length, 40, start, angle), glowMat(full ? MOON : DARK_DEEP, 0.4));
-    const edge = flatMesh(new THREE.RingGeometry(length - 0.35, length, 40, 1, start, angle), glowMat(color, 0.9), 0.08);
+    const fill = flatMesh(new THREE.CircleGeometry(length, 40, start, angle), glowMat(full ? MOON : DARK_DEEP, 0.25));
+    const edge = flatMesh(new THREE.RingGeometry(length - 0.35, length, 40, 1, start, angle), glowMat(color, 0.8), 0.08);
     holder.add(fill, edge);
     this.scene.add(holder);
-    this.addEffect(0.4, (k) => {
-      fill.material.opacity = 0.4 * (1 - k);
-      edge.material.opacity = 0.9 * (1 - k);
+    this.addEffect(duration, (k) => {
+      const fade = k < 0.75 ? 1 : (1 - k) / 0.25;
+      fill.material.opacity = (0.18 + 0.07 * Math.sin(k * 40)) * fade;
+      edge.material.opacity = 0.8 * fade;
     }, () => { this.scene.remove(holder); disposeTree(holder); });
-
-    const count = full ? 7 : 11;
-    const stars = [];
-    for (let i = 0; i < count; i++) {
-      const a = yaw - angle / 2 + angle * (i / (count - 1));
-      const s = new THREE.Mesh(starGeo, full ? this.starMats.full : this.starMats.dark);
-      s.scale.setScalar(0.55);
-      s.position.set(origin.x, 2.6, origin.z);
-      this.scene.add(s);
-      stars.push({ s, dx: Math.sin(a), dz: Math.cos(a) });
-    }
-    this.addEffect(0.28, (k) => {
-      const d = length * Math.min(1, k * 1.1);
-      for (const st of stars) {
-        st.s.position.set(origin.x + st.dx * d, 2.6 - 1.2 * k, origin.z + st.dz * d);
-        st.s.rotation.y += 0.6;
-        if (Math.random() < 0.4) this.spawnMote(st.s.position.clone(), color, 0.18, 0.2);
-      }
-    }, () => { for (const st of stars) this.scene.remove(st.s); });
   }
 
-  // X: vòng phi tiêu xoay quanh người, nở rộng ra tới bán kính chiêu
-  spawnWheel(full) {
+  // X: vòng mờ dưới chân theo người trong lúc xoay phi tiêu
+  spawnWheelFlash(full, duration) {
     const cfg = SHADOW_SKILLS.X;
     const color = full ? MOON : DARK;
-    const stars = [];
-    for (let i = 0; i < 8; i++) {
-      const s = new THREE.Mesh(starGeo, full ? this.starMats.full : this.starMats.dark);
-      s.scale.setScalar(0.6);
-      this.scene.add(s);
-      stars.push(s);
-    }
-    const disc = flatMesh(circleGeo, glowMat(full ? MOON : DARK_DEEP, 0.35));
-    this.scene.add(disc);
-    this.addEffect(0.38, (k) => {
+    const disc = flatMesh(circleGeo, glowMat(full ? MOON : DARK_DEEP, 0.22));
+    const edge = flatMesh(ringGeo, glowMat(color, 0.7), 0.08);
+    this.scene.add(disc, edge);
+    this.addEffect(duration, (k) => {
       const c = this.position;
-      const r = 1 + (cfg.radius - 1) * Math.min(1, k * 1.4);
-      stars.forEach((s, i) => {
-        const a = (i / stars.length) * Math.PI * 2 + k * Math.PI * 3;
-        s.position.set(c.x + Math.sin(a) * r, 2.4, c.z + Math.cos(a) * r);
-        s.rotation.y += 0.7;
-        if (Math.random() < 0.35) this.spawnMote(s.position.clone(), color, 0.16, 0.18);
-      });
+      const fade = k < 0.75 ? 1 : (1 - k) / 0.25;
       disc.position.set(c.x, 0.06, c.z);
-      disc.scale.setScalar(r);
-      disc.material.opacity = 0.35 * (1 - k);
+      edge.position.set(c.x, 0.08, c.z);
+      disc.scale.setScalar(cfg.radius);
+      edge.scale.setScalar(cfg.radius);
+      edge.rotation.z += 0.1;
+      disc.material.opacity = 0.22 * fade;
+      edge.material.opacity = 0.7 * fade;
     }, () => {
-      for (const s of stars) this.scene.remove(s);
-      this.scene.remove(disc);
-      disc.material.dispose();
+      for (const m of [disc, edge]) { this.scene.remove(m); m.material.dispose(); }
     });
-    this.spawnRing(this.position, cfg.radius, color, 0.35);
   }
 
   // C: vòng ánh trăng toả ra + vầng trăng lớn mọc lên rồi tan
@@ -683,6 +719,8 @@ export class MoonShadow extends RobloxCharacter {
   // ---------- CẬP NHẬT MỖI KHUNG HÌNH ----------
   updateSkills(dt, vfx, targets, camera) {
     for (let i = this.shots.length - 1; i >= 0; i--) this.updateShot(this.shots[i], i, dt, vfx, targets);
+    this.updateVolleys(dt);
+    for (let i = this.blades.length - 1; i >= 0; i--) this.updateBlade(this.blades[i], i, dt, targets);
     this.updateMarks(dt);
 
     if (this.moonGroup) {

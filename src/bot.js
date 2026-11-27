@@ -847,7 +847,7 @@ export class BotController {
       const full = c.isFullMoon;
       const blink = full ? K.Z.blinkFull : K.Z.blinkDark;
       const fan = full ? K.Z.fanLengthFull : K.Z.fanLengthDark;
-      const zDmg = K.Z.damage * c.damageMultiplier;
+      const zDmg = K.Z.damagePerWave * K.Z.waves * c.damageMultiplier * 0.8; // phi liên tục: thường trúng ~4/5 loạt
       const oppMelee = opp.kit?.M1?.range === undefined;
       const lethal = opp.health.current <= zDmg * 1.1;
       // Muốn dạng nào: trong tầm đánh thì Trăng Khuất, đối thủ ở xa (đang đuổi) thì Trăng Tròn

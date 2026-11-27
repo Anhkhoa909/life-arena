@@ -814,11 +814,19 @@ export const SHADOW_SKILLS = {
     manaCost: 60,
     blinkDark: 5.0,         // Trăng Khuất: tốc biến ngắn, quạt to
     blinkFull: 7.5,         // Trăng Tròn: tốc biến xa hơn, quạt nhỏ hơn
-    fanLengthDark: 9.0,
-    fanLengthFull: 7.0,
+    fanLengthDark: 14.0,    // 9 -> 14 (người dùng: tầm nhỏ quá)
+    fanLengthFull: 11.0,    // 7 -> 11
     fanAngleDark: Math.PI * 0.7,  // 126°
     fanAngleFull: Math.PI * 0.5,  // 90°
-    damage: 550             // Trăng Khuất: 825. 400 -> 550 (bot đấu bot: dồn sát thương kém xa Phong Linh)
+    // Phi LIÊN TỤC từng loạt (người dùng: không phải 1 phát hết). Mỗi phi tiêu bay thật, xuyên qua mục tiêu;
+    // mỗi loạt trúng 1 mục tiêu tối đa 1 lần. Trúng đủ 5 loạt = 550 (Trăng Khuất 825)
+    waves: 5,
+    waveInterval: 0.15,
+    perWaveDark: 9,         // số phi tiêu mỗi loạt
+    perWaveFull: 7,
+    bladeSpeed: 38.0,
+    hitRadius: 0.7,
+    damagePerWave: 110
   },
 
   // CHIÊU 2: NGUYỆT LUÂN TOÀN TIÊU - lướt tiến ngắn rồi xoay vòng phi tiêu quanh người
@@ -826,8 +834,15 @@ export const SHADOW_SKILLS = {
     cooldown: 5.0,
     manaCost: 45,
     dashDistance: 3.5,      // ngắn hơn tốc biến Z (người dùng)
-    radius: 5.0,
-    damage: 400,            // Trăng Khuất: 600. 300 -> 400 (như Z)
+    radius: 8.0,            // 5 -> 8 (người dùng: tầm nhỏ quá)
+    // Xoay vòng phi LIÊN TỤC: mỗi vòng perWave phi tiêu toả đều quanh người, vòng sau lệch góc.
+    // Trúng đủ 4 vòng = 400 (Trăng Khuất 600)
+    waves: 4,
+    waveInterval: 0.2,
+    perWave: 10,
+    bladeSpeed: 34.0,
+    hitRadius: 0.7,
+    damagePerWave: 100,
     slow: 0.35,             // chỉ Trăng Tròn: làm chậm
     slowDuration: 1.5
   },
@@ -1120,13 +1135,13 @@ export const CHAMPIONS = {
     skills: {
       Z: {
         name: 'Ảnh Bộ Tán Tiêu',
-        desc: `Tốc biến lên trước rồi bung phi tiêu hình quạt ${SHADOW_SKILLS.Z.damage} sát thương. 🌑 quạt to hơn (${SHADOW_SKILLS.Z.fanLengthDark}m) · 🌕 tốc biến xa hơn (${SHADOW_SKILLS.Z.blinkFull}m)`,
+        desc: `Tốc biến lên trước rồi phi liên tục ${SHADOW_SKILLS.Z.waves} loạt phi tiêu hình quạt, mỗi loạt ${SHADOW_SKILLS.Z.damagePerWave} sát thương. 🌑 quạt to hơn (${SHADOW_SKILLS.Z.fanLengthDark}m) · 🌕 tốc biến xa hơn (${SHADOW_SKILLS.Z.blinkFull}m)`,
         indicator: { type: 'dashArea', dash: SHADOW_SKILLS.Z.blinkDark, length: SHADOW_SKILLS.Z.fanLengthDark, angle: SHADOW_SKILLS.Z.fanAngleDark },
         recastIndicator: { type: 'dashArea', dash: SHADOW_SKILLS.Z.blinkFull, length: SHADOW_SKILLS.Z.fanLengthFull, angle: SHADOW_SKILLS.Z.fanAngleFull }
       },
       X: {
         name: 'Nguyệt Luân Toàn Tiêu',
-        desc: `Lướt tới ${SHADOW_SKILLS.X.dashDistance}m, xoay vòng phi tiêu quanh người bán kính ${SHADOW_SKILLS.X.radius}m: ${SHADOW_SKILLS.X.damage} sát thương. 🌕 làm chậm ${Math.round(SHADOW_SKILLS.X.slow * 100)}%`,
+        desc: `Lướt tới ${SHADOW_SKILLS.X.dashDistance}m, xoay ${SHADOW_SKILLS.X.waves} vòng phi tiêu liên tục quanh người (tầm ${SHADOW_SKILLS.X.radius}m), mỗi vòng ${SHADOW_SKILLS.X.damagePerWave} sát thương. 🌕 làm chậm ${Math.round(SHADOW_SKILLS.X.slow * 100)}%`,
         indicator: { type: 'dashArea', dash: SHADOW_SKILLS.X.dashDistance, length: SHADOW_SKILLS.X.radius, angle: Math.PI * 2 }
       },
       C: {
