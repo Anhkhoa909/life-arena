@@ -97,7 +97,7 @@ export const SKINS = {
 
       // Bỏ quả cầu cam của bản gốc; tóc thành bạch kim
       if (champ.headOrb) champ.headOrb.visible = false;
-      champ.head.traverse(o => { if (o.material?.color?.getHex?.() === 0xf3dc98) { o.material = o.material.clone(); o.material.color.setHex(0xfff4dc); champ.materials.push(o.material); } });
+      champ.head.traverse(o => { if (o.material?.color?.getHex?.() === 0xf3dc98) { o.material = o.material.clone(); o.material.color.setHex(0xf4f8ff); champ.materials.push(o.material); } });
 
       // Vương miện vàng: vành + chóp nhọn hình kim tự tháp quanh đầu (chóp giữa trán cao nhất) + ngọc xanh
       box(champ.head, gold, 1.5, 0.22, 1.5, 0, 0.9, 0);
@@ -132,7 +132,46 @@ export const SKINS = {
         new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
       haloGlow.position.z = -0.02;
       halo.add(haloGlow);
-      champ.skinCrown = halo;
+      // Vòng mặt trời thứ 2 phía sau: to hơn, xoay ngược chiều & nhanh hơn (người dùng)
+      const outerMat = haloMat.clone();
+      outerMat.opacity = 0.6;
+      const outer = new THREE.Group();
+      halo.parent.add(outer);
+      outer.position.copy(halo.position).setZ(halo.position.z - 0.12);
+      outer.add(new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.035, 6, 64), outerMat));
+      for (let i = 0; i < 16; i++) { // tia dài ngắn xen kẽ, hướng ra ngoài
+        const ray = new THREE.Mesh(new THREE.PlaneGeometry(0.05, i % 2 ? 0.26 : 0.5), outerMat);
+        const a = (i / 16) * Math.PI * 2;
+        const r = i % 2 ? 1.5 : 1.62;
+        ray.position.set(Math.sin(a) * r, Math.cos(a) * r, 0);
+        ray.rotation.z = -a;
+        outer.add(ray);
+      }
+      champ.skinSpin = [{ obj: halo, speed: 0.8 }, { obj: outer, speed: -2.2 }];
+
+      // Tóc trắng dựng ngược, tua tủa vuốt lên & hơi ngả ra sau, trồi qua vương miện
+      const hairMat = stdMat(champ, 0xf4f8ff, { roughness: 0.5 });
+      // Khối tóc dày bên trong vương miện + các mũi tóc cao vượt hẳn lên trên
+      box(champ.head, hairMat, 1.2, 0.5, 1.2, 0, 1.15, -0.05);
+      const hairGeo = new THREE.ConeGeometry(0.26, 1, 5);
+      for (const [x, z, h, tx, tz] of [
+        [0, 0.1, 1.55, -0.12, 0], [-0.3, 0.12, 1.3, -0.15, 0.32], [0.3, 0.12, 1.3, -0.15, -0.32],
+        [0, -0.28, 1.45, -0.42, 0], [-0.32, -0.25, 1.2, -0.38, 0.4], [0.32, -0.25, 1.2, -0.38, -0.4],
+        [-0.48, 0.3, 0.9, 0.05, 0.6], [0.48, 0.3, 0.9, 0.05, -0.6], [0, 0.42, 1.0, 0.22, 0],
+        [-0.18, -0.5, 1.1, -0.7, 0.22], [0.18, -0.5, 1.1, -0.7, -0.22], [-0.5, -0.1, 0.95, -0.2, 0.75], [0.5, -0.1, 0.95, -0.2, -0.75]
+      ]) {
+        const spike = new THREE.Mesh(hairGeo, hairMat);
+        spike.scale.set(1, h, 1);
+        spike.position.set(x, 1.15 + h * 0.42, z);
+        spike.rotation.set(tx, Math.PI / 4, tz);
+        champ.head.add(spike);
+      }
+      // Mái tóc trắng rủ trước trán & 2 bên
+      box(champ.head, hairMat, 1.4, 0.22, 0.18, 0, 0.55, 0.62);
+      for (const [x, rz] of [[-0.42, 0.25], [0.05, -0.1], [0.42, -0.3]]) {
+        const lock = box(champ.head, hairMat, 0.32, 0.36, 0.14, x, 0.42, 0.66);
+        lock.rotation.z = rz;
+      }
 
       // Giáp vai vàng 2 lớp + viền trắng ngọc; giáp tay vàng
       for (const sh of [champ.leftShoulder, champ.rightShoulder]) {
