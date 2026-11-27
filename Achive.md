@@ -561,6 +561,11 @@
 - Giao diện: banner sự kiện ở màn hình chính (chấm đỏ khi có xích mới đứt chưa xem); **màn hình ngục**: Aris ở giữa (sáng dần theo số xích đứt), 7 phòng quanh vòng tròn nối bằng xiềng xích (SVG), bấm phòng xem nhiệm vụ / quà; xích vừa đứt chạy hiệu ứng (2 nửa văng ra + chớp sáng) lần đầu mở; lời mở đầu lần đầu vào sự kiện (*"The emperor will come. He will conquer every land."*). Bảng kết thúc trận hiện tiến độ nhiệm vụ & quà.
 - `test_skills` **682/682** (16 test mới), Edge headless: trọn luồng mở đầu -> thắng phòng 7 -> xích đứt -> mặc skin Gusest / Aris, không lỗi JS.
 
+### 70. Xem thử skin
+- Người dùng: cho xem preview skin trong game.
+- `?tryskin=<id>` (chỉ ở sảnh: màn hình chính & Đấu tập): mặc thử skin kể cả **chưa sở hữu**. Hàng Trang phục: skin chưa có (viền đứt, 🔒) bấm vào là xem thử trên bệ; thanh "👁 Đang xem thử" ở trên: tên, độ hiếm, cách nhận, nút **Thử trong Đấu tập** / Về màn hình chính, **Mặc skin này** (nếu đã có), **Bỏ xem thử**. Màn hình ngục: nút "👁 Xem thử" cạnh quà skin (phòng 7, phần thưởng cuối) -> tự đổi sang đúng tướng.
+- Vào trận thật (Đấu Bot / Chơi với bạn) tự bỏ xem thử (`gotoMode` xoá `tryskin`), trận chỉ mặc skin đã có. Edge headless: xem thử Aris ở màn hình chính & Đấu tập, vào trận không còn skin, xem thử Gusest từ màn hình ngục, không lỗi JS.
+
 ### Việc có thể làm tiếp
 - Sự kiện Ngục Linh Hồn **đợt 2**: 5 skin còn lại (Thuật Gia Hoàng Gia, Tường Đá Oriaris, Vua Đen Vocalt, Sứ Giả Vocalt, Người Mang Cờ), Cửa hàng Ngục (đổi Linh Hồn Ấn), giao diện màn hình chính & khung tên. **Đợt 3**: Thử Thách Vua (bot tăng sức + luật riêng), mã quà tặng chéo với LIFEQUEST. Chờ người dùng đặt tên / tính cách 7 vị vua.
 - Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.

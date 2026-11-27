@@ -61,7 +61,9 @@ if (!CHAMPIONS[CHAMP_ID]) CHAMP_ID = 'brawler';
 saveChamp(CHAMP_ID);
 const CHAMP = CHAMPIONS[CHAMP_ID];
 // Skin đang mặc của tướng mình (skins.js). Trận qua mạng: skin của bạn gửi qua ?oskin=
-const MY_SKIN = equippedSkin(CHAMP_ID);
+// ?tryskin=<id>: XEM THỬ skin chưa có - chỉ ở màn hình chính & Đấu tập, vào trận thật thì bỏ
+const TRY_SKIN = MODE === 'lobby' && SKINS[params.get('tryskin')]?.champ === CHAMP_ID ? SKINS[params.get('tryskin')] : null;
+const MY_SKIN = TRY_SKIN || equippedSkin(CHAMP_ID);
 
 // --- ĐỘ KHÓ BOT: ?diff=..., nếu không có thì lấy lựa chọn lần trước ---
 function loadSavedDiff() {
@@ -108,9 +110,23 @@ function gotoMode(mode, champId = CHAMP_ID, view = null) {
   else url.searchParams.delete('mode');
   if (mode !== 'match' && view === 'practice') url.searchParams.set('view', 'practice');
   else url.searchParams.delete('view');
+  url.searchParams.delete('tryskin'); // xem thử skin chỉ giữ khi gọi gotoTrySkin
   url.searchParams.set('champ', champId);
   url.searchParams.set('diff', DIFF_ID);
   saveChamp(champId);
+  window.location.href = url.toString();
+}
+
+// Xem thử skin (kể cả chưa có): đổi sang đúng tướng của skin, ở màn hình chính hoặc Đấu tập
+function gotoTrySkin(skinId, view = null) {
+  const s = SKINS[skinId];
+  if (!s) return;
+  const url = new URL(window.location.href);
+  url.searchParams.delete('mode');
+  url.searchParams.set('champ', s.champ);
+  url.searchParams.set('tryskin', s.id);
+  if (view === 'practice') url.searchParams.set('view', 'practice'); else url.searchParams.delete('view');
+  saveChamp(s.champ);
   window.location.href = url.toString();
 }
 
@@ -706,6 +722,7 @@ function setHome(on) {
     });
   }
   if (on) homeStage.start(); else homeStage?.stop();
+  renderTryBar();
   input.enabled = !on;
   input.cancelAiming();
   if (on) toggleShop(false);
@@ -742,17 +759,38 @@ function renderHomeSkins() {
   if (!box) return;
   const list = skinsOf(CHAMP_ID);
   const cur = MY_SKIN?.id ?? null;
+  // Skin đã có: bấm để mặc. Skin chưa có: bấm để XEM THỬ trên bệ (không mặc được vào trận)
   box.innerHTML = [`<button class="hs-skin${!cur ? ' on' : ''}" data-skin="">Gốc</button>`,
     ...list.map(s => ownsSkin(s.id)
       ? `<button class="hs-skin${cur === s.id ? ' on' : ''}" data-skin="${s.id}" title="${s.tier} · ${s.desc}">${s.name}</button>`
-      : `<button class="hs-skin" disabled title="Chưa có · ${s.source}"><span class="lock">🔒</span>${s.name}</button>`)
+      : `<button class="hs-skin locked${cur === s.id ? ' on' : ''}" data-try="${s.id}" title="Chưa có · bấm để xem thử · ${s.source}"><span class="lock">🔒</span>${s.name}</button>`)
   ].join('');
   if (!list.length) box.insertAdjacentHTML('beforeend', '<span class="hs-champ-role">Chưa có skin cho tướng này</span>');
-  box.querySelectorAll('.hs-skin:not(:disabled)').forEach(b => b.addEventListener('click', () => {
+  box.querySelectorAll('.hs-skin[data-skin]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.skin || null;
     if (id === cur) return;
     if (equipSkin(CHAMP_ID, id)) gotoMode('lobby'); // dựng lại tướng với trang phục mới
   }));
+  box.querySelectorAll('.hs-skin[data-try]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.try !== cur) gotoTrySkin(b.dataset.try);
+  }));
+  renderTryBar();
+}
+
+// Thanh "Đang xem thử" (màn hình chính & Đấu tập)
+function renderTryBar() {
+  const bar = $('try-bar');
+  if (!bar) return;
+  if (!TRY_SKIN) { bar.classList.remove('show'); return; }
+  const owned = ownsSkin(TRY_SKIN.id);
+  bar.innerHTML = `<span class="tb-eye">👁</span><span><b>Đang xem thử:</b> ${TRY_SKIN.name} <small>· ${TRY_SKIN.tier}${owned ? '' : ` · chưa sở hữu · ${TRY_SKIN.source}`}</small></span>
+    <button class="tb-btn" id="tb-practice">${isHome() ? 'Thử trong Đấu tập' : 'Về màn hình chính'}</button>
+    ${owned ? '<button class="tb-btn tb-gold" id="tb-equip">Mặc skin này</button>' : ''}
+    <button class="tb-btn tb-ghost" id="tb-stop">Bỏ xem thử</button>`;
+  bar.classList.add('show');
+  $('tb-practice').onclick = () => isHome() ? setHome(false) : setHome(true);
+  $('tb-stop').onclick = () => gotoMode('lobby', CHAMP_ID, isHome() ? null : 'practice');
+  if ($('tb-equip')) $('tb-equip').onclick = () => { equipSkin(CHAMP_ID, TRY_SKIN.id); gotoMode('lobby'); };
 }
 
 // --- SỰ KIỆN NGỤC LINH HỒN: banner + bản đồ ngục 7 phòng ---
@@ -799,9 +837,11 @@ function renderPrison(breaking = new Set()) {
     return `<div class="pr-m${done ? ' done' : ''}"><div class="pr-m-top"><span>${done ? '✓ ' : ''}${d.text}</span><span>${n}/${d.target} · +${d.seals} ✦</span></div>
       <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / d.target) * 100}%"></div></div></div>`;
   }).join('');
-  $('pr-final').innerHTML = allFreed(st)
+  $('pr-final').innerHTML = (allFreed(st)
     ? `👑 Aris đã được tự do! Bạn đã nhận skin <b>${SKINS['tyrant-aris'].name}</b> cho Thiên Cung Bạo Quân.`
-    : `👑 Đứt đủ 7 xích: skin <b>${SKINS['tyrant-aris'].name}</b> (Thiên Cung Bạo Quân · ${SKINS['tyrant-aris'].tier}). Ánh sáng tự tìm đến ngài.`;
+    : `👑 Đứt đủ 7 xích: skin <b>${SKINS['tyrant-aris'].name}</b> (Thiên Cung Bạo Quân · ${SKINS['tyrant-aris'].tier}). Ánh sáng tự tìm đến ngài.`)
+    + ` <button class="pr-try" data-try="tyrant-aris">👁 Xem thử</button>`;
+  bindTryButtons($('pr-final'));
 }
 function renderPrisonDetail(st) {
   const i = prisonSel, k = KINGS[i];
@@ -817,7 +857,12 @@ function renderPrisonDetail(st) {
   $('pr-detail').innerHTML = `<div class="pr-d-era">Phòng ${i + 1} · ${k.era}</div><div class="pr-d-name">${k.name}</div>
     <div class="pr-d-lie">Lời tiên tri giả của quỷ: "${k.lie}"</div>${k.note ? `<div class="pr-d-note">${k.note}</div>` : ''}
     ${state === 'locked' ? '<div class="pr-d-note">🔒 Giải phóng các phòng trước để mở phòng này.</div>' : ''}${missions}
-    <div class="pr-reward">${state === 'freed' ? '✓ Đã nhận' : 'Quà'}: ${reward}</div>`;
+    <div class="pr-reward">${state === 'freed' ? '✓ Đã nhận' : 'Quà'}: ${reward}${r.skin ? ` <button class="pr-try" data-try="${r.skin}">👁 Xem thử</button>` : ''}</div>`;
+  bindTryButtons($('pr-detail'));
+}
+// Nút "Xem thử" skin trong màn hình ngục
+function bindTryButtons(root) {
+  root?.querySelectorAll('.pr-try').forEach(b => b.addEventListener('click', () => gotoTrySkin(b.dataset.try)));
 }
 // Hiệu ứng xích đứt cho những phòng vừa giải phóng mà chưa xem
 function playChainBreaks() {
