@@ -25,6 +25,7 @@ import { FlameFist } from './flame.js';
 import { FrostHealer } from './frost.js';
 import { MoonShadow } from './shadow.js';
 import { HomeStage } from './homeStage.js';
+import { getRuby, addRuby, rubyReward } from './wallet.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
@@ -729,6 +730,7 @@ if (homeScreen && MODE === 'lobby') {
   const ids = Object.keys(CHAMPIONS);
   const step = (d) => gotoMode('lobby', ids[(ids.indexOf(CHAMP_ID) + d + ids.length) % ids.length]);
   renderHomeChamp();
+  setText($('hs-ruby-count'), getRuby().toLocaleString('vi-VN'));
   homeScreen.addEventListener('mousedown', (e) => e.stopPropagation());
   homeScreen.addEventListener('pointerdown', (e) => e.stopPropagation());
   $('hs-prev')?.addEventListener('click', () => step(-1));
@@ -869,17 +871,30 @@ world.onDeath = (unit) => {
   if (match.isOver) endMatch();
 };
 
+let matchRewarded = false; // Ruby chỉ cộng 1 lần mỗi trận
 function endMatch() {
   input.enabled = false;
   input.cancelAiming();
   if (bot) bot.enabled = false;
   if (hostSync) hostSync.onMatchOver(match.winner);
   const win = match.winner === ME;
+  // RUBY: thắng bot Dễ / Thường / Khó 50 / 100 / 150, thắng người chơi 300, thua 10
+  let reward = null, total = getRuby();
+  if (!matchRewarded) {
+    matchRewarded = true;
+    reward = rubyReward({ online: IS_ONLINE, diff: DIFF_ID, win });
+    total = addRuby(reward.amount);
+  }
   setTimeout(() => {
     const title = $('go-title');
     title.textContent = win ? 'CHIẾN THẮNG' : 'THẤT BẠI';
     title.className = `go-title ${win ? 'win' : 'lose'}`;
     setText($('go-sub'), `Tỉ số ${match.deaths[OPP] || 0} – ${match.deaths[ME] || 0} sau ${formatTime(match.time)}`);
+    const rw = $('go-reward');
+    if (rw && reward) {
+      rw.innerHTML = `<span class="ruby-gem"></span> +${reward.amount} Ruby <small>· ${reward.label} · tổng ${total}</small>`;
+      rw.classList.add('show');
+    }
     gameoverOverlay.classList.add('show');
   }, 1200);
 }

@@ -461,6 +461,27 @@
     }
     .hs-seg button.selected { color: #fff; border-color: #5fe3ff; background: rgba(23, 52, 79, 0.95); }
 
+    /* RUBY: viên đá đỏ (vẽ bằng CSS), số dư ở màn hình chính, phần thưởng ở bảng kết thúc trận */
+    .ruby-gem {
+      display: inline-block; width: 14px; height: 14px; flex-shrink: 0; transform: rotate(45deg);
+      background: linear-gradient(135deg, #ff9aa8 0%, #ff2d55 45%, #9e0b2c 100%);
+      box-shadow: 0 0 10px rgba(255, 45, 85, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.35); border-radius: 2px;
+    }
+    .hs-top-right { display: flex; align-items: center; gap: 10px; }
+    .hs-ruby {
+      display: flex; align-items: center; gap: 10px; padding: 7px 16px 7px 14px;
+      font: 800 15px 'Segoe UI', sans-serif; letter-spacing: 1px; color: #ffd6de;
+      background: rgba(40, 8, 18, 0.8); border: 1px solid rgba(255, 77, 109, 0.55); border-radius: 4px;
+    }
+    .hs-icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .go-reward { display: none; align-items: center; gap: 10px; margin-top: 10px; font: 800 20px 'Segoe UI', sans-serif; color: #ffd6de; }
+    .go-reward.show { display: flex; justify-content: center; }
+    .go-reward small { font-size: 13px; font-weight: 600; color: #b8a0a8; }
+    @media (max-width: 760px), (max-height: 480px) {
+      .hs-top-right .hs-icon-btn[disabled] { display: none; }
+      .hs-ruby { font-size: 13px; padding: 5px 10px; }
+    }
+
     /* Nút về màn hình chính trong sảnh luyện tập */
     .lb-home { align-self: flex-start; padding: 6px 12px; font-size: 11px; letter-spacing: 2px; }
 
@@ -1249,6 +1270,7 @@
   <div id="gameover-overlay">
     <div class="go-title" id="go-title">CHIẾN THẮNG</div>
     <div class="go-sub" id="go-sub"></div>
+    <div class="go-reward" id="go-reward"></div>
     <div class="go-buttons">
       <button id="go-restart">Chơi lại</button>
       <button id="go-lobby" class="secondary">Về sảnh</button>
@@ -1309,7 +1331,13 @@
   <div id="home-screen">
     <div class="hs-top">
       <div class="hs-logo">LIFE <span>ARENA</span></div>
-      <button id="hs-settings-btn" class="hs-icon-btn" title="Cài đặt">⚙ Cài đặt</button>
+      <div class="hs-top-right">
+        <div class="hs-ruby" title="Ruby: thắng bot Dễ / Thường / Khó +50 / 100 / 150 · thắng người chơi +300 · thua +10">
+          <span class="ruby-gem"></span><span id="hs-ruby-count">0</span>
+        </div>
+        <button class="hs-icon-btn" disabled title="Mua skin, tướng... bằng Ruby - sắp có">🛒 Cửa hàng · Sắp có</button>
+        <button id="hs-settings-btn" class="hs-icon-btn" title="Cài đặt">⚙ Cài đặt</button>
+      </div>
     </div>
 
     <!-- Tướng đang chọn (nhân vật 3D đứng giữa màn hình phía sau) -->

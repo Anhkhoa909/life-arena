@@ -86,6 +86,14 @@ export const BOT_DIFFICULTY = {
 };
 export const DEFAULT_BOT_DIFFICULTY = 'normal';
 
+// RUBY (người dùng, 27/11/2026): tiền ngoài trận, lưu trên máy, để sau này mua skin / tướng...
+// Thắng bot Dễ 50 · Thường 100 · Khó 150 · thắng người chơi 300 · thua (mọi chế độ) 10
+export const RUBY = {
+  winBot: { easy: 50, normal: 100, hard: 150 },
+  winOnline: 300,
+  lose: 10
+};
+
 // Tướng bot được chọn ngẫu nhiên mỗi trận (cả 6 tướng đều có AI)
 export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow'];
 

@@ -3200,6 +3200,24 @@ console.log('\n[Ảnh Sát] Nguyệt Ảnh Phi Tiêu: 2 dạng trăng, tốc bi�
   }
 }
 
+console.log('\n[Ruby] Tiền ngoài trận: thắng bot 50 / 100 / 150, thắng người 300, thua 10');
+{
+  const store = new Map();
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  const { rubyReward, getRuby, addRuby } = await import('./src/wallet.js');
+  check('thắng bot Dễ +50', rubyReward({ diff: 'easy', win: true }).amount === 50);
+  check('thắng bot Thường +100', rubyReward({ diff: 'normal', win: true }).amount === 100);
+  check('thắng bot Khó +150', rubyReward({ diff: 'hard', win: true }).amount === 150);
+  check('thắng người chơi +300', rubyReward({ online: true, diff: 'easy', win: true }).amount === 300);
+  check('thua (bot mọi độ khó / người chơi) +10', ['easy', 'normal', 'hard'].every(d => rubyReward({ diff: d, win: false }).amount === 10) && rubyReward({ online: true, win: false }).amount === 10);
+  check('ban đầu 0 Ruby', getRuby() === 0);
+  addRuby(150); addRuby(10);
+  check('cộng dồn & lưu lại trên máy', getRuby() === 160 && store.get('lifeArena.ruby') === '160');
+  check('không âm khi trừ quá số dư', addRuby(-1000) === 0);
+  globalThis.localStorage = prevLS;
+}
+
 console.log('\n[Bot Pháp Sư] Combo kết liễu: Z ngắm ra sau lưng để lao lên, rồi Xóa Trắng');
 {
   const run = (oppHp, dist, diff = 'hard') => {

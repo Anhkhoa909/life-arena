@@ -543,7 +543,15 @@
 - **Bệ trưng bày**: WebGL riêng nền trong suốt phủ cả màn hình, tướng đang chọn đứng trên bệ kim loại viền sáng màu tướng + cột sáng mờ dần, lắc nhẹ qua lại; kéo chuột / vuốt để xoay. Chỉ chạy khi màn hình chính hiện; lúc đó sân 3D chính không vẽ (đỡ tốn máy).
 - `createChampion(id, opts, sc)` nhận thêm scene để dựng tướng trong bệ trưng bày.
 
+### 68. Ruby: tiền ngoài trận
+- Người dùng: hệ thống tiền để sau này mua skin, tướng... Thắng bot Dễ **50**, Thường **100**, Khó **150**, thắng người chơi **300**, thua mọi chế độ **10**. Chọn: tên **Ruby**, **không khoá tướng**, **chưa làm skin**.
+- `RUBY` (`skillConfig.js`), `src/wallet.js` (`rubyReward`, `getRuby`, `addRuby`), lưu `localStorage` `lifeArena.ruby` trên máy (chơi qua mạng: mỗi máy tự cộng cho người chơi của mình). Cộng 1 lần khi trận kết thúc (`endMatch`).
+- Bảng kết thúc trận hiện "+150 Ruby · Thắng bot Khó · tổng ..."; màn hình chính hiện số Ruby (viên đá đỏ vẽ bằng CSS) cạnh nút "Cửa hàng · Sắp có" (đang khoá).
+- Lưu ý: trận qua mạng mà bạn bỏ trận giữa chừng (bot chủ phòng điều khiển thay) vẫn tính là thắng người chơi.
+- `test_skills` **666/666** (8 test mới), Edge headless: thắng bot Khó -> +150, về màn hình chính thấy 150.
+
 ### Việc có thể làm tiếp
+- Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.
 - Ảnh Sát: chơi thử thật (bot chưa biết hết mẹo ngắm X / Z ra sau lưng); xem Tiễn Nữ có khắc chế quá không (bot 0-10).
 - Hỏa Quyền: chơi thử lại sau buff.
 - Bạo Quân: bot Khó vẫn 19% - chơi thật xem có yếu thật không (bot chơi Bạo Quân kém người).
