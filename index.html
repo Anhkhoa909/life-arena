@@ -477,9 +477,119 @@
     .go-reward { display: none; align-items: center; gap: 10px; margin-top: 10px; font: 800 20px 'Segoe UI', sans-serif; color: #ffd6de; }
     .go-reward.show { display: flex; justify-content: center; }
     .go-reward small { font-size: 13px; font-weight: 600; color: #b8a0a8; }
+    .go-event {
+      display: none; margin: 12px auto 0; max-width: min(560px, 92vw); padding: 10px 16px; text-align: left;
+      font: 600 13px 'Segoe UI', sans-serif; color: #e6dcf2; line-height: 1.5;
+      background: rgba(30, 14, 46, 0.88); border: 1px solid rgba(255, 215, 120, 0.4); border-radius: 6px;
+    }
+    .go-event.show { display: block; }
+    .go-event .ge-title { font-size: 10px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #d9b8ff; margin-bottom: 4px; }
+    .go-event b { color: #ffe9a8; }
+    .go-event .ge-big { color: #ffe9a8; font-weight: 800; }
     @media (max-width: 760px), (max-height: 480px) {
       .hs-top-right .hs-icon-btn[disabled] { display: none; }
       .hs-ruby { font-size: 13px; padding: 5px 10px; }
+    }
+
+    /* ===== TRANG PHỤC (skin) ở màn hình chính ===== */
+    .hs-skins-label { margin-top: 12px; font-size: 10px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #7f8aa3; }
+    .hs-skins { display: flex; flex-wrap: wrap; gap: 6px; }
+    .hs-skin {
+      padding: 6px 10px; font: 700 12px 'Segoe UI', sans-serif; color: #cfd8ea; cursor: pointer;
+      background: rgba(10, 14, 24, 0.75); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 4px;
+    }
+    .hs-skin:hover:not(:disabled) { border-color: rgba(255, 220, 120, 0.7); color: #fff; }
+    .hs-skin.on { color: #1a1206; background: linear-gradient(180deg, #ffe08a, #f0b53a); border-color: #ffe9a8; }
+    .hs-skin:disabled { cursor: not-allowed; opacity: 0.55; }
+    .hs-skin .lock { margin-right: 4px; }
+
+    /* ===== BANNER SỰ KIỆN ===== */
+    .hs-event {
+      position: absolute; left: 40px; bottom: 44px; z-index: 2; width: min(340px, 34vw);
+      display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 16px; text-align: left; cursor: pointer;
+      color: #fff; font-family: inherit;
+      background: linear-gradient(100deg, rgba(48, 20, 70, 0.95), rgba(20, 10, 34, 0.95));
+      border: 1px solid rgba(255, 215, 120, 0.55); border-left: 4px solid #ffd76a; border-radius: 4px;
+      box-shadow: 0 0 24px rgba(160, 90, 255, 0.25); transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .hs-event:hover { transform: translateY(-2px); box-shadow: 0 0 30px rgba(255, 215, 120, 0.35); }
+    .hs-event-kicker { font-size: 9px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #d9b8ff; }
+    .hs-event-name { font-size: 17px; font-weight: 900; letter-spacing: 1px; color: #ffe9a8; }
+    .hs-event-sub { font-size: 12px; color: #c8b8dc; }
+    .hs-event-dot { position: absolute; top: 10px; right: 10px; width: 10px; height: 10px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 8px #ff4d6d; display: none; }
+    .hs-event-dot.show { display: block; }
+
+    /* ===== MÀN HÌNH NGỤC ===== */
+    .pr-panel {
+      position: relative; width: min(1100px, 100%); max-height: calc(100% - 8px); display: flex; flex-direction: column; gap: 12px;
+      padding: 18px 22px; color: #fff; font-family: 'Segoe UI', sans-serif; overflow: hidden;
+      background: radial-gradient(ellipse at 35% 50%, rgba(60, 30, 90, 0.97), rgba(10, 8, 20, 0.98) 70%);
+      border: 1px solid rgba(255, 215, 120, 0.35); border-radius: 6px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    }
+    .pr-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .pr-title { font-size: 24px; font-weight: 900; letter-spacing: 4px; text-transform: uppercase; color: #ffe9a8; }
+    .pr-head-right { display: flex; align-items: center; gap: 12px; }
+    .pr-seals { font-weight: 800; color: #e6d0ff; padding: 6px 12px; border: 1px solid rgba(200, 160, 255, 0.45); border-radius: 4px; background: rgba(40, 20, 60, 0.8); }
+    .pr-body { display: flex; gap: 18px; min-height: 0; flex: 1; }
+    .pr-map { position: relative; flex: 1 1 56%; aspect-ratio: 1 / 1; max-height: 64vh; align-self: center; }
+    .pr-chains { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .pr-chain line { stroke: #9a8fb0; stroke-width: 7; stroke-dasharray: 14 6; stroke-linecap: round; transition: transform 0.9s cubic-bezier(.2,.8,.2,1), opacity 0.9s, stroke 0.3s; transform-box: fill-box; transform-origin: center; }
+    .pr-chain.current line { stroke: #ffd76a; filter: drop-shadow(0 0 6px rgba(255, 215, 120, 0.8)); }
+    .pr-chain.broken line { opacity: 0.12; }
+    .pr-chain.broken line.a { transform: translate(var(--bx), var(--by)) rotate(-25deg); }
+    .pr-chain.broken line.b { transform: translate(calc(var(--bx) * -1), calc(var(--by) * -1)) rotate(25deg); }
+    .pr-chain.breaking line { stroke: #fff; }
+    .pr-spark { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, rgba(255, 240, 200, 0.95), rgba(255, 200, 90, 0.4) 40%, transparent 70%); animation: prSpark 0.9s ease-out forwards; }
+    @keyframes prSpark { from { transform: scale(0.2); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+    .pr-aris { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 28%; aspect-ratio: 1; border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+      background: radial-gradient(circle, rgba(255, 245, 215, 0.25), rgba(40, 25, 60, 0.9) 70%); border: 2px solid rgba(255, 215, 120, 0.6); }
+    .pr-aris-glow { position: absolute; inset: -40%; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255, 225, 140, var(--glow, 0.1)), transparent 65%); }
+    .pr-aris-icon { font-size: clamp(28px, 4vw, 52px); line-height: 1; color: #ffe9a8; text-shadow: 0 0 18px rgba(255, 220, 120, 0.8); }
+    .pr-aris-name { font-size: clamp(10px, 1.1vw, 14px); font-weight: 900; letter-spacing: 2px; text-transform: uppercase; color: #fff3cf; }
+    .pr-aris-sub { font-size: clamp(9px, 0.9vw, 12px); color: #d9c9a8; }
+    .pr-cell { position: absolute; width: 21%; transform: translate(-50%, -50%); padding: 8px 6px; text-align: center; cursor: pointer;
+      color: #cfc6dc; font-family: inherit; background: rgba(20, 14, 32, 0.92); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; transition: border-color 0.15s, box-shadow 0.15s; }
+    .pr-cell:hover { border-color: rgba(255, 215, 120, 0.7); }
+    .pr-cell.sel { box-shadow: 0 0 0 2px #ffd76a, 0 0 18px rgba(255, 215, 120, 0.4); }
+    .pr-cell .n { display: block; font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #9f92b8; }
+    .pr-cell .k { display: block; font-size: clamp(10px, 1vw, 13px); font-weight: 800; color: #fff; }
+    .pr-cell .s { display: block; font-size: 10px; margin-top: 2px; }
+    .pr-cell.freed { background: rgba(60, 50, 20, 0.9); border-color: rgba(255, 215, 120, 0.6); }
+    .pr-cell.freed .s { color: #ffd76a; }
+    .pr-cell.current .s { color: #8fe3ff; }
+    .pr-cell.locked { opacity: 0.6; }
+    .pr-cell.locked .s { color: #8f86a0; }
+    .pr-side { flex: 1 1 44%; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-width: 0; }
+    .pr-detail, .pr-box { padding: 12px 14px; background: rgba(12, 10, 22, 0.85); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; }
+    .pr-d-era { font-size: 10px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #9f92b8; }
+    .pr-d-name { font-size: 20px; font-weight: 900; color: #ffe9a8; }
+    .pr-d-lie { margin: 4px 0 8px; font-style: italic; color: #d0a8ff; font-size: 13px; }
+    .pr-d-note { font-size: 12px; color: #b8aac8; margin-bottom: 6px; }
+    .pr-m { margin: 8px 0; font-size: 13px; color: #dfe7f5; }
+    .pr-m-top { display: flex; justify-content: space-between; gap: 8px; }
+    .pr-m-bar { height: 6px; margin-top: 4px; background: rgba(255, 255, 255, 0.08); border-radius: 3px; overflow: hidden; }
+    .pr-m-fill { height: 100%; background: linear-gradient(90deg, #8f6bff, #ffd76a); }
+    .pr-m.done { color: #ffd76a; }
+    .pr-reward { margin-top: 8px; font-size: 13px; color: #ffe9a8; font-weight: 700; }
+    .pr-box-title { font-size: 11px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #9f92b8; margin-bottom: 4px; }
+    .pr-final { border-color: rgba(255, 215, 120, 0.45); background: linear-gradient(120deg, rgba(70, 50, 15, 0.9), rgba(20, 14, 30, 0.9)); }
+    .pr-final b { color: #ffe9a8; }
+    .pr-intro { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(6, 4, 12, 0.94); z-index: 3; }
+    .pr-intro.show { display: flex; }
+    .pr-intro-card { max-width: 560px; text-align: center; line-height: 1.55; color: #dcd2ea; }
+    .pr-intro-quote { font-size: 22px; font-style: italic; font-weight: 800; color: #d0a8ff; margin-bottom: 14px; text-shadow: 0 0 20px rgba(160, 90, 255, 0.6); }
+    .pr-intro-card .btn-primary { margin: 16px auto 0; min-width: 220px; }
+    @media (max-width: 760px), (max-height: 480px) {
+      .hs-event { left: 16px; bottom: 10px; width: 42vw; padding: 7px 10px; }
+      .hs-event-kicker, .hs-skins-label, .hs-skins { display: none; }
+      .hs-event-name { font-size: 13px; }
+      .pr-panel { padding: 10px 12px; gap: 6px; }
+      .pr-title { font-size: 15px; letter-spacing: 2px; }
+      .pr-map { max-height: 72vh; }
+      .pr-cell { padding: 3px 2px; }
+      .pr-cell .n, .pr-cell .s { display: none; }
     }
 
     /* Nút về màn hình chính trong sảnh luyện tập */
@@ -1271,6 +1381,7 @@
     <div class="go-title" id="go-title">CHIẾN THẮNG</div>
     <div class="go-sub" id="go-sub"></div>
     <div class="go-reward" id="go-reward"></div>
+    <div class="go-event" id="go-event"></div>
     <div class="go-buttons">
       <button id="go-restart">Chơi lại</button>
       <button id="go-lobby" class="secondary">Về sảnh</button>
@@ -1347,6 +1458,8 @@
       <div class="hs-champ-title" id="hs-champ-title"></div>
       <div class="hs-champ-role" id="hs-champ-role"></div>
       <div class="hs-champ-skills" id="hs-champ-skills"></div>
+      <div class="hs-skins-label">Trang phục</div>
+      <div class="hs-skins" id="hs-skins"></div>
       <div class="hs-champ-nav">
         <button id="hs-prev" class="hs-arrow" title="Tướng trước">‹</button>
         <button id="hs-all" class="btn-ghost">Tất cả tướng</button>
@@ -1379,6 +1492,60 @@
     </div>
 
     <div class="hs-foot">1 đường · trụ pha lê · lính · bụi cỏ · vàng & đồ · chết 8 mạng là thua</div>
+
+    <!-- Banner sự kiện hợp tác -->
+    <button id="hs-event" class="hs-event">
+      <span class="hs-event-kicker">Sự kiện hợp tác · LIFEQUEST × Life Arena</span>
+      <span class="hs-event-name">⛓ Ngục Linh Hồn Các Vị Vua</span>
+      <span class="hs-event-sub" id="hs-event-sub"></span>
+      <span class="hs-event-dot" id="hs-event-dot"></span>
+    </button>
+
+    <!-- Màn hình sự kiện: bản đồ ngục 7 phòng -->
+    <div id="hs-prison" class="hs-modal">
+      <div class="pr-panel">
+        <div class="pr-head">
+          <div>
+            <div class="ms-kicker">Sự kiện hợp tác · LIFEQUEST × Life Arena</div>
+            <div class="pr-title">Ngục Linh Hồn Các Vị Vua</div>
+          </div>
+          <div class="pr-head-right">
+            <div class="pr-seals" title="Linh Hồn Ấn: đổi quà ở Cửa hàng Ngục (sắp có)">✦ <span id="pr-seals">0</span> Linh Hồn Ấn</div>
+            <button id="pr-close" class="btn-ghost">Đóng</button>
+          </div>
+        </div>
+        <div class="pr-body">
+          <div class="pr-map" id="pr-map">
+            <svg class="pr-chains" id="pr-chains" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid meet"></svg>
+            <div class="pr-aris" id="pr-aris">
+              <div class="pr-aris-glow"></div>
+              <div class="pr-aris-icon">♔</div>
+              <div class="pr-aris-name">Oriaris Aris</div>
+              <div class="pr-aris-sub" id="pr-aris-sub"></div>
+            </div>
+            <div id="pr-cells"></div>
+          </div>
+          <div class="pr-side">
+            <div class="pr-detail" id="pr-detail"></div>
+            <div class="pr-box">
+              <div class="pr-box-title">Nhiệm vụ hằng ngày</div>
+              <div id="pr-daily"></div>
+            </div>
+            <div class="pr-box pr-final" id="pr-final"></div>
+          </div>
+        </div>
+        <!-- Lời mở đầu (lần đầu vào sự kiện) -->
+        <div class="pr-intro" id="pr-intro">
+          <div class="pr-intro-card">
+            <div class="pr-intro-quote">"The emperor will come. He will conquer every land."</div>
+            <p>Hoàng đế <b>Oriaris Aris</b>, thuật gia mạnh nhất lịch sử, bị quỷ xứ <b>Vocalt</b> đánh úp trong đêm và nhốt vào <b>Ngục Linh Hồn Các Vị Vua</b>.</p>
+            <p>Quỷ lừa linh hồn <b>7 vị vua</b> rằng Aris sẽ chinh phục thế giới, nên họ tự nguyện ở lại giữ 7 xiềng xích trói ngài.</p>
+            <p>Hãy chiến đấu để chứng minh sự thật. Mỗi vị vua yên nghỉ, một xiềng xích đứt. Đứt đủ 7 xích, Aris được tự do.</p>
+            <button id="pr-intro-go" class="btn-primary"><span class="bp-main">Vào ngục</span><span class="bp-arrow">›</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Bảng tất cả tướng -->
     <div id="hs-roster" class="hs-modal">

@@ -1,0 +1,158 @@
+import * as THREE from 'three';
+import { box, stdMat } from './modelParts.js';
+
+// ========================================================
+// SKIN TƯỚNG (người dùng, 27/11/2026)
+// Một skin = bảng màu ghi đè (palette) + đồ thêm vào mô hình (build) + hào quang (aura, tuỳ chọn).
+// Truyền vào tướng qua opts.skin (RobloxCharacter áp dụng lúc dựng mô hình).
+// Skin đã có & skin đang mặc lưu trên máy (localStorage).
+// ========================================================
+
+const GOLD = 0xffc83d;
+
+// Áo choàng sau lưng (lắc theo nhịp chạy: character.updateAnimations gọi skinFx.update)
+function addCape(champ, color, trim) {
+  const capeMat = stdMat(champ, color, { roughness: 0.75, side: THREE.DoubleSide });
+  const trimMat = stdMat(champ, trim, { emissive: trim, emissiveIntensity: 0.25, roughness: 0.4 });
+  const pivot = new THREE.Group();
+  pivot.position.set(0, 0.95, -0.55);
+  champ.torso.add(pivot);
+  box(pivot, capeMat, 2.2, 3.4, 0.08, 0, -1.7, 0);
+  box(pivot, trimMat, 2.24, 0.16, 0.1, 0, -3.36, 0);
+  for (const s of [-1, 1]) box(pivot, trimMat, 0.12, 3.4, 0.1, s * 1.1, -1.7, 0);
+  // Ghim áo choàng 2 vai
+  for (const s of [-1, 1]) box(champ.torso, trimMat, 0.36, 0.36, 0.2, s * 0.85, 0.85, -0.45);
+  champ.skinCape = pivot;
+  return pivot;
+}
+
+// Huy hiệu gia tộc Oriaris: khiên vàng có tháp nâu (giống LIFEQUEST)
+function addOriarisCrest(champ, parent, y = 0.2, z = 0.53, scale = 1) {
+  const gold = stdMat(champ, GOLD, { emissive: 0x6a4a00, roughness: 0.3, metalness: 0.5 });
+  const brown = stdMat(champ, 0x6b3e1f, { roughness: 0.7 });
+  const shield = new THREE.Group();
+  shield.position.set(0, y, z);
+  shield.scale.setScalar(scale);
+  parent.add(shield);
+  box(shield, gold, 0.9, 0.8, 0.06, 0, 0.05, 0);
+  const tip = box(shield, gold, 0.6, 0.6, 0.06, 0, -0.35, 0);
+  tip.rotation.z = Math.PI / 4;
+  box(shield, brown, 0.22, 0.5, 0.08, 0, 0.0, 0.02);            // thân tháp
+  for (const x of [-0.12, 0, 0.12]) box(shield, brown, 0.08, 0.1, 0.08, x, 0.3, 0.02); // răng cưa đỉnh tháp
+}
+
+// Hào quang: đốm sáng tự bay về phía tướng (Aris: "ánh sáng cứ tìm đến mà chiếu vào ngài")
+function makeAura(champ, color) {
+  const group = new THREE.Group();
+  champ.group.add(group);
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+  const geo = new THREE.SphereGeometry(0.12, 6, 4);
+  const motes = Array.from({ length: 14 }, (_, i) => {
+    const m = new THREE.Mesh(geo, mat);
+    group.add(m);
+    return { m, phase: i / 14, ang: (i * 2.399) % (Math.PI * 2), h: 1 + (i % 5) * 1.0 };
+  });
+  // Vòng sáng dưới chân
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.75, 40),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.06;
+  group.add(ring);
+  let t = 0;
+  return {
+    update(dt) {
+      t += dt;
+      group.visible = !champ.isDead && champ.opacity > 0.5;
+      for (const d of motes) {
+        const k = (t * 0.45 + d.phase) % 1;           // 0: ở xa -> 1: chạm vào người
+        const r = 4.2 * (1 - k) + 0.6;
+        const a = d.ang + k * 1.8;
+        d.m.position.set(Math.sin(a) * r, d.h + (3.2 - d.h) * k, Math.cos(a) * r);
+        d.m.scale.setScalar(0.6 + 0.9 * Math.sin(k * Math.PI));
+      }
+      mat.opacity = 0.75 + 0.2 * Math.sin(t * 3);
+      ring.material.opacity = 0.3 + 0.2 * Math.sin(t * 2.2);
+      ring.scale.setScalar(1 + 0.06 * Math.sin(t * 2.2));
+    }
+  };
+}
+
+export const SKINS = {
+  // Phần thưởng lớn nhất sự kiện Ngục Linh Hồn: giải phóng đủ 7 vị vua
+  'tyrant-aris': {
+    id: 'tyrant-aris', champ: 'tyrant', name: 'Shine Emperor Aris', tier: 'Thần Thoại',
+    desc: 'Hoàng đế Oriaris Aris, thuật gia mạnh nhất lịch sử. Ánh sáng tự tìm đến ngài.',
+    source: 'Sự kiện Ngục Linh Hồn: giải phóng đủ 7 vị vua',
+    palette: { torso: 0xffffff, legs: 0xfff3cf, accent: 0xffe27a, accentEmissive: 0xb07a00 },
+    build(champ) {
+      addCape(champ, 0xfdfaf0, GOLD);
+      addOriarisCrest(champ, champ.torso, 0.2, 0.55, 0.9);
+      // Vương miện ánh sáng lơ lửng trên đầu
+      const crownMat = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+      const crown = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.07, 6, 32), crownMat);
+      crown.rotation.x = Math.PI / 2;
+      crown.position.y = 1.25;
+      champ.head.add(crown);
+      champ.skinCrown = crown;
+    },
+    aura: 0xffe08a
+  },
+  // Phòng 7 (vị vua thời chiến tranh Bắc Ire, người từng biết Gusest)
+  'brawler-gusest': {
+    id: 'brawler-gusest', champ: 'brawler', name: 'Oriaris Gusest · Kỵ Sĩ 20 Tuổi', tier: 'Sử Thi',
+    desc: 'Lãnh chúa trẻ, tổng chỉ huy đội kỵ sĩ Oriaris 70 năm trước. Áo choàng đỏ, huy hiệu vàng.',
+    source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 7',
+    palette: { torso: 0x8e1b22, legs: 0x4a2c1a, accent: GOLD, accentEmissive: 0x6a4a00 },
+    build(champ) {
+      addCape(champ, 0xa3161f, GOLD);
+      addOriarisCrest(champ, champ.torso, 0.25, 0.55, 0.85);
+    }
+  }
+};
+
+export const skinsOf = (champId) => Object.values(SKINS).filter(s => s.champ === champId);
+
+// ---------- LƯU TRÊN MÁY ----------
+const KEY = 'lifeArena.skins';
+function load() {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || '{}');
+    return { owned: Array.isArray(v.owned) ? v.owned : [], equipped: v.equipped && typeof v.equipped === 'object' ? v.equipped : {} };
+  } catch { return { owned: [], equipped: {} }; }
+}
+function save(v) {
+  try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* bỏ qua */ }
+}
+
+export const ownsSkin = (id) => load().owned.includes(id);
+
+// Nhận skin (phần thưởng). Trả về true nếu là skin mới.
+export function grantSkin(id) {
+  if (!SKINS[id]) return false;
+  const v = load();
+  if (v.owned.includes(id)) return false;
+  v.owned.push(id);
+  save(v);
+  return true;
+}
+
+// Mặc skin cho tướng (null: trang phục gốc). Chỉ mặc được skin đã có.
+export function equipSkin(champId, id) {
+  const v = load();
+  if (id && (!SKINS[id] || SKINS[id].champ !== champId || !v.owned.includes(id))) return false;
+  if (id) v.equipped[champId] = id; else delete v.equipped[champId];
+  save(v);
+  return true;
+}
+
+// Skin đang mặc của tướng (đối tượng skin, hoặc null)
+export function equippedSkin(champId) {
+  const id = load().equipped[champId];
+  return id && SKINS[id] && SKINS[id].champ === champId && ownsSkin(id) ? SKINS[id] : null;
+}
+
+// Gắn đồ & hào quang của skin vào tướng (RobloxCharacter gọi sau buildModel)
+export function applySkinExtras(champ, skin) {
+  skin.build?.(champ);
+  if (skin.aura) champ.skinFx = makeAura(champ, skin.aura);
+}

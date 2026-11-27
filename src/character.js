@@ -8,6 +8,7 @@ import { box, stdMat, addFace, addBoots } from './modelParts.js';
 import { circleHazard } from './hazards.js';
 import { itemBonus, itemHit, EMPTY_BONUS, planPurchase } from './economy.js';
 import { GOLD, ITEM_BY_ID } from './skillConfig.js';
+import { applySkinExtras } from './skins.js';
 
 // Bảng màu theo phe
 // (sáng hơn bản đầu để không lẫn vào nền sàn tối)
@@ -17,7 +18,7 @@ const PALETTES = {
 };
 
 export class RobloxCharacter {
-  constructor(scene, { team = 'blue', name = 'Hùng Chấn', spawnPoint = null, palette = null, kit = SKILLS, championId = 'brawler', stats = null } = {}) {
+  constructor(scene, { team = 'blue', name = 'Hùng Chấn', spawnPoint = null, palette = null, kit = SKILLS, championId = 'brawler', stats = null, skin = null } = {}) {
     const S = { ...CHAMPION, ...(stats || {}) }; // chỉ số riêng của tướng ghi đè chỉ số chung
     this.scene = scene;
     this.group = new THREE.Group();
@@ -135,9 +136,13 @@ export class RobloxCharacter {
     this.status = new UnitStatus(this, { starHeight: 6.2 });
 
     this.palette = palette || PALETTES[team] || PALETTES.blue;
+    // Skin (skins.js): bảng màu ghi đè + đồ thêm vào mô hình + hào quang
+    this.skin = skin && skin.champ === championId ? skin : null;
+    if (this.skin?.palette) this.palette = { ...this.palette, ...this.skin.palette };
     this.materials = [];
     this.opacity = 1;
     this.buildModel();
+    if (this.skin) applySkinExtras(this, this.skin);
   }
 
   // Đang trong một động tác không thể ngắt (lướt / chiêu) -> không tung chiêu khác
@@ -1297,5 +1302,13 @@ export class RobloxCharacter {
 
     this.leftKnee.rotation.x = THREE.MathUtils.lerp(this.leftKnee.rotation.x, targetLeftKnee, lerpSpeed);
     this.rightKnee.rotation.x = THREE.MathUtils.lerp(this.rightKnee.rotation.x, targetRightKnee, lerpSpeed);
+
+    // Skin: áo choàng bay theo nhịp chạy, vương miện xoay, hào quang
+    if (this.skinCape) {
+      const sway = this.isMoving ? 0.55 + Math.sin(this.runCycle * 2) * 0.12 : 0.08 + Math.sin(t * 1.6) * 0.04;
+      this.skinCape.rotation.x = THREE.MathUtils.lerp(this.skinCape.rotation.x, sway, lerpSpeed * 0.5);
+    }
+    if (this.skinCrown) this.skinCrown.rotation.z += dt * 0.8;
+    this.skinFx?.update(dt);
   }
 }

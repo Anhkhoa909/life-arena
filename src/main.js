@@ -26,6 +26,8 @@ import { FrostHealer } from './frost.js';
 import { MoonShadow } from './shadow.js';
 import { HomeStage } from './homeStage.js';
 import { getRuby, addRuby, rubyReward } from './wallet.js';
+import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin } from './skins.js';
+import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen } from './prisonEvent.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
 import { CAMERA_FOV } from './camera.js';
@@ -58,6 +60,8 @@ let CHAMP_ID = params.get('champ') || loadSavedChamp() || 'brawler';
 if (!CHAMPIONS[CHAMP_ID]) CHAMP_ID = 'brawler';
 saveChamp(CHAMP_ID);
 const CHAMP = CHAMPIONS[CHAMP_ID];
+// Skin đang mặc của tướng mình (skins.js). Trận qua mạng: skin của bạn gửi qua ?oskin=
+const MY_SKIN = equippedSkin(CHAMP_ID);
 
 // --- ĐỘ KHÓ BOT: ?diff=..., nếu không có thì lấy lựa chọn lần trước ---
 function loadSavedDiff() {
@@ -166,8 +170,9 @@ if (IS_ONLINE) {
   const myTeam = IS_GUEST ? 'red' : 'blue';
   const oppTeam = IS_GUEST ? 'blue' : 'red';
   const spawnOf = (team) => new THREE.Vector3(0, 0, team === 'blue' ? MAP.spawnZ : -MAP.spawnZ);
-  const mine = createChampion(CHAMP_ID, { team: myTeam, name: 'Bạn', spawnPoint: spawnOf(myTeam) });
-  const theirs = createChampion(OPP_ID, { team: oppTeam, name: `Bạn của bạn · ${CHAMPIONS[OPP_ID].name}`, spawnPoint: spawnOf(oppTeam) });
+  const oppSkin = SKINS[params.get('oskin')]?.champ === OPP_ID ? SKINS[params.get('oskin')] : null;
+  const mine = createChampion(CHAMP_ID, { team: myTeam, name: 'Bạn', spawnPoint: spawnOf(myTeam), skin: MY_SKIN });
+  const theirs = createChampion(OPP_ID, { team: oppTeam, name: `Bạn của bạn · ${CHAMPIONS[OPP_ID].name}`, spawnPoint: spawnOf(oppTeam), skin: oppSkin });
   // Thứ tự thêm vào thế giới giống nhau ở 2 máy: Xanh trước, Đỏ sau
   for (const c of myTeam === 'blue' ? [mine, theirs] : [theirs, mine]) world.add(c);
   character = mine;
@@ -182,7 +187,7 @@ if (IS_ONLINE) {
   // TRẬN 1v1: người chơi phe Xanh (dưới), Bot phe Đỏ (trên)
   map = new LaneMap(scene);
   character = world.add(createChampion(CHAMP_ID, {
-    team: 'blue', name: 'Bạn', spawnPoint: new THREE.Vector3(0, 0, MAP.spawnZ)
+    team: 'blue', name: 'Bạn', spawnPoint: new THREE.Vector3(0, 0, MAP.spawnZ), skin: MY_SKIN
   }));
   healthPacks = new HealthPackManager(scene, world);
   // Bot chọn ngẫu nhiên 1 tướng trong BOT_CHAMPION_POOL (hoặc ép bằng ?bot=brawler|mage)
@@ -208,7 +213,7 @@ if (IS_ONLINE) {
   world.bushes = [];
   world.fountains = [];
   character = world.add(createChampion(CHAMP_ID, {
-    team: 'blue', name: 'Bạn', spawnPoint: new THREE.Vector3(0, 0, 0)
+    team: 'blue', name: 'Bạn', spawnPoint: new THREE.Vector3(0, 0, 0), skin: MY_SKIN
   }));
   character.facingAngle = character.currentYaw = -Math.PI * 0.75;
   dummy = world.add(new TrainingDummy(scene, new THREE.Vector3(-7, 0, -11), 'red'));
@@ -580,6 +585,8 @@ const onlineSetup = $('online-setup');
 let netRoom = null;
 let onlineChamp = CHAMP_ID;   // tướng mình mang vào trận
 let friendChamp = null;       // tướng bạn của bạn đã chọn
+let friendSkin = null;        // skin bạn của bạn đang mặc (id)
+const champMsg = () => ({ t: 'champ', id: onlineChamp, skin: equippedSkin(onlineChamp)?.id ?? null });
 function setOnlineStatus(text, kind = 'wait') {
   const el = $('on-status');
   if (!el) return;
@@ -593,7 +600,7 @@ function renderOnlineLineup() {
       `<button class="on-chip${c.id === onlineChamp ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">${c.name}</button>`).join('');
     box.querySelectorAll('.on-chip').forEach(btn => btn.addEventListener('click', () => {
       onlineChamp = btn.dataset.champ;
-      netRoom?.send({ t: 'champ', id: onlineChamp });
+      netRoom?.send(champMsg());
       renderOnlineLineup();
     }));
   }
@@ -604,13 +611,16 @@ function renderOnlineLineup() {
   if (startBtn) startBtn.disabled = !(connected && isHost && friendChamp);
   setText($('on-start-tag'), !connected ? 'CHỜ BẠN' : isHost ? (friendChamp ? 'VÀO TRẬN ›' : 'CHỜ BẠN') : 'CHỦ PHÒNG BẤM');
 }
-function gotoOnline(role, code, mine, theirs) {
+function gotoOnline(role, code, mine, theirs, theirSkin = null) {
   const url = new URL(window.location.href);
   url.searchParams.set('mode', 'online');
   url.searchParams.set('room', code);
   url.searchParams.set('role', role);
   url.searchParams.set('champ', mine);
   url.searchParams.set('opp', theirs);
+  if (theirSkin && SKINS[theirSkin]?.champ === theirs) url.searchParams.set('oskin', theirSkin);
+  else url.searchParams.delete('oskin');
+  url.searchParams.delete('view');
   saveChamp(mine);
   window.location.href = url.toString();
 }
@@ -625,16 +635,16 @@ function newNetRoom() {
     renderOnlineLineup();
   };
   netRoom.onPing = (ms) => setText($('on-ping'), `Độ trễ mạng: ${ms} ms${ms > 150 ? ' (hơi cao)' : ''}`);
-  netRoom.onConnected = () => { netRoom.send({ t: 'champ', id: onlineChamp }); renderOnlineLineup(); };
-  netRoom.onDisconnected = () => { friendChamp = null; setText($('on-ping'), ''); renderOnlineLineup(); };
+  netRoom.onConnected = () => { netRoom.send(champMsg()); renderOnlineLineup(); };
+  netRoom.onDisconnected = () => { friendChamp = null; friendSkin = null; setText($('on-ping'), ''); renderOnlineLineup(); };
   netRoom.onMessage = (msg) => {
-    if (msg.t === 'champ' && CHAMPIONS[msg.id]) { friendChamp = msg.id; renderOnlineLineup(); }
+    if (msg.t === 'champ' && CHAMPIONS[msg.id]) { friendChamp = msg.id; friendSkin = msg.skin ?? null; renderOnlineLineup(); }
     // Khách: chủ phòng bấm Bắt đầu -> vào trận
     if (msg.t === 'start' && netRoom.role === 'guest') {
       const code = netRoom.code;
       netRoom.close();
       setOnlineStatus('Đang vào trận...', 'ok');
-      setTimeout(() => gotoOnline('guest', code, msg.guest, msg.host), 600); // chờ chủ phòng mở lại phòng
+      setTimeout(() => gotoOnline('guest', code, msg.guest, msg.host, msg.hostSkin), 600); // chờ chủ phòng mở lại phòng
     }
   };
   return netRoom;
@@ -642,11 +652,11 @@ function newNetRoom() {
 function startOnlineMatch() {
   if (!netRoom?.connected || netRoom.role !== 'host' || !friendChamp) return;
   // Chốt ngay lúc bấm: khách sẽ ngắt kết nối để vào trận -> friendChamp bị xoá trước khi hết 250ms
-  const code = netRoom.code, mine = onlineChamp, theirs = friendChamp;
-  netRoom.send({ t: 'start', host: mine, guest: theirs });
+  const code = netRoom.code, mine = onlineChamp, theirs = friendChamp, theirSkin = friendSkin;
+  netRoom.send({ t: 'start', host: mine, guest: theirs, hostSkin: equippedSkin(mine)?.id ?? null });
   setOnlineStatus('Đang vào trận...', 'ok');
   const room = netRoom;
-  setTimeout(() => { room.close(); gotoOnline('host', code, mine, theirs); }, 250);
+  setTimeout(() => { room.close(); gotoOnline('host', code, mine, theirs, theirSkin); }, 250);
 }
 function openOnlineSetup() {
   onlineSetup?.classList.add('show');
@@ -692,7 +702,7 @@ function setHome(on) {
   if (on && !homeStage) {
     homeStage = new HomeStage({
       root: homeScreen, color: CHAMP.color, quality: QUALITY,
-      makeChampion: (sc) => createChampion(CHAMP_ID, { team: 'blue', name: CHAMP.name }, sc)
+      makeChampion: (sc) => createChampion(CHAMP_ID, { team: 'blue', name: CHAMP.name, skin: MY_SKIN }, sc)
     });
   }
   if (on) homeStage.start(); else homeStage?.stop();
@@ -726,10 +736,135 @@ function renderHomeRoster() {
     else $('hs-roster').classList.remove('show');
   }));
 }
+// --- TRANG PHỤC: Gốc + skin của tướng (đã có thì mặc được, chưa có thì hiện cách nhận) ---
+function renderHomeSkins() {
+  const box = $('hs-skins');
+  if (!box) return;
+  const list = skinsOf(CHAMP_ID);
+  const cur = MY_SKIN?.id ?? null;
+  box.innerHTML = [`<button class="hs-skin${!cur ? ' on' : ''}" data-skin="">Gốc</button>`,
+    ...list.map(s => ownsSkin(s.id)
+      ? `<button class="hs-skin${cur === s.id ? ' on' : ''}" data-skin="${s.id}" title="${s.tier} · ${s.desc}">${s.name}</button>`
+      : `<button class="hs-skin" disabled title="Chưa có · ${s.source}"><span class="lock">🔒</span>${s.name}</button>`)
+  ].join('');
+  if (!list.length) box.insertAdjacentHTML('beforeend', '<span class="hs-champ-role">Chưa có skin cho tướng này</span>');
+  box.querySelectorAll('.hs-skin:not(:disabled)').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.skin || null;
+    if (id === cur) return;
+    if (equipSkin(CHAMP_ID, id)) gotoMode('lobby'); // dựng lại tướng với trang phục mới
+  }));
+}
+
+// --- SỰ KIỆN NGỤC LINH HỒN: banner + bản đồ ngục 7 phòng ---
+let prisonSel = 0;
+function renderEventBanner() {
+  const st = loadEvent();
+  setText($('hs-event-sub'), allFreed(st) ? 'Aris đã được tự do! 👑' : `${st.freed}/7 xiềng xích đã đứt · phòng ${st.freed + 1}: ${KINGS[st.freed].name}`);
+  // Chấm đỏ: có xích mới đứt chưa xem, hoặc chưa xem lời mở đầu
+  $('hs-event-dot')?.classList.toggle('show', !st.introSeen || (st.seenBreaks ?? 0) < st.freed);
+}
+function cellPos(i) {
+  const a = -Math.PI / 2 + (i / KINGS.length) * Math.PI * 2;
+  return { x: 50 + Math.cos(a) * 38, y: 50 + Math.sin(a) * 38 };
+}
+function renderPrison(breaking = new Set()) {
+  const st = loadEvent();
+  setText($('pr-seals'), st.seals);
+  const aris = $('pr-aris');
+  aris?.style.setProperty('--glow', (0.1 + 0.12 * st.freed).toFixed(2));
+  setText($('pr-aris-sub'), allFreed(st) ? 'Đã được tự do!' : `${7 - st.freed} xiềng xích còn lại`);
+  // Xiềng xích: 2 nửa (a: phía phòng giam, b: phía Aris), đứt thì 2 nửa văng ra 2 bên
+  const svg = $('pr-chains');
+  svg.innerHTML = KINGS.map((k, i) => {
+    const p = cellPos(i);
+    const x1 = p.x * 6, y1 = p.y * 6, x2 = 300, y2 = 300, mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    const nx = -(y2 - y1), ny = x2 - x1, len = Math.hypot(nx, ny) || 1;
+    const cls = i < st.freed && !breaking.has(i) ? 'broken' : i === st.freed ? 'current' : '';
+    return `<g class="pr-chain ${cls}" data-i="${i}" style="--bx:${(nx / len * 26).toFixed(1)}px;--by:${(ny / len * 26).toFixed(1)}px">
+      <line class="a" x1="${x1}" y1="${y1}" x2="${mx}" y2="${my}"/><line class="b" x1="${mx}" y1="${my}" x2="${x2}" y2="${y2}"/></g>`;
+  }).join('');
+  $('pr-cells').innerHTML = KINGS.map((k, i) => {
+    const p = cellPos(i);
+    const state = i < st.freed ? 'freed' : i === st.freed ? 'current' : 'locked';
+    const label = state === 'freed' ? '✓ Đã yên nghỉ' : state === 'current' ? '⛓ Đang mở' : '🔒 Chưa mở';
+    return `<button class="pr-cell ${state}${i === prisonSel ? ' sel' : ''}" data-i="${i}" style="left:${p.x}%;top:${p.y}%">
+      <span class="n">PHÒNG ${i + 1}</span><span class="k">${k.name}</span><span class="s">${label}</span></button>`;
+  }).join('');
+  $('pr-cells').querySelectorAll('.pr-cell').forEach(b => b.addEventListener('click', () => { prisonSel = Number(b.dataset.i); renderPrison(); }));
+  renderPrisonDetail(st);
+  // Nhiệm vụ hằng ngày
+  $('pr-daily').innerHTML = DAILY.map(d => {
+    const n = Math.min(d.target, st.daily.counts[d.id] ?? 0);
+    const done = st.daily.done.includes(d.id);
+    return `<div class="pr-m${done ? ' done' : ''}"><div class="pr-m-top"><span>${done ? '✓ ' : ''}${d.text}</span><span>${n}/${d.target} · +${d.seals} ✦</span></div>
+      <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / d.target) * 100}%"></div></div></div>`;
+  }).join('');
+  $('pr-final').innerHTML = allFreed(st)
+    ? `👑 Aris đã được tự do! Bạn đã nhận skin <b>${SKINS['tyrant-aris'].name}</b> cho Thiên Cung Bạo Quân.`
+    : `👑 Đứt đủ 7 xích: skin <b>${SKINS['tyrant-aris'].name}</b> (Thiên Cung Bạo Quân · ${SKINS['tyrant-aris'].tier}). Ánh sáng tự tìm đến ngài.`;
+}
+function renderPrisonDetail(st) {
+  const i = prisonSel, k = KINGS[i];
+  const state = i < st.freed ? 'freed' : i === st.freed ? 'current' : 'locked';
+  const fmt = (n) => Number(n).toLocaleString('vi-VN');
+  const missions = k.missions.map(m => {
+    const n = state === 'freed' ? m.target : state === 'current' ? missionProgress(st, m) : 0;
+    return `<div class="pr-m${n >= m.target ? ' done' : ''}"><div class="pr-m-top"><span>${n >= m.target ? '✓ ' : ''}${m.text}</span><span>${fmt(n)}/${fmt(m.target)}</span></div>
+      <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / m.target) * 100}%"></div></div></div>`;
+  }).join('');
+  const r = k.reward;
+  const reward = [r.ruby ? `${r.ruby} Ruby` : '', r.seals ? `${r.seals} Linh Hồn Ấn` : '', r.skin ? `skin ${SKINS[r.skin].name} (Hùng Chấn)` : ''].filter(Boolean).join(' · ');
+  $('pr-detail').innerHTML = `<div class="pr-d-era">Phòng ${i + 1} · ${k.era}</div><div class="pr-d-name">${k.name}</div>
+    <div class="pr-d-lie">Lời tiên tri giả của quỷ: "${k.lie}"</div>${k.note ? `<div class="pr-d-note">${k.note}</div>` : ''}
+    ${state === 'locked' ? '<div class="pr-d-note">🔒 Giải phóng các phòng trước để mở phòng này.</div>' : ''}${missions}
+    <div class="pr-reward">${state === 'freed' ? '✓ Đã nhận' : 'Quà'}: ${reward}</div>`;
+}
+// Hiệu ứng xích đứt cho những phòng vừa giải phóng mà chưa xem
+function playChainBreaks() {
+  const { from, to } = takeNewBreaks();
+  if (to <= from) return;
+  const breaking = new Set();
+  for (let i = from; i < to; i++) breaking.add(i);
+  renderPrison(breaking);
+  const map = $('pr-map');
+  [...breaking].forEach((i, n) => setTimeout(() => {
+    const g = $('pr-chains').querySelector(`.pr-chain[data-i="${i}"]`);
+    g?.classList.add('breaking');
+    const p = cellPos(i);
+    const spark = document.createElement('div');
+    spark.className = 'pr-spark';
+    spark.style.left = `${(p.x + 50) / 2}%`;
+    spark.style.top = `${(p.y + 50) / 2}%`;
+    map.appendChild(spark);
+    setTimeout(() => spark.remove(), 1000);
+    soundFX.playStunChime?.();
+    setTimeout(() => { g?.classList.remove('breaking', 'current'); g?.classList.add('broken'); }, 180);
+  }, 500 + n * 700));
+  setTimeout(() => { renderPrison(); renderEventBanner(); }, 500 + breaking.size * 700 + 1000);
+}
+function openPrison() {
+  const st = loadEvent();
+  prisonSel = Math.min(st.freed, KINGS.length - 1);
+  renderPrison(new Set(Array.from({ length: st.freed - (st.seenBreaks ?? 0) }, (_, k) => (st.seenBreaks ?? 0) + k)));
+  $('hs-prison').classList.add('show');
+  if (!st.introSeen) $('pr-intro').classList.add('show');
+  else playChainBreaks();
+}
+function closePrison() {
+  $('hs-prison').classList.remove('show');
+  renderEventBanner();
+}
+
 if (homeScreen && MODE === 'lobby') {
   const ids = Object.keys(CHAMPIONS);
   const step = (d) => gotoMode('lobby', ids[(ids.indexOf(CHAMP_ID) + d + ids.length) % ids.length]);
   renderHomeChamp();
+  renderHomeSkins();
+  checkInDaily(); // nhiệm vụ hằng ngày "Vào game"
+  renderEventBanner();
+  $('hs-event')?.addEventListener('click', openPrison);
+  $('pr-close')?.addEventListener('click', closePrison);
+  $('pr-intro-go')?.addEventListener('click', () => { markIntroSeen(); $('pr-intro').classList.remove('show'); playChainBreaks(); });
   setText($('hs-ruby-count'), getRuby().toLocaleString('vi-VN'));
   homeScreen.addEventListener('mousedown', (e) => e.stopPropagation());
   homeScreen.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -746,6 +881,7 @@ if (homeScreen && MODE === 'lobby') {
   window.addEventListener('keydown', (e) => {
     if (!isHome() || e.code !== 'Escape') return;
     for (const id of ['hs-roster', 'hs-settings']) $(id)?.classList.remove('show');
+    if ($('hs-prison')?.classList.contains('show')) closePrison();
   });
   setHome(params.get('view') !== 'practice');
 }
@@ -818,7 +954,10 @@ function spawnDamageNumber(amount, worldPos, kind = 'basic', height = 4.5) {
 }
 
 // Chỉ hiện số sát thương liên quan tới người chơi (đỡ rối mắt khi lính đánh nhau)
+// Số liệu trận cho nhiệm vụ sự kiện (prisonEvent.js)
+const matchStats = { champDamage: 0, towers: 0 };
 function showDamage(target, amount, kind, source) {
+  if (source === character && target?.isChampion && target.team !== ME) matchStats.champDamage += amount;
   const h = target.isStructure ? 7.5 : (target.isMinion ? 3.2 : 4.5);
   if (target === character) {
     spawnDamageNumber(amount, target.position, 'taken', h);
@@ -835,6 +974,7 @@ function showHeal(champ, amount) {
 // Thông báo hạ gục / phá trụ theo góc nhìn người chơi (team: phe của đơn vị vừa chết)
 function announceDeath(team, isChampion, pos) {
   const mine = team === ME;
+  if (!isChampion && !mine) matchStats.towers++;
   if (!isChampion) {
     showAnnounce(mine ? 'TRỤ PHE BẠN ĐÃ BỊ PHÁ!' : 'ĐÃ PHÁ TRỤ ĐỐI THỦ!', mine ? '#ff5a5a' : '#ffd44a');
     if (pos) vfx.spawnSlamImpact(pos, 6);
@@ -879,11 +1019,18 @@ function endMatch() {
   if (hostSync) hostSync.onMatchOver(match.winner);
   const win = match.winner === ME;
   // RUBY: thắng bot Dễ / Thường / Khó 50 / 100 / 150, thắng người chơi 300, thua 10
-  let reward = null, total = getRuby();
+  let reward = null, total = getRuby(), ev = null;
   if (!matchRewarded) {
     matchRewarded = true;
     reward = rubyReward({ online: IS_ONLINE, diff: DIFF_ID, win });
-    total = addRuby(reward.amount);
+    addRuby(reward.amount);
+    // Sự kiện Ngục Linh Hồn: tiến độ nhiệm vụ + quà (Ruby của phòng giam cộng thẳng vào ví)
+    ev = recordMatch({
+      win, online: IS_ONLINE, diff: DIFF_ID, champ: CHAMP_ID,
+      kills: match.deaths[OPP] || 0, deaths: match.deaths[ME] || 0,
+      champDamage: Math.round(matchStats.champDamage), towers: matchStats.towers, items: character.items?.length ?? 0
+    });
+    total = getRuby();
   }
   setTimeout(() => {
     const title = $('go-title');
@@ -894,6 +1041,18 @@ function endMatch() {
     if (rw && reward) {
       rw.innerHTML = `<span class="ruby-gem"></span> +${reward.amount} Ruby <small>· ${reward.label} · tổng ${total}</small>`;
       rw.classList.add('show');
+    }
+    const evBox = $('go-event');
+    if (evBox && ev && (ev.progressed.length || ev.rewards.length)) {
+      const fmt = (n) => Number(n).toLocaleString('vi-VN');
+      const lines = ev.progressed.map(p => `<div class="ge-line">⛓️ ${p.text} <b>${fmt(p.after)}/${fmt(p.target)}</b>${p.after >= p.target ? ' ✓' : ''}</div>`);
+      for (const r of ev.rewards) {
+        if (r.type === 'daily') lines.push(`<div class="ge-line">📅 Hằng ngày: ${r.text} <b>+${r.seals} Linh Hồn Ấn</b></div>`);
+        if (r.type === 'room') lines.push(`<div class="ge-line ge-big">🔓 ${r.king} đã yên nghỉ · 1 xiềng xích đứt! ${[r.ruby ? `+${r.ruby} Ruby` : '', r.seals ? `+${r.seals} Linh Hồn Ấn` : '', r.skinName ? `skin <b>${r.skinName}</b>` : ''].filter(Boolean).join(' · ')}</div>`);
+        if (r.type === 'final') lines.push(`<div class="ge-line ge-big">👑 Aris được tự do! Nhận skin <b>${r.skinName}</b></div>`);
+      }
+      evBox.innerHTML = `<div class="ge-title">Sự kiện · Ngục Linh Hồn</div>${lines.join('')}`;
+      evBox.classList.add('show');
     }
     gameoverOverlay.classList.add('show');
   }, 1200);

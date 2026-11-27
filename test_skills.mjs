@@ -3218,6 +3218,53 @@ console.log('\n[Ruby] Tiền ngoài trận: thắng bot 50 / 100 / 150, thắng 
   globalThis.localStorage = prevLS;
 }
 
+console.log('\n[Sự kiện] Ngục Linh Hồn: 7 phòng, nhiệm vụ, xích đứt, skin');
+{
+  const store = new Map();
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  const EV = await import('./src/prisonEvent.js');
+  const SK = await import('./src/skins.js');
+  const { getRuby } = await import('./src/wallet.js');
+  const base = { win: false, online: false, diff: 'normal', champ: 'mage', kills: 0, deaths: 8, champDamage: 0, towers: 0, items: 0 };
+  const play = (o) => EV.recordMatch({ ...base, ...o });
+
+  check('7 vị vua, mỗi phòng 3 nhiệm vụ', EV.KINGS.length === 7 && EV.KINGS.every(k => k.missions.length === 3));
+  let r = play({ win: true, kills: 3 });
+  let st = EV.loadEvent();
+  check('thắng 1 trận: nhiệm vụ "Thắng 1 trận" phòng 1 xong, hạ 3/5', st.progress['r1-win'] === 1 && st.progress['r1-kills'] === 3 && st.freed === 0);
+  check('hằng ngày: chơi 1 trận chưa đủ, thắng 1 trận +3 Linh Hồn Ấn', st.seals === 3 && st.daily.done.includes('win') && !st.daily.done.includes('play'));
+  check('phòng chưa mở không tính tiến độ', !st.progress['r2-play'] && !st.progress['r3-kills']);
+  const ruby0 = getRuby();
+  r = play({ kills: 2, towers: 1 });
+  st = EV.loadEvent();
+  check('đủ 3 nhiệm vụ: vị vua 1 yên nghỉ, 1 xích đứt, +150 Ruby', st.freed === 1 && r.rewards.some(x => x.type === 'room' && x.room === 0) && getRuby() - ruby0 === 150);
+  check('dư số liệu không tràn sang phòng sau trong cùng trận', !st.progress['r2-play']);
+  check('nhiệm vụ cộng dồn sát thương', (play({ champDamage: 12000 }), EV.loadEvent().progress['r2-dmg'] === 12000));
+  // Nhảy tới phòng 7 và hoàn thành: skin Gusest + skin Aris
+  const s7 = EV.loadEvent();
+  s7.freed = 6; s7.progress = { 'r7-hard3': 2, 'r7-streak': 2 }; s7.streak = 2;
+  store.set('lifeArena.event.prison', JSON.stringify(s7));
+  check('chưa có skin Gusest / Aris', !SK.ownsSkin('brawler-gusest') && !SK.ownsSkin('tyrant-aris'));
+  r = play({ win: true, diff: 'hard', champ: 'brawler' });
+  st = EV.loadEvent();
+  check('phòng 7: thắng bot Khó bằng Hùng Chấn + chuỗi 3 thắng + 3 lần thắng Khó -> xong', st.freed === 7 && EV.allFreed(st));
+  check('nhận skin Oriaris Gusest & Shine Emperor Aris', SK.ownsSkin('brawler-gusest') && SK.ownsSkin('tyrant-aris') && r.rewards.some(x => x.type === 'final'));
+  check('thua làm đứt chuỗi thắng', (play({ win: false }), EV.loadEvent().streak === 0));
+  // Skin: mặc / bỏ, chỉ mặc được skin của đúng tướng & đã có
+  check('mặc skin Aris cho Bạo Quân', SK.equipSkin('tyrant', 'tyrant-aris') && SK.equippedSkin('tyrant')?.id === 'tyrant-aris');
+  check('không mặc skin Gusest cho tướng khác', !SK.equipSkin('mage', 'brawler-gusest'));
+  check('bỏ skin về trang phục gốc', SK.equipSkin('tyrant', null) && SK.equippedSkin('tyrant') === null);
+  // Skin áp lên tướng: bảng màu đổi, có áo choàng / hào quang
+  const { SunTyrant } = await import('./src/tyrant.js');
+  const t1 = new SunTyrant(new THREE.Scene(), { team: 'blue', skin: SK.SKINS['tyrant-aris'] });
+  check('tướng mặc skin Aris: bảng màu trắng, có áo choàng & hào quang', t1.palette.torso === 0xffffff && !!t1.skinCape && !!t1.skinFx);
+  t1.updateAnimations(0.016);
+  const g1 = new RobloxCharacter(new THREE.Scene(), { team: 'blue', skin: SK.SKINS['tyrant-aris'] });
+  check('skin sai tướng thì bỏ qua', !g1.skin && !g1.skinCape);
+  globalThis.localStorage = prevLS;
+}
+
 console.log('\n[Bot Pháp Sư] Combo kết liễu: Z ngắm ra sau lưng để lao lên, rồi Xóa Trắng');
 {
   const run = (oppHp, dist, diff = 'hard') => {

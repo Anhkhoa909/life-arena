@@ -550,7 +550,19 @@
 - Lưu ý: trận qua mạng mà bạn bỏ trận giữa chừng (bot chủ phòng điều khiển thay) vẫn tính là thắng người chơi.
 - `test_skills` **666/666** (8 test mới), Edge headless: thắng bot Khó -> +150, về màn hình chính thấy 150.
 
+### 69. Sự kiện hợp tác LIFEQUEST × Life Arena: Ngục Linh Hồn Các Vị Vua (đợt 1)
+- Người dùng là nhà phát triển "Life", làm cả LIFEQUEST AI (`D:\NewHorizons20001`, game học tiếng Anh) -> sự kiện hợp tác lấy truyện Oriaris Aris (Shine Emperor) bị quỷ Vocalt nhốt bằng 7 xiềng xích, mỗi xích giữ bởi linh hồn 1 vị vua. Người dùng chọn làm theo 3 đợt; đây là **đợt 1** (nền móng).
+- **Skin** (`src/skins.js`): skin = bảng màu ghi đè + đồ thêm (áo choàng, huy hiệu...) + hào quang. Truyền qua `opts.skin` (`RobloxCharacter` áp dụng sau `buildModel`; skin sai tướng bị bỏ qua). Lưu skin đã có / đang mặc ở `localStorage lifeArena.skins`. 2 skin đầu:
+  - **Shine Emperor Aris** (Thiên Cung Bạo Quân, Thần Thoại): trắng vàng, áo choàng trắng viền vàng, huy hiệu Oriaris (khiên vàng tháp nâu), vương miện ánh sáng xoay trên đầu, **đốm sáng tự bay về phía tướng** + vòng sáng dưới chân.
+  - **Oriaris Gusest · Kỵ Sĩ 20 Tuổi** (Hùng Chấn, Sử Thi): áo đỏ, áo choàng đỏ viền vàng, huy hiệu Oriaris.
+  - Màn hình chính có hàng **Trang phục** (Gốc / skin đã có / skin khoá kèm cách nhận). Chơi qua mạng: skin gửi kèm tin chọn tướng (`champ.skin`, `start.hostSkin`), vào trận qua `?oskin=`.
+- **Sự kiện** (`src/prisonEvent.js`, `localStorage lifeArena.event.prison`): 7 phòng lần lượt, mỗi phòng 3 nhiệm vụ (chỉ phòng đang mở tính tiến độ); xong cả 3 -> vị vua yên nghỉ, 1 xích đứt + quà (phòng 1-6: 150-400 Ruby + Linh Hồn Ấn; **phòng 7: skin Gusest**); đứt đủ 7 xích: **skin Aris**. Nhiệm vụ hằng ngày cho Linh Hồn Ấn: vào game +1, chơi 2 trận +2, thắng 1 trận +3 (Cửa hàng Ngục ở đợt 2). Tên 7 vị vua & lời tiên tri giả đang tạm đặt (Vua Phương Bắc, Sa Mạc, Biển Băng, Rừng Già, Hỏa Sơn, Bóng Đêm, Vua Thời Bắc Ire) - chờ người dùng đặt.
+- Số liệu trận cho nhiệm vụ: thắng/thua, chế độ, độ khó, tướng, hạ, chết, sát thương lên tướng (đếm ở `showDamage`), trụ phá (ở `announceDeath`), số món đồ, chuỗi thắng.
+- Giao diện: banner sự kiện ở màn hình chính (chấm đỏ khi có xích mới đứt chưa xem); **màn hình ngục**: Aris ở giữa (sáng dần theo số xích đứt), 7 phòng quanh vòng tròn nối bằng xiềng xích (SVG), bấm phòng xem nhiệm vụ / quà; xích vừa đứt chạy hiệu ứng (2 nửa văng ra + chớp sáng) lần đầu mở; lời mở đầu lần đầu vào sự kiện (*"The emperor will come. He will conquer every land."*). Bảng kết thúc trận hiện tiến độ nhiệm vụ & quà.
+- `test_skills` **682/682** (16 test mới), Edge headless: trọn luồng mở đầu -> thắng phòng 7 -> xích đứt -> mặc skin Gusest / Aris, không lỗi JS.
+
 ### Việc có thể làm tiếp
+- Sự kiện Ngục Linh Hồn **đợt 2**: 5 skin còn lại (Thuật Gia Hoàng Gia, Tường Đá Oriaris, Vua Đen Vocalt, Sứ Giả Vocalt, Người Mang Cờ), Cửa hàng Ngục (đổi Linh Hồn Ấn), giao diện màn hình chính & khung tên. **Đợt 3**: Thử Thách Vua (bot tăng sức + luật riêng), mã quà tặng chéo với LIFEQUEST. Chờ người dùng đặt tên / tính cách 7 vị vua.
 - Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.
 - Ảnh Sát: chơi thử thật (bot chưa biết hết mẹo ngắm X / Z ra sau lưng); xem Tiễn Nữ có khắc chế quá không (bot 0-10).
 - Hỏa Quyền: chơi thử lại sau buff.
