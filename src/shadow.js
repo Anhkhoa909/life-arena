@@ -482,9 +482,8 @@ export class MoonShadow extends RobloxCharacter {
     const hitSet = new Set(); // mỗi loạt trúng 1 mục tiêu tối đa 1 lần
     const damage = this.dmg(cfg.damagePerWave);
     const slow = v.key === 'X' && v.full;
-    // Động tác: Z vung tay phi luân phiên 2 tay; X xoay người 1 vòng mỗi loạt
+    // Động tác: mỗi loạt phi bằng tay trước; X còn xoay người 1 vòng mỗi loạt
     this.throwTimer = 0.14;
-    this.throwLeft = v.key === 'Z' ? !this.throwLeft : false;
     if (v.key === 'X') this.spinTimer = cfg.waveInterval;
     if (v.key === 'Z') {
       const n = v.full ? cfg.perWaveFull : cfg.perWaveDark;
@@ -749,23 +748,29 @@ export class MoonShadow extends RobloxCharacter {
 
     const punching = this.isPunching && this.punchTimer > 0;
     const skillThrow = this.throwTimer > 0;
-    // Vung từ SAU LƯNG ra TRƯỚC MẶT (+0.7: tay ra sau, -1.7: tay duỗi thẳng ra trước lúc buông phi tiêu)
-    const swing = (t, dur) => {
-      const p = Math.min(1, (1 - t / dur) * 1.4); // vung nhanh rồi giữ tay ở phía trước
-      return 0.7 - (1 - (1 - p) * (1 - p)) * 2.4;
+    // PHI BẰNG TAY TRƯỚC đang co (người dùng): từ tư thế co trước mặt giật ngược lên qua vai (-2.9)
+    // rồi bật mạnh ra trước (-1.4), tay mở ra ngoài lúc buông phi tiêu
+    const flick = (t, dur) => {
+      const p = 1 - t / dur;
+      if (p < 0.3) return { x: -2.0 - (p / 0.3) * 0.9, z: 0.4 };
+      const q = (p - 0.3) / 0.7;
+      const e = 1 - (1 - q) * (1 - q);
+      return { x: -2.9 + e * 1.5, z: 0.4 * (1 - e) };
     };
     const k = Math.min(1, 25 * dt);
 
-    // Tay phải: phi (đánh thường / loạt chiêu) hoặc giơ lên khi niệm chiêu
-    let rightThrow = false;
-    if (punching) { this.rightShoulder.rotation.x = swing(this.punchTimer, 0.22); this.rightShoulder.rotation.z = 0.2; rightThrow = true; }
-    else if (skillThrow && !this.throwLeft) { this.rightShoulder.rotation.x = swing(this.throwTimer, 0.14); this.rightShoulder.rotation.z = 0.2; rightThrow = true; }
-    else if (this.castPoseTimer > 0) this.rightShoulder.rotation.x = THREE.MathUtils.lerp(this.rightShoulder.rotation.x, -2.3, k);
+    // Tay phải: để tự nhiên (chạy vung theo nhịp), giơ lên khi niệm chiêu
+    if (this.castPoseTimer > 0 && !punching && !skillThrow) this.rightShoulder.rotation.x = THREE.MathUtils.lerp(this.rightShoulder.rotation.x, -2.3, k);
 
-    // Tay trước: co lên trước mặt (luôn luôn); loạt Z lượt tay trái thì vung phi
+    // Tay trước: luôn co lên trước mặt cầm phi tiêu; đánh thường / mỗi loạt chiêu thì phi bằng tay này
     let leftThrow = false;
-    if (skillThrow && this.throwLeft) { this.leftShoulder.rotation.x = swing(this.throwTimer, 0.14); this.leftShoulder.rotation.z = -0.2; leftThrow = true; }
-    else {
+    if (punching || skillThrow) {
+      const f = punching ? flick(this.punchTimer, 0.22) : flick(this.throwTimer, 0.14);
+      this.leftShoulder.rotation.x = f.x;
+      this.leftShoulder.rotation.z = f.z;
+      this.frontPose = f.x;
+      leftThrow = true;
+    } else {
       this.frontPose = THREE.MathUtils.lerp(this.frontPose ?? -2.0, this.castPoseTimer > 0 ? -2.6 : -2.0, k);
       this.leftShoulder.rotation.x = this.frontPose;
       this.leftShoulder.rotation.z = 0.4; // hơi khép vào trước ngực
@@ -774,8 +779,7 @@ export class MoonShadow extends RobloxCharacter {
     // X: xoay người theo từng vòng phi tiêu
     if (this.spinTimer > 0) this.root.rotation.y += (1 - this.spinTimer / SHADOW_SKILLS.X.waveInterval) * Math.PI * 2;
 
-    this.handStar.rotation.y += dt * (rightThrow ? 30 : 6);
-    this.handStar.visible = !rightThrow;
+    this.handStar.visible = false; // chỉ tay trước cầm phi tiêu
     this.frontStar.rotation.y += dt * (leftThrow ? 30 : 6);
     this.frontStar.visible = !leftThrow;
     const sway = this.isMoving ? Math.sin(this.runCycle * 2) * 0.2 : Math.sin(this.animTime * 2) * 0.05;
