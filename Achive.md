@@ -524,6 +524,13 @@
 - Bot đấu bot (Khó, 10 trận/cặp): **40%** (trước 37%). Thắng đậm Pháp Sư 10-0, Băng Tâm 8-2, Tiễn Nữ 7-3; thua sạch Bạo Quân, Ma Quân, Hỏa Quyền.
 - `test_skills` **658/658**, `test_online` 69/69.
 
+### 65. Ảnh Sát: sát thương to hơn một tí, tư thế & động tác, đồ trắng khi Trăng Tròn
+- Người dùng: damage to hơn một tí; tay trước co lên trên; luôn có động tác lúc tung chiêu; bỏ vầng trăng sau đầu, đổi dạng thì đổi đồ sang màu trắng.
+- Sát thương: đánh thường 140 -> **150** (đòn 4: 225), Z **130 / loạt** (đủ 5 = 650, 🌑 975), X **120 / vòng** (đủ 4 = 480, 🌑 720).
+- Tư thế: tay trước (trái) luôn co lên trước mặt cầm phi tiêu; Z mỗi loạt 2 tay vung phi luân phiên, X mỗi vòng xoay người 1 vòng, C giơ 2 tay.
+- Bỏ vầng trăng sau đầu; **Trăng Tròn: áo, quần, mũ trùm chuyển trắng** (viền / khăn màu phe giữ nguyên), Trăng Khuất về màu tối theo phe.
+- `test_skills` 658/658, `test_online` 69/69, Edge headless không lỗi JS.
+
 ### Việc có thể làm tiếp
 - Ảnh Sát: chơi thử thật (bot chưa biết hết mẹo ngắm X / Z ra sau lưng); xem Tiễn Nữ có khắc chế quá không (bot 0-10).
 - Hỏa Quyền: chơi thử lại sau buff.

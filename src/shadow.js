@@ -97,7 +97,7 @@ export class MoonShadow extends RobloxCharacter {
     this.applyFormLook();
   }
 
-  // ---------- MÔ HÌNH: mũ trùm, khăn che mặt, khăn quàng dài, phi tiêu trên tay, vầng trăng sau đầu ----------
+  // ---------- MÔ HÌNH: mũ trùm, khăn che mặt, khăn quàng dài, phi tiêu trên 2 tay ----------
   buildModel() {
     super.buildModel();
     const P = this.palette;
@@ -150,41 +150,38 @@ export class MoonShadow extends RobloxCharacter {
     // Băng quấn cổ tay
     for (const arm of [this.leftArm, this.rightArm]) box(arm, accentMat, 1.06, 0.2, 1.06, 0, -0.45, 0);
 
-    // Phi tiêu cầm trên tay phải (xoay tròn)
+    // Phi tiêu cầm trên 2 tay (xoay tròn): tay phải để phi, tay trước (trái) co lên trước mặt
     this.handStar = new THREE.Mesh(starGeo, steelMat);
     this.handStar.scale.setScalar(0.55);
     this.handStar.position.set(0, -1.05, 0.3);
     this.rightArm.add(this.handStar);
-
-    // Vầng trăng sau đầu: trăng khuyết tím (Trăng Khuất) / trăng tròn vàng (Trăng Tròn)
-    this.moonGroup = new THREE.Group();
-    this.moonGroup.position.set(0, 1.15, -1.05);
-    this.head.add(this.moonGroup);
-    this.moonCrescent = new THREE.Mesh(crescentGeo, glowMat(DARK, 0.9));
-    this.moonCrescent.scale.setScalar(0.75);
-    this.moonCrescent.rotation.z = 0.5;
-    this.moonGroup.add(this.moonCrescent);
-    this.moonFull = new THREE.Mesh(circleGeo, glowMat(MOON, 0.9));
-    this.moonFull.scale.setScalar(0.7);
-    this.moonGroup.add(this.moonFull);
-    this.moonHalo = new THREE.Mesh(circleGeo, glowMat(MOON, 0.25));
-    this.moonHalo.scale.setScalar(1.15);
-    this.moonHalo.position.z = -0.02;
-    this.moonGroup.add(this.moonHalo);
+    this.frontStar = new THREE.Mesh(starGeo, steelMat);
+    this.frontStar.scale.setScalar(0.5);
+    this.frontStar.position.set(0, -1.05, 0.3);
+    this.leftArm.add(this.frontStar);
 
     // Vật liệu phi tiêu dùng chung (không đưa vào this.materials để khỏi mờ theo bụi cỏ)
     this.starMats = { dark: new THREE.MeshBasicMaterial({ color: DARK, side: THREE.DoubleSide }), full: new THREE.MeshBasicMaterial({ color: MOON, side: THREE.DoubleSide }) };
     for (const m of Object.values(this.starMats)) m.userData.shared = true;
+
+    // Quần áo đổi màu theo dạng trăng (người dùng): Trăng Khuất màu tối theo phe, Trăng Tròn TRẮNG.
+    // Viền / khăn màu phe giữ nguyên để vẫn nhận ra phe.
+    const WHITE = { torso: 0xf4f6ff, legs: 0xdfe4f2, hood: 0xffffff };
+    this.outfit = [
+      { mat: this.torso.material, dark: P.torso, full: WHITE.torso },
+      { mat: this.leftThigh.material, dark: P.legs, full: WHITE.legs },
+      { mat: hoodMat, dark: P.hood, full: WHITE.hood },
+      { mat: clothMat, dark: P.torso, full: WHITE.torso },
+      { mat: legMat, dark: P.legs, full: WHITE.legs }
+    ];
   }
 
-  // Đổi hình theo dạng trăng: vầng trăng sau đầu, màu phi tiêu trên tay
+  // Đổi hình theo dạng trăng: màu quần áo, màu phi tiêu trên tay
   applyFormLook() {
-    if (!this.moonGroup) return;
+    if (!this.outfit) return;
     const full = this.isFullMoon;
-    this.moonCrescent.visible = !full;
-    this.moonFull.visible = full;
-    this.moonHalo.material.color.setHex(full ? MOON : DARK);
-    this.handStar.material = full ? this.starMats.full : this.starMats.dark;
+    for (const o of this.outfit) o.mat.color.setHex(full ? o.full : o.dark);
+    this.handStar.material = this.frontStar.material = full ? this.starMats.full : this.starMats.dark;
   }
 
   // ---------- DẠNG TRĂNG ----------
@@ -485,6 +482,10 @@ export class MoonShadow extends RobloxCharacter {
     const hitSet = new Set(); // mỗi loạt trúng 1 mục tiêu tối đa 1 lần
     const damage = this.dmg(cfg.damagePerWave);
     const slow = v.key === 'X' && v.full;
+    // Động tác: Z vung tay phi luân phiên 2 tay; X xoay người 1 vòng mỗi loạt
+    this.throwTimer = 0.14;
+    this.throwLeft = v.key === 'Z' ? !this.throwLeft : false;
+    if (v.key === 'X') this.spinTimer = cfg.waveInterval;
     if (v.key === 'Z') {
       const n = v.full ? cfg.perWaveFull : cfg.perWaveDark;
       const yaw = Math.atan2(v.dir.x, v.dir.z);
@@ -723,14 +724,6 @@ export class MoonShadow extends RobloxCharacter {
     for (let i = this.blades.length - 1; i >= 0; i--) this.updateBlade(this.blades[i], i, dt, targets);
     this.updateMarks(dt);
 
-    if (this.moonGroup) {
-      this.moonGroup.visible = !this.isDead;
-      const pulse = 1 + 0.06 * Math.sin(this.animTime * 4);
-      this.moonHalo.scale.setScalar(1.15 * pulse);
-      this.moonHalo.material.opacity = this.isFullMoon ? 0.3 : 0.18;
-      this.moonCrescent.rotation.z = 0.5 + 0.1 * Math.sin(this.animTime * 2);
-    }
-
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i];
       if (e.delay > 0) { e.delay -= dt; continue; }
@@ -745,22 +738,42 @@ export class MoonShadow extends RobloxCharacter {
   }
 
   // ---------- TƯ THẾ: vung tay phi tiêu, khăn quàng bay theo nhịp chạy ----------
+  // Tay trước (trái) luôn co lên trước mặt cầm phi tiêu; tay phải phi. Z: 2 tay vung luân phiên mỗi loạt,
+  // X: xoay người 1 vòng mỗi loạt, C: giơ 2 tay.
   updateAnimations(dt) {
     super.updateAnimations(dt);
     if (!this.handStar) return;
-    const throwing = this.isPunching && this.punchTimer > 0;
-    if (throwing) {
-      // Vung tay phải từ sau ra trước
-      const k = 1 - this.punchTimer / 0.22;
-      this.rightShoulder.rotation.x = -2.4 + k * 2.0;
-      this.rightShoulder.rotation.z = 0.2;
-    } else if (this.castPoseTimer > 0) {
-      const k = Math.min(1, 25 * dt);
-      this.rightShoulder.rotation.x = THREE.MathUtils.lerp(this.rightShoulder.rotation.x, -1.6, k);
-      this.leftShoulder.rotation.x = THREE.MathUtils.lerp(this.leftShoulder.rotation.x, -1.6, k);
+    if (this.throwTimer > 0) this.throwTimer = Math.max(0, this.throwTimer - dt);
+    if (this.spinTimer > 0) this.spinTimer = Math.max(0, this.spinTimer - dt);
+    if (this.isDead) return;
+
+    const punching = this.isPunching && this.punchTimer > 0;
+    const skillThrow = this.throwTimer > 0;
+    const swing = (t, dur) => -2.5 + (1 - t / dur) * 2.1; // vung từ sau đầu ra trước
+    const k = Math.min(1, 25 * dt);
+
+    // Tay phải: phi (đánh thường / loạt chiêu) hoặc giơ lên khi niệm chiêu
+    let rightThrow = false;
+    if (punching) { this.rightShoulder.rotation.x = swing(this.punchTimer, 0.22); this.rightShoulder.rotation.z = 0.2; rightThrow = true; }
+    else if (skillThrow && !this.throwLeft) { this.rightShoulder.rotation.x = swing(this.throwTimer, 0.14); this.rightShoulder.rotation.z = 0.2; rightThrow = true; }
+    else if (this.castPoseTimer > 0) this.rightShoulder.rotation.x = THREE.MathUtils.lerp(this.rightShoulder.rotation.x, -2.3, k);
+
+    // Tay trước: co lên trước mặt (luôn luôn); loạt Z lượt tay trái thì vung phi
+    let leftThrow = false;
+    if (skillThrow && this.throwLeft) { this.leftShoulder.rotation.x = swing(this.throwTimer, 0.14); this.leftShoulder.rotation.z = -0.2; leftThrow = true; }
+    else {
+      this.frontPose = THREE.MathUtils.lerp(this.frontPose ?? -2.0, this.castPoseTimer > 0 ? -2.6 : -2.0, k);
+      this.leftShoulder.rotation.x = this.frontPose;
+      this.leftShoulder.rotation.z = 0.4; // hơi khép vào trước ngực
     }
-    this.handStar.rotation.y += dt * (throwing ? 30 : 6);
-    this.handStar.visible = !throwing;
+
+    // X: xoay người theo từng vòng phi tiêu
+    if (this.spinTimer > 0) this.root.rotation.y += (1 - this.spinTimer / SHADOW_SKILLS.X.waveInterval) * Math.PI * 2;
+
+    this.handStar.rotation.y += dt * (rightThrow ? 30 : 6);
+    this.handStar.visible = !rightThrow;
+    this.frontStar.rotation.y += dt * (leftThrow ? 30 : 6);
+    this.frontStar.visible = !leftThrow;
     const sway = this.isMoving ? Math.sin(this.runCycle * 2) * 0.2 : Math.sin(this.animTime * 2) * 0.05;
     this.scarf.rotation.x = (this.isMoving ? 0.7 : 0.15) + sway;
     for (const t of this.headTails) t.rotation.x = (this.isMoving ? 0.5 : 0.1) + sway;

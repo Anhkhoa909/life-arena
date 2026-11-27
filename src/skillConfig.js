@@ -1,4 +1,4 @@
-﻿// ========================================================
+// ========================================================
 // CHỈ SỐ TƯỚNG 1 & HÌNH NHÂN - NGUỒN SỐ LIỆU DUY NHẤT
 // Hitbox, vùng chỉ báo (indicators), VFX và UI đều đọc từ đây
 // để những gì người chơi nhìn thấy khớp với logic.
@@ -819,14 +819,14 @@ export const SHADOW_SKILLS = {
     fanAngleDark: Math.PI * 0.7,  // 126°
     fanAngleFull: Math.PI * 0.5,  // 90°
     // Phi LIÊN TỤC từng loạt (người dùng: không phải 1 phát hết). Mỗi phi tiêu bay thật, xuyên qua mục tiêu;
-    // mỗi loạt trúng 1 mục tiêu tối đa 1 lần. Trúng đủ 5 loạt = 550 (Trăng Khuất 825)
+    // mỗi loạt trúng 1 mục tiêu tối đa 1 lần.
     waves: 5,
     waveInterval: 0.15,
     perWaveDark: 9,         // số phi tiêu mỗi loạt
     perWaveFull: 7,
     bladeSpeed: 38.0,
     hitRadius: 0.7,
-    damagePerWave: 110
+    damagePerWave: 130     // 110 -> 130 (người dùng: to hơn một tí). Đủ 5 loạt = 650 (Trăng Khuất 975)
   },
 
   // CHIÊU 2: NGUYỆT LUÂN TOÀN TIÊU - lướt tiến ngắn rồi xoay vòng phi tiêu quanh người
@@ -836,13 +836,12 @@ export const SHADOW_SKILLS = {
     dashDistance: 3.5,      // ngắn hơn tốc biến Z (người dùng)
     radius: 8.0,            // 5 -> 8 (người dùng: tầm nhỏ quá)
     // Xoay vòng phi LIÊN TỤC: mỗi vòng perWave phi tiêu toả đều quanh người, vòng sau lệch góc.
-    // Trúng đủ 4 vòng = 400 (Trăng Khuất 600)
     waves: 4,
     waveInterval: 0.2,
     perWave: 10,
     bladeSpeed: 34.0,
     hitRadius: 0.7,
-    damagePerWave: 100,
+    damagePerWave: 120,    // 100 -> 120 (người dùng: to hơn một tí). Đủ 4 vòng = 480 (Trăng Khuất 720)
     slow: 0.35,             // chỉ Trăng Tròn: làm chậm
     slowDuration: 1.5
   },
@@ -862,8 +861,8 @@ export const SHADOW_SKILLS = {
     hitRadius: 0.8,
     interval: 0.55,
     aimAssist: 0.45,
-    damage: 140,            // Trăng Khuất: 210 (Phong Linh 230)
-    finisherDamage: 210
+    damage: 150,            // Trăng Khuất: 225 (Phong Linh 230). 140 -> 150 (người dùng: to hơn một tí)
+    finisherDamage: 225
   },
 
   // NỘI TẠI: ẢNH ẤN (chỉ Trăng Khuất) - phi tiêu trúng tướng cắm 1 ấn bóng; đủ 3 ấn thì nổ thêm sát thương
