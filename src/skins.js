@@ -95,7 +95,7 @@ function stripGear(champ, keep = []) {
 const goldMat = (champ) => stdMat(champ, 0xffd34d, { emissive: 0x8a5a00, emissiveIntensity: 0.5, metalness: 0.35, roughness: 0.3 });
 
 // Quân hậu đen (cờ vua): đế, thân thon, cổ, đầu tròn, vương miện gai nhỏ, ngọc tím
-function makeChessQueen(champ, mat, gem) {
+export function makeChessQueen(champ, mat, gem) {
   const q = new THREE.Group();
   const add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y; q.add(o); return o; };
   add(new THREE.CylinderGeometry(0.28, 0.32, 0.12, 12), mat, -0.5);
@@ -810,7 +810,7 @@ export const SKINS = {
     id: 'vampire-vocalt', champ: 'vampire', name: 'Vua Đen Vocalt', tier: 'Sử Thi',
     desc: '"The emperor will come…" Vua đen trong giấc mơ bàn cờ. 7 quân hậu đen - 7 vị vua bị lừa - xoay quanh hắn.',
     source: 'Cửa hàng Ngục: 40 Linh Hồn Ấn',
-    palette: { torso: 0x140c1c, legs: 0x0b0710, accent: 0xa64dff, accentEmissive: 0x3a0a66, lining: 0x2c1048, skin: 0x8a7a9a },
+    palette: { torso: 0x140c1c, legs: 0x0b0710, accent: 0xa64dff, accentEmissive: 0x3a0a66, lining: 0x2c1048, skin: 0xe4dcec },
     build(champ) {
       stripGear(champ);
       const armor = stdMat(champ, 0x1c1624, { metalness: 0.55, roughness: 0.3 });
@@ -821,12 +821,31 @@ export const SKINS = {
       const gem = stdMat(champ, 0xb35cff, { emissive: 0x8a2cff, emissiveIntensity: 1.1 });
       const iron = stdMat(champ, 0x2a2530, { metalness: 0.6, roughness: 0.4 });
       const H = champ.head, T = champ.torso;
-      // Mặt quỷ: mắt tím rực, mày đen nhíu, miệng nhe 4 nanh, con mắt thứ 3 trên trán
-      addFace(champ, H, { eyeGlow: 0xd070ff, brow: 0x0a0610, mouth: 0x2a0010, mood: 'fierce' });
+      // Mặt (làm lại: bản trước "xấu quá"): da trắng tái, MẶT NẠ ĐEN nửa trên có 2 cánh vểnh lên, khe mắt tím rực xếch
+      // (sáng dần theo tầng Huyết Khát), ngọc tím giữa trán, viền tím; nửa dưới: môi tím sẫm nhếch mép, 1 nanh nhỏ, vân quỷ trên má.
+      const mask = stdMat(champ, 0x0d0a12, { metalness: 0.5, roughness: 0.25 });
+      const eyeGlow = stdMat(champ, 0xf0d0ff, { emissive: 0xb35cff, emissiveIntensity: 1.4 });
+      const lip = stdMat(champ, 0x3a1446, { roughness: 0.5 });
       const fang = stdMat(champ, 0xf4f0f4, { roughness: 0.5 });
-      for (const x of [-0.14, -0.06, 0.06, 0.14]) box(H, fang, 0.05, Math.abs(x) > 0.1 ? 0.16 : 0.1, 0.03, x, -0.35, 0.645);
-      const third = box(H, gem, 0.12, 0.2, 0.04, 0, 0.42, 0.64);
-      third.rotation.z = Math.PI / 4;
+      champ.eyeMat = eyeGlow;
+      box(H, mask, 1.3, 0.68, 0.08, 0, 0.2, 0.65);
+      box(H, streak, 1.32, 0.05, 0.09, 0, -0.14, 0.655);
+      for (const s of [-1, 1]) {
+        const wing = box(H, mask, 0.42, 0.28, 0.08, s * 0.6, 0.46, 0.62);
+        wing.rotation.z = s * -0.55;
+        const e = box(H, eyeGlow, 0.34, 0.08, 0.04, s * 0.28, 0.13, 0.7);
+        e.rotation.z = s * 0.22;
+        const vein = box(H, streak, 0.04, 0.24, 0.02, s * 0.42, -0.28, 0.645);
+        vein.rotation.z = s * 0.35;
+      }
+      const jewel = box(H, gem, 0.14, 0.14, 0.05, 0, 0.38, 0.7);
+      jewel.rotation.z = Math.PI / 4;
+      const smirk = box(H, lip, 0.32, 0.05, 0.03, 0.06, -0.33, 0.645);
+      smirk.rotation.z = -0.15;
+      box(H, fang, 0.05, 0.09, 0.03, -0.07, -0.39, 0.645);
+      // Quầng Huyết Cuồng & khiên bất tử đổi sang tím quỷ
+      champ.aura?.material.color.setHex(0x9a3cff);
+      champ.shell?.material.color.setHex(0xc080ff);
 
       // Tóc đen dài rủ sau lưng, vệt tím
       box(H, hair, 1.38, 0.3, 1.38, 0, 0.72, 0);
@@ -935,7 +954,8 @@ export const SKINS = {
       });
     },
     aura: 0x8a3cff,
-    auraOut: true
+    auraOut: true,
+    fx: 'vocalt'           // chiêu có hiệu ứng riêng (vampire.js: sàn cờ, quân hậu, xích, cổng hư không)
   },
 
   // Cửa hàng Ngục (30 Linh Hồn Ấn): sứ giả của quỷ - mũ trùm nhọn, mặt nạ sứ trắng mắt đỏ có lỗ khoá,

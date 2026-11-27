@@ -5,6 +5,7 @@ import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
 import { itemHit } from './economy.js';
 import { box, stdMat, addFace, addBoots, addCuffs } from './modelParts.js';
+import { makeChessQueen } from './skins.js';
 
 // ========================================================
 // TƯỚNG 6: HẤP HUYẾT MA QUÂN (ma cà rồng, sát thủ cận chiến, 1900 máu)
@@ -35,7 +36,14 @@ const wingShape = new THREE.Shape();
 wingShape.moveTo(0, 0); wingShape.lineTo(0.9, 0.25); wingShape.lineTo(0.75, -0.05); wingShape.lineTo(0.55, 0.05); wingShape.lineTo(0.35, -0.12); wingShape.lineTo(0, -0.1);
 const wingGeo = new THREE.ShapeGeometry(wingShape);
 const batBodyGeo = new THREE.BoxGeometry(0.22, 0.2, 0.35);
-const SHARED = new Set([sphereGeo, ringGeo, circleGeo, dropGeo, wingGeo, batBodyGeo]);
+// Skin Vua Đen Vocalt: mắt xích, ô cờ
+const linkGeo = new THREE.TorusGeometry(0.2, 0.06, 6, 14);
+linkGeo.scale(1, 1.5, 1);
+const squareGeo = new THREE.PlaneGeometry(1, 1);
+const squareBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+const VOID = 0xa64dff;       // tím khí quỷ (thay đỏ máu khi mặc skin Vua Đen Vocalt)
+const VOID_DEEP = 0x3a0a66;
+const SHARED = new Set([sphereGeo, ringGeo, circleGeo, dropGeo, wingGeo, batBodyGeo, linkGeo, squareGeo, squareBoxGeo]);
 
 function glowMat(color, opacity) {
   return new THREE.MeshBasicMaterial({
@@ -380,6 +388,7 @@ export class BloodVampire extends RobloxCharacter {
     this.spawnBats(this.position.clone(), 6, null, 0.55);
     dest.y = 0;
     this.world?.clampToBounds(dest, this.hitRadius);
+    if (this.vocalt) { this.spawnVoidPortal(this.position.clone()); this.spawnVoidPortal(dest.clone()); }
     this.isDashing = false;
     this.isLeaping = false;
     this.isGrounded = true;
@@ -464,6 +473,7 @@ export class BloodVampire extends RobloxCharacter {
     this.spawnBite(target.position.clone());
     this.spawnBloodDrain(target.position.clone());
     this.spawnBloodSplash(target.position.clone());
+    if (this.vocalt) { this.spawnShackle(target.position.clone(), 1.5, 0.5); this.spawnCheckerFloor(target.position.clone(), 2.4, 0.55, 1.1); }
     if (vfx) vfx.spawnHitSparks(target.position.clone().setY(2.6));
     soundFX.playHitImpact(true);
   }
@@ -504,10 +514,12 @@ export class BloodVampire extends RobloxCharacter {
       if (horizontalDistance(this.position, t.position) > cfg.radius + r) continue;
       t.takeDamage(this.dmgTo(t, cfg.damage), 'skill', this);
       if (!t.isDead) t.applyStun?.(cfg.stun, vfx);
+      if (this.vocalt && !t.isDead) this.spawnShackle(t.position.clone(), 1.6, cfg.stun + 0.3);
     }
 
     this.spawnGazeWave(this.position.clone(), cfg.radius);
     this.spawnBloodEye(this.position.clone());
+    if (this.vocalt) { this.spawnCheckerFloor(this.position.clone(), cfg.radius + 1, 1.0); this.spawnQueens(this.position.clone(), cfg.radius + 1); }
     soundFX.playStunChime();
     soundFX.playEarthStomp();
     camera?.addShake?.(0.25);
@@ -558,6 +570,7 @@ export class BloodVampire extends RobloxCharacter {
     this.faceTowards(target.position);
     this.castPoseTimer = 0.2;
     this.spawnTendril(this.position.clone(), target.position.clone());
+    if (this.vocalt) { this.spawnChainLine(this.position.clone(), target.position.clone()); this.spawnShackle(target.position.clone(), 1.8, 0.7); }
     this.spawnBats(this.position.clone(), 10, target.position.clone(), 0.45);
 
     soundFX.playPullWhoosh();
@@ -573,22 +586,23 @@ export class BloodVampire extends RobloxCharacter {
     if (!this.markFx) {
       // Vòng máu dưới chân + viên ấn hình thoi xoay trên đầu
       const group = new THREE.Group();
-      const ring = new THREE.Mesh(ringGeo, solidMat(BLOOD, 0.85));
+      const ring = new THREE.Mesh(ringGeo, solidMat(this.cBlood, 0.85));
       ring.rotation.x = -Math.PI / 2;
       ring.scale.setScalar(1.9);
       ring.position.y = 0.08;
       group.add(ring);
-      const floor = new THREE.Mesh(circleGeo, solidMat(DARK_BLOOD, 0.28));
+      const floor = new THREE.Mesh(circleGeo, solidMat(this.cDark, 0.28));
       floor.rotation.x = -Math.PI / 2;
       floor.scale.setScalar(1.9);
       floor.position.y = 0.06;
       group.add(floor);
-      const sigil = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshBasicMaterial({ color: BLOOD }));
+      const sigil = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshBasicMaterial({ color: this.cBlood }));
       sigil.scale.set(0.7, 1.2, 0.7);
       sigil.position.y = 7.3;
       group.add(sigil);
       this.scene.add(group);
       this.markFx = { group, ring, sigil };
+      if (this.vocalt) this.dressVocaltMark(this.markFx);
     }
   }
 
@@ -613,6 +627,7 @@ export class BloodVampire extends RobloxCharacter {
     fx.group.visible = !this.world || this.world.canSee(this.team, t);
     fx.sigil.rotation.y += dt * 3;
     fx.sigil.position.y = 7.3 + Math.sin(this.animTime * 4) * 0.2 + t.position.y;
+    if (fx.king) { fx.king.rotation.y += dt * 2; fx.king.position.y = fx.sigil.position.y; fx.chain.rotation.y -= dt * 1.2; }
     const blink = this.markTimer < 0.8 ? 0.5 + 0.5 * Math.sin(this.animTime * 30) : 1;
     fx.ring.material.opacity = (0.65 + 0.25 * Math.sin(this.animTime * 8)) * blink;
   }
@@ -622,7 +637,10 @@ export class BloodVampire extends RobloxCharacter {
     const starting = this.canAct && !this.isPunching && !this.isDashing && !this.isLeaping && this.attackCooldown <= 0;
     const combo = this.comboIndex;
     const hit = super.punch(vfx, targets);
-    if (starting) this.spawnClaw(combo === 3, combo);
+    if (starting) {
+      this.spawnClaw(combo === 3, combo);
+      if (this.vocalt) this.spawnVoidClaw(combo === 3, combo);
+    }
     return hit;
   }
 
@@ -642,7 +660,7 @@ export class BloodVampire extends RobloxCharacter {
     const marks = [];
     for (const off of [-0.45, 0, 0.45]) {
       const geo = new THREE.PlaneGeometry(finisher ? 0.22 : 0.16, len);
-      const m = new THREE.Mesh(geo, solidMat(BLOOD, 0.9));
+      const m = new THREE.Mesh(geo, solidMat(this.cBlood, 0.9));
       m.position.set(off, 0, reach * 0.55);
       m.rotation.z = tilt;
       group.add(m);
@@ -663,7 +681,7 @@ export class BloodVampire extends RobloxCharacter {
     const mat = solidMat(0x1a0508, 0.95);
     const body = new THREE.Mesh(batBodyGeo, mat);
     g.add(body);
-    const eye = new THREE.Mesh(dropGeo, new THREE.MeshBasicMaterial({ color: BLOOD }));
+    const eye = new THREE.Mesh(dropGeo, new THREE.MeshBasicMaterial({ color: this.cBlood }));
     eye.scale.setScalar(0.35);
     eye.position.set(0, 0.06, 0.18);
     g.add(eye);
@@ -711,7 +729,7 @@ export class BloodVampire extends RobloxCharacter {
   spawnBloodSplash(pos) {
     const drops = [];
     for (let i = 0; i < 10; i++) {
-      const d = new THREE.Mesh(dropGeo, solidMat(i % 2 ? BLOOD : DARK_BLOOD, 1));
+      const d = new THREE.Mesh(dropGeo, solidMat(i % 2 ? this.cBlood : this.cDark, 1));
       d.position.set(pos.x, 2.6, pos.z);
       d.scale.setScalar(0.8 + Math.random() * 0.8);
       const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 3;
@@ -728,7 +746,7 @@ export class BloodVampire extends RobloxCharacter {
       }
     }, () => { for (const d of drops) { this.scene.remove(d); d.material.dispose(); } });
     // Vũng máu loang rồi khô dần
-    const pool = new THREE.Mesh(circleGeo, solidMat(DARK_BLOOD, 0.7));
+    const pool = new THREE.Mesh(circleGeo, solidMat(this.cDark, 0.7));
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(pos.x + (Math.random() - 0.5), 0.05, pos.z + (Math.random() - 0.5));
     this.scene.add(pool);
@@ -744,13 +762,13 @@ export class BloodVampire extends RobloxCharacter {
     g.position.set(pos.x, 8, pos.z);
     const white = new THREE.Mesh(sphereGeo, solidMat(0x2a0006, 0.9));
     white.scale.set(2.4, 1.1, 0.2);
-    const iris = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: BLOOD, transparent: true, opacity: 1 }));
+    const iris = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: this.cBlood, transparent: true, opacity: 1 }));
     iris.scale.set(0.8, 0.8, 0.25);
     iris.position.z = 0.05;
     const pupil = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: 0x050002, transparent: true, opacity: 1 }));
     pupil.scale.set(0.16, 0.65, 0.3);
     pupil.position.z = 0.1;
-    const rim = new THREE.Mesh(sphereGeo, glowMat(BLOOD, 0.35));
+    const rim = new THREE.Mesh(sphereGeo, glowMat(this.cBlood, 0.35));
     rim.scale.set(3.0, 1.5, 0.15);
     g.add(rim, white, iris, pupil);
     this.scene.add(g);
@@ -765,11 +783,11 @@ export class BloodVampire extends RobloxCharacter {
 
   // Khói máu khi tốc biến
   spawnMist(pos) {
-    const puff = new THREE.Mesh(sphereGeo, solidMat(DARK_BLOOD, 0.55));
+    const puff = new THREE.Mesh(sphereGeo, solidMat(this.cDark, 0.55));
     puff.position.set(pos.x, 2.6, pos.z);
     puff.scale.setScalar(0.8);
     this.scene.add(puff);
-    const ring = new THREE.Mesh(ringGeo, solidMat(BLOOD, 0.8));
+    const ring = new THREE.Mesh(ringGeo, solidMat(this.cBlood, 0.8));
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(pos.x, 0.08, pos.z);
     this.scene.add(ring);
@@ -809,7 +827,7 @@ export class BloodVampire extends RobloxCharacter {
   spawnBloodDrain(from) {
     const drops = [];
     for (let i = 0; i < 7; i++) {
-      const d = new THREE.Mesh(dropGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? BLOOD : DARK_BLOOD, transparent: true, opacity: 1 }));
+      const d = new THREE.Mesh(dropGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? this.cBlood : this.cDark, transparent: true, opacity: 1 }));
       d.userData.off = new THREE.Vector3((Math.random() - 0.5) * 1.6, 1.8 + Math.random() * 1.6, (Math.random() - 0.5) * 1.6);
       d.userData.delay = i * 0.03;
       d.position.copy(from).add(d.userData.off);
@@ -834,15 +852,15 @@ export class BloodVampire extends RobloxCharacter {
 
   // Sóng mắt đỏ toả ra quanh người (Nhiếp Hồn Huyết Đồng)
   spawnGazeWave(pos, radius) {
-    const floor = new THREE.Mesh(circleGeo, solidMat(DARK_BLOOD, 0.4));
+    const floor = new THREE.Mesh(circleGeo, solidMat(this.cDark, 0.4));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(pos.x, 0.06, pos.z);
     this.scene.add(floor);
-    const edge = new THREE.Mesh(ringGeo, solidMat(BLOOD, 0.95));
+    const edge = new THREE.Mesh(ringGeo, solidMat(this.cBlood, 0.95));
     edge.rotation.x = -Math.PI / 2;
     edge.position.set(pos.x, 0.09, pos.z);
     this.scene.add(edge);
-    const dome = new THREE.Mesh(sphereGeo, glowMat(BLOOD, 0.35));
+    const dome = new THREE.Mesh(sphereGeo, glowMat(this.cBlood, 0.35));
     dome.position.set(pos.x, 0, pos.z);
     this.scene.add(dome);
     this.addEffect(0.45, (k) => {
@@ -864,7 +882,7 @@ export class BloodVampire extends RobloxCharacter {
     const b = to.clone().setY(3.0);
     const seg = b.clone().sub(a);
     const len = Math.max(0.1, seg.length());
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1, 6), solidMat(BLOOD, 0.95));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1, 6), solidMat(this.cBlood, 0.95));
     beam.position.copy(a).addScaledVector(seg, 0.5);
     beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), seg.normalize());
     beam.scale.y = len;
@@ -873,6 +891,198 @@ export class BloodVampire extends RobloxCharacter {
       beam.material.opacity = 0.95 * (1 - k);
       beam.scale.x = beam.scale.z = 1 - 0.7 * k;
     }, () => { this.scene.remove(beam); disposeTree(beam); });
+  }
+
+  // ========================================================
+  // HIỆU ỨNG RIÊNG SKIN VUA ĐEN VOCALT (người dùng: 1 trong 2 skin chính -> chiêu phải đẹp)
+  // Chỉ là hình ảnh, số liệu y hệt bản gốc. Chủ đề vua đen trong giấc mơ bàn cờ:
+  // máu đỏ -> khí quỷ tím, sàn cờ đen tím loang ra, quân hậu đen trồi lên, xích trói, cổng hư không.
+  // ========================================================
+  get vocalt() {
+    return this.skin?.fx === 'vocalt';
+  }
+  get cBlood() { return this.vocalt ? VOID : BLOOD; }
+  get cDark() { return this.vocalt ? VOID_DEEP : DARK_BLOOD; }
+
+  // Sàn cờ: ô đen / ô tím phát sáng hiện dần từ tâm ra (gợn sóng) rồi tắt
+  spawnCheckerFloor(pos, radius, duration = 0.8, cell = 1.4) {
+    const g = new THREE.Group();
+    g.position.set(pos.x, 0.07, pos.z);
+    g.rotation.y = this.facingAngle;
+    const tiles = [];
+    const n = Math.ceil(radius / cell);
+    for (let i = -n; i <= n; i++) {
+      for (let j = -n; j <= n; j++) {
+        const cx = (i + 0.5) * cell - cell / 2, cz = (j + 0.5) * cell - cell / 2;
+        const d = Math.hypot(cx, cz);
+        if (d > radius) continue;
+        const light = (i + j) % 2 === 0;
+        const m = new THREE.Mesh(squareGeo, light ? glowMat(VOID, 0) : solidMat(0x07040c, 0));
+        m.rotation.x = -Math.PI / 2;
+        m.scale.setScalar(cell * 0.94);
+        m.position.set(cx, light ? 0.01 : 0, cz);
+        g.add(m);
+        tiles.push({ m, d: d / radius, light });
+      }
+    }
+    this.scene.add(g);
+    this.addEffect(duration, (k) => {
+      for (const t of tiles) {
+        const on = Math.max(0, Math.min(1, (k - t.d * 0.35) / 0.15));
+        const off = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1;
+        t.m.material.opacity = (t.light ? 0.6 : 0.75) * on * off;
+      }
+    }, () => { this.scene.remove(g); g.traverse(o => o.material?.dispose()); });
+  }
+
+  // Vòng mắt xích siết quanh mục tiêu (trói) rồi tan
+  spawnShackle(pos, radius = 1.6, duration = 0.6) {
+    const g = new THREE.Group();
+    g.position.set(pos.x, 0, pos.z);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x2a2232, emissive: VOID, emissiveIntensity: 0.6, metalness: 0.5, roughness: 0.3, transparent: true });
+    const links = [];
+    for (let ring = 0; ring < 2; ring++) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + ring * 0.26;
+        const l = new THREE.Mesh(linkGeo, mat);
+        l.rotation.set(Math.PI / 2, a, i % 2 ? Math.PI / 2 : 0);
+        g.add(l);
+        links.push({ l, a, y: 1.2 + ring * 1.5 });
+      }
+    }
+    this.scene.add(g);
+    this.addEffect(duration, (k) => {
+      const r = radius * (1.8 - 0.8 * Math.min(1, k / 0.3));
+      for (const x of links) x.l.position.set(Math.sin(x.a) * r, x.y, Math.cos(x.a) * r);
+      g.rotation.y += 0.08;
+      mat.opacity = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1;
+    }, () => { this.scene.remove(g); mat.dispose(); });
+  }
+
+  // Xích phóng thẳng từ a tới b (đóng ấn)
+  spawnChainLine(from, to, duration = 0.45) {
+    const a = from.clone().setY(3), b = to.clone().setY(3);
+    const seg = b.clone().sub(a);
+    const len = seg.length();
+    const dir = seg.clone().normalize();
+    const n = Math.max(2, Math.round(len / 0.42));
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x2a2232, emissive: VOID, emissiveIntensity: 0.8, metalness: 0.5, roughness: 0.3, transparent: true });
+    const g = new THREE.Group();
+    const links = [];
+    for (let i = 0; i < n; i++) {
+      const l = new THREE.Mesh(linkGeo, mat);
+      l.position.copy(a).addScaledVector(dir, ((i + 0.5) / n) * len);
+      l.quaternion.copy(q);
+      if (i % 2) l.rotateY(Math.PI / 2);
+      l.visible = false;
+      g.add(l);
+      links.push(l);
+    }
+    this.scene.add(g);
+    this.addEffect(duration, (k) => {
+      const shown = Math.ceil(n * Math.min(1, k / 0.3));
+      links.forEach((l, i) => { l.visible = i < shown; });
+      mat.opacity = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1;
+    }, () => { this.scene.remove(g); mat.dispose(); });
+  }
+
+  // Quân hậu đen trồi lên quanh vòng rồi chìm xuống (7 vị vua bị lừa)
+  spawnQueens(pos, radius, duration = 0.9) {
+    const black = new THREE.MeshStandardMaterial({ color: 0x0c0910, metalness: 0.4, roughness: 0.25, transparent: true });
+    const gem = new THREE.MeshStandardMaterial({ color: 0xb35cff, emissive: 0x8a2cff, emissiveIntensity: 1.2, transparent: true });
+    const qs = [];
+    for (let i = 0; i < 7; i++) {
+      const q = makeChessQueen({ materials: [] }, black, gem);
+      const a = (i / 7) * Math.PI * 2 + this.facingAngle;
+      q.position.set(pos.x + Math.sin(a) * radius * 0.85, -1.5, pos.z + Math.cos(a) * radius * 0.85);
+      q.scale.setScalar(2.2);
+      this.scene.add(q);
+      qs.push(q);
+    }
+    this.addEffect(duration, (k) => {
+      const up = k < 0.3 ? k / 0.3 : k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
+      for (const q of qs) { q.position.y = -1.5 + 2.6 * (1 - (1 - up) * (1 - up)); q.rotation.y += 0.04; }
+      black.opacity = gem.opacity = Math.min(1, up * 1.5);
+    }, () => { for (const q of qs) { this.scene.remove(q); q.traverse(o => o.geometry?.dispose()); } black.dispose(); gem.dispose(); });
+  }
+
+  // Cổng hư không dưới chân khi tốc biến: đĩa đen viền tím + mắt xích bay lên
+  spawnVoidPortal(pos, duration = 0.5) {
+    const disk = new THREE.Mesh(circleGeo, solidMat(0x05020a, 0.9));
+    const rim = new THREE.Mesh(ringGeo, glowMat(VOID, 0.95));
+    for (const m of [disk, rim]) { m.rotation.x = -Math.PI / 2; m.position.set(pos.x, 0.07, pos.z); this.scene.add(m); }
+    rim.position.y = 0.09;
+    const motes = [];
+    for (let i = 0; i < 8; i++) {
+      const m = new THREE.Mesh(dropGeo, glowMat(i % 2 ? VOID : 0xe8c8ff, 0.9));
+      const a = Math.random() * Math.PI * 2, r = Math.random() * 1.4;
+      m.position.set(pos.x + Math.sin(a) * r, 0.2, pos.z + Math.cos(a) * r);
+      m.userData.vy = 3 + Math.random() * 4;
+      this.scene.add(m);
+      motes.push(m);
+    }
+    this.addEffect(duration, (k) => {
+      const s = 2.2 * Math.sin(Math.min(1, k * 1.6) * Math.PI / 2);
+      disk.scale.setScalar(s * (1 - k * 0.5));
+      rim.scale.setScalar(s * 1.05);
+      rim.rotation.z += 0.2;
+      disk.material.opacity = 0.9 * (1 - k);
+      rim.material.opacity = 0.95 * (1 - k);
+      for (const m of motes) { m.position.y += m.userData.vy * 0.016; m.material.opacity = 0.9 * (1 - k); }
+    }, () => { for (const m of [disk, rim, ...motes]) { this.scene.remove(m); m.material.dispose(); } });
+  }
+
+  // Vết cào tím phát sáng bổ sung (vệt mờ rộng phía sau vết cào chính) + đốm sáng
+  spawnVoidClaw(finisher, combo) {
+    const reach = VAMPIRE_SKILLS.M1.reach;
+    const group = new THREE.Group();
+    group.position.set(this.position.x, this.position.y + 2.6, this.position.z);
+    group.rotation.y = this.facingAngle;
+    const tilt = (combo % 2 === 0 ? 1 : -1) * 0.6;
+    const marks = [];
+    for (const off of [-0.45, 0, 0.45]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(finisher ? 0.7 : 0.5, finisher ? 4.2 : 3.2), glowMat(VOID, 0.5));
+      m.position.set(off, 0, reach * 0.55 - 0.05);
+      m.rotation.z = tilt;
+      group.add(m);
+      marks.push(m);
+    }
+    this.scene.add(group);
+    this.addEffect(finisher ? 0.35 : 0.26, (k) => {
+      for (const m of marks) { m.scale.y = 0.4 + 0.8 * Math.sin(Math.min(1, k * 1.5) * Math.PI / 2); m.material.opacity = 0.5 * (1 - k); }
+    }, () => { this.scene.remove(group); disposeTree(group); });
+    if (finisher) {
+      const front = this.position.clone().add(new THREE.Vector3(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle)).multiplyScalar(reach * 0.8));
+      this.spawnCheckerFloor(front, 2.6, 0.5, 1.1);
+    }
+  }
+
+  // Ấn vua đen trên đầu mục tiêu (thay viên ấn hình thoi): thập tự quân vua + vòng xích xoay dưới chân
+  dressVocaltMark(fx) {
+    fx.sigil.visible = false;
+    const king = new THREE.Group();
+    const m = new THREE.MeshBasicMaterial({ color: VOID });
+    const dark = new THREE.MeshBasicMaterial({ color: 0x1a0f24 });
+    const add = (w, h, d, x, y, mat = m) => { const b = new THREE.Mesh(squareBoxGeo, mat); b.scale.set(w, h, d); b.position.set(x, y, 0); king.add(b); };
+    add(0.24, 1.1, 0.24, 0, 0.55);
+    add(0.8, 0.24, 0.24, 0, 0.75);
+    add(0.9, 0.3, 0.5, 0, -0.1, dark);
+    add(0.6, 0.5, 0.4, 0, -0.45, dark);
+    king.position.y = 7.3;
+    fx.group.add(king);
+    fx.king = king;
+    const chain = new THREE.Group();
+    const cm = new THREE.MeshStandardMaterial({ color: 0x2a2232, emissive: VOID, emissiveIntensity: 0.6, metalness: 0.5, roughness: 0.3 });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const l = new THREE.Mesh(linkGeo, cm);
+      l.position.set(Math.sin(a) * 2.0, 0.25, Math.cos(a) * 2.0);
+      l.rotation.set(Math.PI / 2, a, i % 2 ? Math.PI / 2 : 0);
+      chain.add(l);
+    }
+    fx.group.add(chain);
+    fx.chain = chain;
   }
 
   // ---------- TƯ THẾ: đang gặm thì chồm người tới, hai tay vồ ----------

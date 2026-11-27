@@ -3299,6 +3299,40 @@ console.log('\n[Skin Aris] Chiêu hiệu ứng riêng: chỉ đẹp hơn, sát t
   check('xong chiêu: dọn sạch hiệu ứng như bản gốc', shine.extra === plain.extra && shine.ty.effects.length === 0, `(gốc +${plain.extra}, Aris +${shine.extra}, còn ${shine.ty.effects.length} hiệu ứng)`);
 }
 
+console.log('\n[Skin Vua Đen Vocalt] Chiêu hiệu ứng riêng: chỉ đẹp hơn, sát thương y hệt, dọn sạch hiệu ứng');
+{
+  const SK = await import('./src/skins.js');
+  const run = (skin) => {
+    const scene = new THREE.Scene();
+    const world = new World();
+    const vp = world.add(new BloodVampire(scene, { team: 'blue', skin }));
+    const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    foe.health.max = foe.health.current = 999999;
+    foe.hpRegen = 0;
+    foe.position.set(0, 0, -6);
+    const dt = 1 / 60;
+    const step = (sec) => { for (let t = 0; t < sec; t += dt) { vp.update(dt, null, world, null); foe.update(dt, null, world, null); world.update(dt); } };
+    const base = scene.children.length;
+    const ready = () => { vp.cdZ = vp.cdX = vp.cdC = 0; vp.mana.current = vp.mana.max; vp.castPoseTimer = 0; };
+    let mid = 0;
+    const peek = () => { mid = Math.max(mid, scene.children.length); };
+    ready(); vp.castSkill('C', foe.position.clone(), null, world, null); step(0.1); peek(); step(0.5);
+    ready(); vp.castSkill('Z', foe.position.clone(), null, world, null); step(0.1); peek(); step(0.8);
+    ready(); vp.castSkill('X', null, null, world, null); step(0.15); peek(); step(0.6);
+    vp.castPoseTimer = 0; vp.blinkGap = 0; vp.castSkill('X', foe.position.clone().setX(4), null, world, null); step(0.6);
+    for (let i = 0; i < 4; i++) { vp.attackCooldown = 0; vp.isPunching = false; vp.faceTowards(foe.position); vp.punch(null, world); step(0.35); }
+    vp.clearMark(); step(3);
+    return { lost: foe.health.max - foe.health.current, extra: scene.children.length - base, mid, vp };
+  };
+  const plain = run(null);
+  const voc = run(SK.SKINS['vampire-vocalt']);
+  check('skin Vocalt bật hiệu ứng riêng (máu đỏ -> tím quỷ), bản gốc thì không', voc.vp.vocalt && !plain.vp.vocalt && voc.vp.cBlood !== plain.vp.cBlood);
+  check('sát thương y hệt bản gốc', plain.lost > 0 && Math.abs(plain.lost - voc.lost) <= 2, `(gốc ${plain.lost}, Vocalt ${voc.lost})`);
+  check('trong lúc tung chiêu có nhiều hiệu ứng hơn (sàn cờ, quân hậu, xích)', voc.mid > plain.mid, `(gốc ${plain.mid}, Vocalt ${voc.mid})`);
+  check('xong chiêu: dọn sạch hiệu ứng như bản gốc', voc.extra === plain.extra && voc.vp.effects.length === 0, `(gốc +${plain.extra}, Vocalt +${voc.extra}, còn ${voc.vp.effects.length})`);
+  check('mặt mới: mắt mặt nạ sáng theo Huyết Khát (eyeMat là mắt của skin)', voc.vp.eyeMat.color.getHex() === 0xf0d0ff);
+}
+
 console.log('\n[Sự kiện đợt 3] Thử Thách Vua, mã quà tặng chéo LIFEQUEST, hiệu ứng hạ gục');
 {
   const store = new Map();

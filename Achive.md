@@ -632,6 +632,17 @@
 - **Chơi qua mạng**: gửi tên + danh hiệu trong hồ sơ cho đối thủ (`champ.name`, `start.hostName`, `?oname=`), thanh máu đối thủ hiện "Life · Người Giải Phóng · <tướng>" (đã thoát HTML).
 - `test_skills` **743/743** (28 test mới: mã quà, kết quả thử thách, 7 luật), `test_online` 69/69. Edge headless: khung thử thách, Đêm Đen, Mưa Thiên Thạch, Xích Đứt, ô nhập mã - không lỗi JS.
 
+### 77. Vua Đen Vocalt: mặt mới + chiêu hiệu ứng riêng
+- Người dùng: mặt skin Vocalt "xấu quá"; đây là 1 trong 2 skin chính nên chiêu phải đẹp.
+- **Mặt mới**: da trắng tái, **mặt nạ đen** che nửa trên có 2 cánh vểnh, khe mắt tím rực xếch (sáng dần theo tầng Huyết Khát - `champ.eyeMat`), ngọc tím giữa trán, viền tím; nửa dưới môi tím nhếch mép, 1 nanh nhỏ, vân quỷ trên má. Bỏ con mắt thứ 3 & 4 răng nanh.
+- **Chiêu** (`skin.fx = 'vocalt'`, `BloodVampire.vocalt`; chỉ hình ảnh, số liệu y hệt - test so 2 bản):
+  - Toàn bộ máu đỏ của chiêu -> **khí quỷ tím** (`cBlood/cDark`): vết cào, máu bắn, hút máu, sóng mắt, mắt khổng lồ, khói, ấn; quầng Huyết Cuồng & khiên bất tử tím.
+  - Đánh thường: vệt cào tím phát sáng phủ thêm; đòn cuối loang **sàn cờ** trước mặt.
+  - Z: **cổng hư không** (đĩa đen viền tím, đốm sáng bay lên) ở chỗ đi & chỗ đến; mỗi lần cắn: **vòng xích siết** quanh con mồi + sàn cờ dưới chân.
+  - X: **sàn cờ đen tím loang ra** cả vùng choáng + **7 quân hậu đen trồi lên** quanh vòng rồi chìm; ai bị choáng có vòng xích trói.
+  - C: **sợi xích** phóng thẳng tới mục tiêu + xích siết; ấn trên đầu thành **thập tự quân vua đen** xoay, dưới chân có **vòng xích** xoay.
+- `test_skills` 748/748 (5 test mới). Edge headless: mặt mới (phóng to), Z / X / C / đánh thường, không lỗi JS.
+
 ### Việc có thể làm tiếp
 - LIFEQUEST: phát mã `LQ-G…` khi xong Chương 2, ô nhập mã `LA-A…` -> trang phục Shine Emperor Aris (dùng chung `giftCode.js`).
 - Tên thật 7 vị vua (chờ người dùng).
