@@ -176,6 +176,11 @@ export class Economy {
         receiver.killStreak = (receiver.killStreak || 0) + 1;
         this.give(receiver, GOLD.kill + bounty);
       }
+      // 2v2 - hỗ trợ: đồng đội của người hạ đứng gần cũng có vàng (1v1 không có ai khác)
+      for (const c of enemies) {
+        if (c === receiver || c.isDead || dist(c.position, unit.position) > GOLD.assistRange) continue;
+        this.give(c, GOLD.assist);
+      }
     }
   }
 }

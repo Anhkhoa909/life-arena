@@ -25,7 +25,8 @@ export const CHAMPION = {
 
 // --- LUẬT TRẬN 1v1 ---
 export const MATCH = {
-  deathsToLose: 8         // ai chết đủ số mạng này trước là thua (7 -> 8: có đồ nên trận dài hơn chút)
+  deathsToLose: 8,        // ai chết đủ số mạng này trước là thua (7 -> 8: có đồ nên trận dài hơn chút)
+  teamDeathsToLose: 12    // 2v2: cả đội chết đủ số mạng này là thua (2 tướng chết nhanh gấp đôi -> 8 thành 12)
 };
 
 // --- ĐỘ KHÓ CỦA BOT ---
@@ -916,6 +917,7 @@ export const GOLD = {
   streakBounty: 40,       // tướng đang chuỗi hạ liên tiếp: mỗi mạng chuỗi +40 cho người hạ được nó
   maxStreakBounty: 4,
   assistRange: 20,        // tướng bị trụ / lính / suối kết liễu: tướng địch trong khoảng này vẫn nhận vàng hạ gục
+  assist: 60,             // 2v2: đồng đội của người hạ đứng trong assistRange nhận vàng hỗ trợ
   tower: 200,             // phá trụ: mọi tướng phe phá được
   sellRatio: 0.6,
   maxItems: 4

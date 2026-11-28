@@ -39,8 +39,9 @@ Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi). *
 - Bản đồ: ~~nới rộng + thêm bụi cỏ~~ xong 28/11 (giữa hình thoi 62m, 6 bụi cỏ).
 - [ ] Chơi thử bản đồ hình thoi: bot có tận dụng cánh thoi / bụi mới không; tướng tầm xa có được lợi quá không.
 - Điều kiện thắng: chết đủ số mạng (có thể 7 → ~10 mạng cho cả đội).
-- [ ] **Bước 1 (nặng nhất):** nền tảng nhiều tướng mỗi phe – hiện code giả định 1 tướng/phe (`world.champion(team)`, bot chỉ nhìn "đối thủ duy nhất", `HostSync`/`GuestSync` chỉ có `blue`/`red`, tỉ số theo phe). Bot chọn mục tiêu trong nhiều kẻ địch, thanh máu / tỉ số cho 4 tướng, bot đồng đội biết đi theo & hỗ trợ.
-- [ ] Bước 2: chơi một mình – bạn + bot vs 2 bot.
+- Bước 1 + 2 (bạn + bot vs 2 bot): xong 28/11 (`?mode=2v2`, đội 12 mạng).
+- [ ] Chơi thử 2v2 thật: bot đồng đội đi theo / hỗ trợ có hợp lý không; 12 mạng có dài / ngắn quá không.
+- [ ] Qua mạng vẫn giả định 1 tướng/phe: `HostSync`/`GuestSync` chỉ có `blue`/`red` (cần sửa trước Bước 3).
 - [ ] Bước 3: qua mạng 2 máy – hai bạn cùng phe vs 2 bot, hoặc mỗi bạn kèm 1 bot.
 - [ ] Bước 4: phòng 4 người thật (chủ phòng gửi cho 3 khách) – chỉ khi nhóm đủ người chơi thường xuyên.
 - Sau khi có 2v2: tướng hỗ trợ (hồi máu, khiên) mới có giá trị; có thể mở lại hệ thống lên cấp.

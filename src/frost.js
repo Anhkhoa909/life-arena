@@ -222,6 +222,7 @@ export class FrostHealer extends RobloxCharacter {
     u.health.restore(amount);
     const got = u.health.current - before;
     if (got > 0 && u === this) this.onHeal?.(got);
+    else if (got > 0) u.onHealedByAlly?.(got); // 2v2: đồng đội được hồi (main.js hiện số hồi máu)
     this.spawnHealFx(u.position.clone());
     return got;
   }

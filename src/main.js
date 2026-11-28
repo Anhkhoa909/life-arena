@@ -43,7 +43,9 @@ import { CHAMPIONS, champLabel, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY, BOT_CHAM
 //     hoặc trận với bạn qua mạng (?mode=online&room=48213&role=host|guest&champ=..&opp=..) ---
 const params = new URLSearchParams(window.location.search);
 const MODE_PARAM = params.get('mode');
-const MODE = MODE_PARAM === '1v1' ? 'match' : MODE_PARAM === 'online' ? 'online' : 'lobby';
+const MODE = MODE_PARAM === '1v1' || MODE_PARAM === '2v2' ? 'match' : MODE_PARAM === 'online' ? 'online' : 'lobby';
+// 2v2 (?mode=2v2): bạn + 1 bot đồng đội (phe Xanh) đấu 2 bot (phe Đỏ)
+const IS_2V2 = MODE_PARAM === '2v2';
 const IS_ONLINE = MODE === 'online';
 const IS_MATCH = MODE === 'match' || IS_ONLINE;   // cả 2 đều là trận trên bản đồ 1 đường
 const ROOM = params.get('room');
@@ -77,7 +79,7 @@ function saveDiff(id) {
 }
 let DIFF_ID = params.get('diff') || loadSavedDiff() || DEFAULT_BOT_DIFFICULTY;
 // THỬ THÁCH VUA (sự kiện Ngục Linh Hồn đợt 3): ?mode=1v1&trial=<phòng 0..6> - bot Khó tăng sức + luật riêng
-const TRIAL_ROOM = MODE === 'match' && params.has('trial') && TRIALS[Number(params.get('trial'))] && trialOpen(loadEvent(), Number(params.get('trial')))
+const TRIAL_ROOM = MODE === 'match' && !IS_2V2 && params.has('trial') && TRIALS[Number(params.get('trial'))] && trialOpen(loadEvent(), Number(params.get('trial')))
   ? Number(params.get('trial')) : null;
 if (TRIAL_ROOM !== null) DIFF_ID = 'hard';
 let trialRules = null;
@@ -114,9 +116,11 @@ if (QUALITY !== 'low') QUALITY = 'high';
 document.body.classList.toggle('device-mobile', DEVICE === 'mobile');
 
 // view: 'practice' = vào thẳng sảnh luyện tập (đổi tướng ngay trong sảnh); bỏ trống = màn hình chính
+// mode: 'match' (1v1 với bot) | 'team' (2v2 với bot) | 'lobby'
 function gotoMode(mode, champId = CHAMP_ID, view = null) {
   const url = new URL(window.location.href);
-  if (mode === 'match') url.searchParams.set('mode', '1v1');
+  if (mode === 'team') { url.searchParams.set('mode', '2v2'); url.searchParams.delete('trial'); mode = 'match'; }
+  else if (mode === 'match') url.searchParams.set('mode', '1v1');
   else url.searchParams.delete('mode');
   if (mode !== 'match' && view === 'practice') url.searchParams.set('view', 'practice');
   else url.searchParams.delete('view');
@@ -188,13 +192,15 @@ container.appendChild(renderer.domElement);
 
 // --- Thế giới ---
 const world = new World();
-const match = new Match(TRIAL_ROOM !== null ? TRIAL.deathsToLose : MATCH.deathsToLose);
+const match = new Match(TRIAL_ROOM !== null ? TRIAL.deathsToLose : IS_2V2 ? MATCH.teamDeathsToLose : MATCH.deathsToLose);
 const vfx = new VFXManager(scene);
 const projectiles = new ProjectileManager(scene);
 
 let map = null;
-let enemy = null;
-let bot = null;
+let enemy = null;      // tướng đối thủ (2v2: tướng địch đầu tiên)
+let bot = null;        // bot điều khiển `enemy` (1v1 / qua mạng khi khách thoát)
+let teamBots = [];     // 2v2: mọi bot (đồng đội + 2 địch)
+let others = [];       // mọi tướng không phải của người chơi (cập nhật mỗi bước)
 let towers = [];
 let spawner = null;
 let dummy = null;
@@ -220,6 +226,36 @@ if (IS_ONLINE) {
   character = mine;
   enemy = theirs;
   healthPacks = new HealthPackManager(scene, world);
+  towers = [
+    world.add(new CrystalTower(scene, 'blue', new THREE.Vector3(0, 0, MAP.towerZ))),
+    world.add(new CrystalTower(scene, 'red', new THREE.Vector3(0, 0, -MAP.towerZ)))
+  ];
+  spawner = new MinionSpawner(scene, world);
+} else if (IS_2V2) {
+  // TRẬN 2v2: bạn + bot đồng đội phe Xanh, 2 bot phe Đỏ. 3 bot là 3 tướng khác nhau, khác tướng của bạn.
+  // Ép tướng bot: ?ally=frost&bots=mage,tyrant
+  map = new LaneMap(scene);
+  const spawnAt = (team, side) => new THREE.Vector3(side * 3, 0, team === 'blue' ? MAP.spawnZ : -MAP.spawnZ);
+  character = world.add(createChampion(CHAMP_ID, { team: 'blue', name: 'Bạn', spawnPoint: spawnAt('blue', -1), skin: MY_SKIN }));
+  healthPacks = new HealthPackManager(scene, world);
+  const pool = BOT_CHAMPION_POOL.filter(id => id !== CHAMP_ID);
+  const pick = (forced) => {
+    const id = pool.includes(forced) ? forced : pool[Math.floor(Math.random() * pool.length)];
+    pool.splice(pool.indexOf(id), 1);
+    return id;
+  };
+  const forcedFoes = (params.get('bots') || '').split(',');
+  const allyId = pick(params.get('ally'));
+  const foeIds = [pick(forcedFoes[0]), pick(forcedFoes[1])];
+  const label = `Bot ${BOT_DIFFICULTY[DIFF_ID].label}`;
+  const ally = world.add(createChampion(allyId, { team: 'blue', name: `Đồng đội · ${CHAMPIONS[allyId].name} (${label})`, spawnPoint: spawnAt('blue', 1) }));
+  const foes = foeIds.map((id, i) => world.add(createChampion(id, {
+    team: 'red', name: `${CHAMPIONS[id].name} (${label})`, spawnPoint: spawnAt('red', i ? 1 : -1)
+  })));
+  enemy = foes[0];
+  teamBots = [ally, ...foes].map(c => new BotController(c, world, DIFF_ID));
+  teamBots[0].laneSide = 1;                          // đồng đội đứng bên phải (bạn bên trái)
+  teamBots[1].laneSide = -1; teamBots[2].laneSide = 1;
   towers = [
     world.add(new CrystalTower(scene, 'blue', new THREE.Vector3(0, 0, MAP.towerZ))),
     world.add(new CrystalTower(scene, 'red', new THREE.Vector3(0, 0, -MAP.towerZ)))
@@ -263,6 +299,8 @@ if (IS_ONLINE) {
   dummy.onAttackHit = () => soundFX.playHitImpact(false);
 }
 
+others = world.units.filter(u => u.isChampion && u !== character);
+
 const indicators = new SkillIndicatorManager(scene, CHAMP_ID);
 const mobaCam = new MOBAIsometricCamera(camera, { flip: character.team === 'red' });
 const ME = character.team;
@@ -297,6 +335,8 @@ window.__dummy = dummy;
 window.__character = character;
 window.__enemy = enemy;
 window.__bot = bot;
+window.__teamBots = teamBots;
+window.__others = others;
 window.__world = world;
 window.__renderer = renderer;
 window.__match = match;
@@ -374,7 +414,7 @@ function renderLives(team, slot) {
   if (!el) return;
   const left = match.livesLeft(team);
   let html = '';
-  for (let i = 0; i < MATCH.deathsToLose; i++) {
+  for (let i = 0; i < match.deathsToLose; i++) {
     html += `<span class="sb-life${i < left ? '' : ' lost'}"></span>`;
   }
   el.innerHTML = html;
@@ -614,14 +654,21 @@ function renderMatchChamps() {
       matchChamp = btn.dataset.champ;
       renderMatchChamps();
     });
-    btn.addEventListener('dblclick', () => gotoMode('match', btn.dataset.champ));
+    btn.addEventListener('dblclick', () => gotoMode(matchSetupMode, btn.dataset.champ));
   });
 }
-function openMatchSetup() {
-  if (!matchSetup) return gotoMode('match');
+// mode: 'match' (1v1) | 'team' (2v2: bạn + 1 bot đồng đội đấu 2 bot)
+let matchSetupMode = 'match';
+function openMatchSetup(mode = 'match') {
+  matchSetupMode = mode === 'team' ? 'team' : 'match';
+  if (!matchSetup) return gotoMode(matchSetupMode);
   matchChamp = CHAMP_ID;
   renderMatchChamps();
-  setText($('ms-opponent'), `Ngẫu nhiên 1 trong ${BOT_CHAMPION_POOL.length} tướng`);
+  const team = matchSetupMode === 'team';
+  setText($('ms-kicker'), team ? 'Đồng đội · 2 vs 2' : 'Đấu đơn · 1 vs 1');
+  setText($('ms-opponent'), team
+    ? `Đồng đội 1 bot + đối thủ 2 bot, ngẫu nhiên khác tướng của bạn · đội chết ${MATCH.teamDeathsToLose} mạng là thua`
+    : `Ngẫu nhiên 1 trong ${BOT_CHAMPION_POOL.length} tướng`);
   matchSetup.classList.add('show');
   input.enabled = false;
   input.cancelAiming();
@@ -633,11 +680,11 @@ function closeMatchSetup() {
 // Chặn chuột trong bảng để không đâm / ngắm chiêu ở phía sau
 matchSetup?.addEventListener('mousedown', (e) => e.stopPropagation());
 $('ms-cancel')?.addEventListener('click', closeMatchSetup);
-$('ms-start')?.addEventListener('click', () => gotoMode('match', matchChamp));
+$('ms-start')?.addEventListener('click', () => gotoMode(matchSetupMode, matchChamp));
 window.addEventListener('keydown', (e) => {
   if (!matchSetup?.classList.contains('show')) return;
   if (e.code === 'Escape') closeMatchSetup();
-  if (e.code === 'Enter') gotoMode('match', matchChamp);
+  if (e.code === 'Enter') gotoMode(matchSetupMode, matchChamp);
 });
 
 // --- CHƠI VỚI BẠN (ở sảnh): tạo phòng / nhập mã 5 số, chọn tướng, chủ phòng bấm Bắt đầu ---
@@ -1152,6 +1199,7 @@ if (homeScreen && MODE === 'lobby') {
   $('hs-settings-close')?.addEventListener('click', () => $('hs-settings').classList.remove('show'));
   $('hs-bot')?.addEventListener('click', openMatchSetup);
   $('hs-online')?.addEventListener('click', openOnlineSetup);
+  $('hs-team')?.addEventListener('click', () => openMatchSetup('team'));
   $('hs-practice')?.addEventListener('click', () => setHome(false));
   $('lb-home-btn')?.addEventListener('click', (e) => { e.stopPropagation(); setHome(true); });
   window.addEventListener('keydown', (e) => {
@@ -1175,17 +1223,17 @@ function hookWhiteout(champ) {
   };
 }
 hookWhiteout(character);
-if (enemy) hookWhiteout(enemy); // bot Pháp Sư nổ Bạch Diệt gần người chơi cũng chớp trắng
+for (const c of others) hookWhiteout(c); // bot Pháp Sư nổ Bạch Diệt gần người chơi cũng chớp trắng
 
 // Bạo Quân bắn tia đủ Thiên Quang: hiện tên chiêu siêu buff to giữa màn hình (của mình hay của địch)
 function hookJudgement(champ) {
   const empName = CHAMPIONS.tyrant.skills.C.empoweredName;
   champ.onBeamFire = (empowered) => {
-    if (empowered) showAnnounce(`${empName.toUpperCase()}!`, champ === character ? '#ffb300' : '#ff5a3d');
+    if (empowered) showAnnounce(`${empName.toUpperCase()}!`, champ.team === ME ? '#ffb300' : '#ff5a3d');
   };
 }
 hookJudgement(character);
-if (enemy) hookJudgement(enemy);
+for (const c of others) hookJudgement(c);
 
 // Ma Quân hút máu: hiện số hồi máu (của mình) + báo máy khách khi chơi qua mạng
 function hookHeal(champ) {
@@ -1196,13 +1244,14 @@ function hookHeal(champ) {
   };
 }
 hookHeal(character);
-if (enemy) hookHeal(enemy);
+for (const c of others) hookHeal(c);
+character.onHealedByAlly = (amount) => showHeal(character, amount); // 2v2: Băng Tâm đồng đội hồi máu cho mình
 
 // Lời khuyên trong bảng hướng dẫn theo chế độ
 const tip = $('guide-tip');
 if (tip) {
   tip.innerHTML = IS_MATCH
-    ? `🏆 <i>Ai chết ${MATCH.deathsToLose} mạng trước sẽ thua. Đánh lính, hạ tướng để kiếm <b>vàng</b>, bấm <b>B</b> mua đồ ở bất cứ đâu. Đứng trong <b>bụi cỏ</b> để núp; ra đòn sẽ bị lộ. Trụ pha lê ưu tiên bắn lính, nhưng sẽ bắn bạn nếu bạn đánh tướng địch trong tầm trụ!</i>`
+    ? `🏆 <i>${IS_2V2 ? `Đội nào chết đủ ${match.deathsToLose} mạng (cộng cả 2 tướng) trước sẽ thua. Đi cùng đồng đội, đánh hội đồng một kẻ địch!` : `Ai chết ${match.deathsToLose} mạng trước sẽ thua.`} Đánh lính, hạ tướng để kiếm <b>vàng</b>, bấm <b>B</b> mua đồ ở bất cứ đâu. Đứng trong <b>bụi cỏ</b> để núp; ra đòn sẽ bị lộ. Trụ pha lê ưu tiên bắn lính, nhưng sẽ bắn bạn nếu bạn đánh tướng địch trong tầm trụ!</i>`
     : '💡 <i>Hình nhân sẽ đánh trả khi bạn đứng gần (vòng đỏ). Lướt ra khỏi vòng, hoặc dùng X/C khống chế để ngắt đòn! Sẵn sàng thì bấm <b>VÀO TRẬN</b> để chọn tướng.</i>';
 }
 window.addEventListener('keydown', (e) => {
@@ -1249,7 +1298,7 @@ function showHeal(champ, amount) {
   soundFX.playStunChime();
 }
 // Thông báo hạ gục / phá trụ theo góc nhìn người chơi (team: phe của đơn vị vừa chết)
-function announceDeath(team, isChampion, pos) {
+function announceDeath(team, isChampion, pos, who = null) {
   const mine = team === ME;
   if (!isChampion && !mine) matchStats.towers++;
   if (!isChampion) {
@@ -1257,7 +1306,7 @@ function announceDeath(team, isChampion, pos) {
     if (pos) vfx.spawnSlamImpact(pos, 6);
     return;
   }
-  if (mine) showAnnounce('BẠN ĐÃ BỊ HẠ GỤC', '#ff5a5a');
+  if (mine) showAnnounce(who && who !== character ? 'ĐỒNG ĐỘI ĐÃ BỊ HẠ GỤC' : 'BẠN ĐÃ BỊ HẠ GỤC', '#ff5a5a');
   else {
     showAnnounce('HẠ GỤC ĐỐI THỦ!', '#ffd44a');
     soundFX.playGroundSlamImpact();
@@ -1287,7 +1336,7 @@ world.onDeath = (unit) => {
   if (unit.team !== ME && loadProfile().killfx === 'killfx-chain') chainBursts.spawn(unit.position);
   match.recordChampionDeath(unit.team);
   renderScore();
-  announceDeath(unit.team, true);
+  announceDeath(unit.team, true, null, unit);
   if (match.isOver) endMatch();
 };
 
@@ -1296,6 +1345,7 @@ function endMatch() {
   input.enabled = false;
   input.cancelAiming();
   if (bot) bot.enabled = false;
+  for (const b of teamBots) b.enabled = false;
   if (hostSync) hostSync.onMatchOver(match.winner);
   const win = match.winner === ME;
   // RUBY: thắng bot Dễ / Thường / Khó 50 / 100 / 150, thắng người chơi 300, thua 10
@@ -1638,9 +1688,10 @@ function simulate(dt) {
     // Cập nhật các đơn vị
     character.update(dt, vfx, world, mobaCam);
     if (IS_MATCH) {
-      if (bot) bot.update(dt, vfx);
+      if (teamBots.length) for (const b of teamBots) b.update(dt, vfx); // 2v2: đồng đội + 2 địch
+      else if (bot) bot.update(dt, vfx);
       else hostSync?.applyRemoteInput(dt); // chủ phòng: tướng đối thủ đi theo thao tác của khách
-      enemy.update(dt, vfx, world, null);
+      for (const c of others) c.update(dt, vfx, world, null);
       for (const t of towers) t.update(dt, world, projectiles, character);
       spawner.update(dt, projectiles);
       healthPacks.update(dt);

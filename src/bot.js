@@ -58,6 +58,8 @@ export class BotController {
     this.dodgeGoal = null;
     this.dodges = 0; // số lần đã bắt đầu né (để thống kê / test)
     this.shopTimer = 1.0;
+    this.target = null;   // tướng địch đang nhắm (pickTarget)
+    this.laneSide = 0;    // 2v2: đứng lệch trái (-1) / phải (1) khi giữ đường cùng đồng đội
   }
 
   // Mua đồ theo danh sách MÓN CUỐI của tướng (BOT_BUILDS): món cuối đầu tiên chưa có là mục tiêu.
@@ -90,8 +92,11 @@ export class BotController {
       this.dodgeGoal = null;
       return;
     }
-    const opp = w.champion(this.enemyTeam);
-    const hazards = opp && !opp.isDead ? (opp.dodgeHazards?.() ?? []) : [];
+    // Chiêu của MỌI tướng địch (2v2 có 2 kẻ địch)
+    const hazards = [];
+    for (const u of w.units) {
+      if (u.isChampion && u.team !== c.team && !u.isDead) hazards.push(...(u.dodgeHazards?.() ?? []));
+    }
     const now = w.time;
     const dodging = [];
     for (const h of hazards) {
@@ -215,6 +220,49 @@ export class BotController {
     return this.champ.team === 'blue' ? 'red' : 'blue';
   }
 
+  // ---------- CHỌN MỤC TIÊU (2v2: nhiều tướng địch) ----------
+  // Tướng địch thấy được, điểm thấp nhất: gần, yếu máu, đang bị khống chế, đang đánh đồng đội của mình.
+  // Giữ mục tiêu cũ (cộng điểm) để không đổi qua đổi lại liên tục. 1v1: luôn là đối thủ duy nhất.
+  pickTarget() {
+    const c = this.champ;
+    const w = this.world;
+    const foes = w.units.filter(u => u.isChampion && u.team !== c.team && !u.isDead && w.canSee(c.team, u));
+    if (foes.length <= 1) return (this.target = foes[0] ?? null);
+    const allies = this.allyChampions();
+    let best = null;
+    let bestScore = Infinity;
+    for (const u of foes) {
+      let s = horizontalDistance(c.position, u.position);
+      s -= (1 - u.health.ratio) * 10;
+      if (u.isControlled) s -= 4;
+      if (allies.some(a => horizontalDistance(a.position, u.position) < 9)) s -= 3;
+      if (u === this.target) s -= 4;
+      if (s < bestScore) { bestScore = s; best = u; }
+    }
+    return (this.target = best);
+  }
+
+  // Tướng phe mình còn sống (trừ bản thân)
+  allyChampions() {
+    const c = this.champ;
+    return this.world.units.filter(u => u.isChampion && u.team === c.team && u !== c && !u.isDead);
+  }
+
+  // Đồng đội đang đánh nhau với `foe` (đứng gần nó) -> chạy tới giúp dù hơi xa
+  allyFighting(foe) {
+    return !!foe && this.allyChampions().some(a => horizontalDistance(a.position, foe.position) < 12);
+  }
+
+  // Bị đông đánh: tướng địch thấy được trong 14m nhiều hơn phe mình (tính cả bản thân) quanh đó
+  outnumbered() {
+    const c = this.champ;
+    const w = this.world;
+    const near = (u) => horizontalDistance(c.position, u.position) < 14;
+    const foes = w.units.filter(u => u.isChampion && u.team !== c.team && !u.isDead && w.canSee(c.team, u) && near(u)).length;
+    if (foes < 2) return false;
+    return foes > 1 + this.allyChampions().filter(near).length;
+  }
+
   underEnemyTower(pos, margin = 1.5) {
     const t = this.world.tower(this.enemyTeam);
     return !!(t && !t.isDead && horizontalDistance(pos, t.position) <= TOWER.range + margin);
@@ -245,10 +293,12 @@ export class BotController {
     const hp = c.health.ratio;
     if (this.retreating && hp > 0.85) this.retreating = false;
     if (!this.retreating && hp < this.cfg.retreatHp) this.retreating = true;
+    // 2v2: một mình gặp 2 kẻ địch mà đã mất kha khá máu thì rút sớm hơn
+    if (!this.retreating && hp < this.cfg.retreatHp + 0.2 && this.outnumbered()) this.retreating = true;
 
     const home = new THREE.Vector3(0, 0, c.team === 'red' ? -MAP.spawnZ : MAP.spawnZ);
-    const opp = w.champion(this.enemyTeam);
-    const oppVisible = opp && !opp.isDead && w.canSee(c.team, opp);
+    const opp = this.pickTarget();
+    const oppVisible = !!opp;
     const oppDist = oppVisible ? horizontalDistance(c.position, opp.position) : Infinity;
 
     // 0. HỘ VỆ ĐANG BẮT CÓC: khiêng con tin về trụ nhà rồi hoá đá (ưu tiên trên hết)
@@ -308,7 +358,8 @@ export class BotController {
     if (this.kind === 'mage' && oppVisible && this.mageExecute(opp, oppDist, vfx)) return;
 
     // 2. GIAO TRANH VỚI TƯỚNG ĐỊCH
-    if (oppVisible && oppDist < 18) {
+    // (2v2: đồng đội đang đánh nhau với kẻ địch thì chạy tới giúp từ xa hơn)
+    if (oppVisible && (oppDist < 18 || (oppDist < 32 && this.allyFighting(opp)))) {
       const oppUnderTower = this.underEnemyTower(opp.position, 0);
       const canDive = this.cfg.canDive && opp.health.ratio < 0.3 && hp > 0.5;
       if (!oppUnderTower || canDive) {
@@ -371,7 +422,19 @@ export class BotController {
       if (!u.isMinion) continue;
       if (forward * u.position.z > forward * frontZ) frontZ = u.position.z;
     }
-    this.moveGoal = new THREE.Vector3(c.position.x * 0.5, 0, frontZ - forward * 5);
+    let goalZ = frontZ - forward * 5;
+    let goalX = c.position.x * 0.5;
+    // 2v2: đi cùng đồng đội (đồng đội lên trước thì theo sát phía sau, không bỏ đồng đội một mình),
+    // đứng lệch sang một bên (laneSide) để 2 tướng không chồng lên nhau
+    const allies = this.allyChampions();
+    if (allies.length) {
+      for (const a of allies) {
+        const z = a.position.z - forward * 3;
+        if (forward * z > forward * goalZ && !this.underEnemyTower(new THREE.Vector3(goalX, 0, z))) goalZ = z;
+      }
+      goalX = (this.laneSide ?? 0) * 6;
+    }
+    this.moveGoal = new THREE.Vector3(goalX, 0, goalZ);
     this.stopDistance = 2.5;
   }
 

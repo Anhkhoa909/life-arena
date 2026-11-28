@@ -237,5 +237,11 @@
 - **Đồ hoạ** (`map.js`, hoạ tiết vẽ bằng canvas, hạt giống cố định): sàn đá lát so le + lớp loang đất / rêu trộn trong shader; vách đá khối thấp đa giác 2 hàng theo viền thoi, rêu; suối nước động (shader gợn sóng, bọt bờ, sỏi); bệ nhà chính bằng đá có khắc ngữ phát sáng; pha lê lớn sau vách cuối; đuốc màu phe dọc vách; ~170 cây thông, đá tảng, cỏ bên ngoài; ánh nắng chiều ấm + ánh trời.
 - Edge headless: 60 FPS ở cả đồ hoạ Cao lẫn Thấp (~47k tam giác, 184 lệnh vẽ). `test_skills` **750/750** (thêm test cạnh xiên hình thoi).
 
+### 79. Chế độ 2v2 với bot (Bước 1 + 2): bạn + 1 bot đồng đội đấu 2 bot
+- Màn hình chính: nút **Đồng đội · 2 vs 2** mở bảng chọn tướng (`?mode=2v2`, ép tướng bot: `&ally=frost&bots=mage,tyrant`). 3 bot là 3 tướng ngẫu nhiên khác nhau, khác tướng của bạn; đội chết đủ **12 mạng** (`MATCH.teamDeathsToLose`) là thua.
+- Bot nhiều kẻ địch: `pickTarget()` (gần, ít máu, đang bị khống chế, đang đánh đồng đội; giữ mục tiêu cũ), né chiêu của mọi tướng địch, chạy tới giúp đồng đội từ 32m, bị 2 đánh 1 thì rút sớm (`outnumbered()`), đi đường theo đồng đội và đứng lệch trái/phải (`laneSide`).
+- Vàng hỗ trợ 60 (`GOLD.assist`) cho đồng đội đứng gần người hạ. Băng Tâm hồi cho bạn hiện số hồi máu; thông báo "ĐỒNG ĐỘI ĐÃ BỊ HẠ GỤC".
+- Sim 2v2 bot Thường 40 trận: Xanh 20 – Đỏ 20, TB 6.1 phút, ~19 mạng/trận, không hết giờ. `test_skills` 750/750, build OK, Edge headless `?mode=2v2`: 4 tướng, 24 chấm mạng, không lỗi JS.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.
