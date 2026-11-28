@@ -100,24 +100,36 @@ export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer'
 // --- BẢN ĐỒ 1 ĐƯỜNG (đường chạy dọc trục Z) ---
 // Phe Xanh (người chơi) ở +Z, phe Đỏ (bot) ở -Z
 export const MAP = {
-  halfWidth: 21,          // nửa bề rộng đường (vùng đi được |x| <= halfWidth)
+  halfWidth: 21,          // nửa bề rộng đường ở hai đầu (vùng đi được |x| <= laneHalfWidthAt(z))
   halfLength: 92,         // nửa chiều dài (vùng đi được |z| <= halfLength)
+  // Giữa bản đồ phình ra hình thoi -> rộng chỗ tung chiêu, né chiêu, đánh úp
+  midHalfWidth: 31,       // nửa bề rộng ở giữa (sông)
+  diamondFlat: 6,         // |z| <= 6: giữ bề rộng tối đa (đoạn sông)
+  diamondEnd: 40,         // |z| >= 40: thu về halfWidth (trước trụ pha lê)
   spawnZ: 81,             // vị trí hồi sinh / nhà chính
   towerZ: 44,             // vị trí trụ pha lê
   minionSpawnZ: 73,
   // Bụi cỏ: tâm (x, z), kích thước (w theo X, d theo Z)
   bushes: [
-    { x: -12, z: 0, w: 8, d: 11 },
-    { x: 12, z: 0, w: 8, d: 11 },
-    { x: -14, z: 26, w: 8, d: 9 },
-    { x: 14, z: -26, w: 8, d: 9 }
+    { x: -20, z: 0, w: 9, d: 12 },     // hai cánh hình thoi bên sông
+    { x: 20, z: 0, w: 9, d: 12 },
+    { x: -16, z: 26, w: 8, d: 9 },     // bụi đánh úp lệch phe
+    { x: 16, z: -26, w: 8, d: 9 },
+    { x: 18, z: 16, w: 7, d: 7 },      // bụi nhỏ ở mép thoi (đối xứng tâm)
+    { x: -18, z: -16, w: 7, d: 7 }
   ],
-  // Cục máu hai bên sông
+  // Cục máu ở góc trong cùng hình thoi (sau bụi sông)
   healthPacks: [
-    { x: -18, z: 0 },
-    { x: 18, z: 0 }
+    { x: -27, z: 0 },
+    { x: 27, z: 0 }
   ]
 };
+
+// Nửa bề rộng đường tại toạ độ z (hình thoi: rộng nhất ở sông, thu dần về hai trụ)
+export function laneHalfWidthAt(z) {
+  const t = (MAP.diamondEnd - Math.abs(z)) / (MAP.diamondEnd - MAP.diamondFlat);
+  return MAP.halfWidth + (MAP.midHalfWidth - MAP.halfWidth) * Math.min(1, Math.max(0, t));
+}
 
 // --- CỤC MÁU ---
 export const HEALTH_PACK = {

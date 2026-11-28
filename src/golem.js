@@ -336,7 +336,7 @@ export class StoneGolem extends RobloxCharacter {
 
     // Hết đà hoặc chạm mép bản đồ -> dựng thành tường đá
     const p = b.holder.position;
-    const edge = this.world && (Math.abs(p.x) > this.world.bounds.halfWidth - cfg.wallRadius ||
+    const edge = this.world && (Math.abs(p.x) > this.world.halfWidthAt(p.z) - cfg.wallRadius ||
       Math.abs(p.z) > this.world.bounds.halfLength - cfg.wallRadius);
     if (edge || b.traveled >= cfg.range) this.settleBoulder(b, vfx);
   }

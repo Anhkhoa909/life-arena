@@ -1,4 +1,4 @@
-import { MAP, MINION, FOUNTAIN } from './skillConfig.js';
+import { MAP, MINION, FOUNTAIN, laneHalfWidthAt } from './skillConfig.js';
 import { Economy, applyLifesteal, applyThorns } from './economy.js';
 
 // ========================================================
@@ -24,7 +24,8 @@ export class World {
     this.units = [];
     this.time = 0;
     this.bushes = MAP.bushes;
-    this.bounds = { halfWidth: MAP.halfWidth, halfLength: MAP.halfLength };
+    // widthAt(z): nửa bề rộng tại z (bản đồ hình thoi); không có thì dùng halfWidth cố định (sảnh luyện tập)
+    this.bounds = { halfWidth: MAP.halfWidth, halfLength: MAP.halfLength, widthAt: laneHalfWidthAt };
     this.fountains = [
       { team: 'blue', x: 0, z: MAP.spawnZ, radius: FOUNTAIN.radius },
       { team: 'red', x: 0, z: -MAP.spawnZ, radius: FOUNTAIN.radius }
@@ -115,13 +116,18 @@ export class World {
   }
 
   // ---------- VA CHẠM ----------
+  // Nửa bề rộng vùng đi được tại z
+  halfWidthAt(z) {
+    return this.bounds.widthAt ? this.bounds.widthAt(z) : this.bounds.halfWidth;
+  }
+
   clampToBounds(pos, radius = 0) {
-    const hw = this.bounds.halfWidth - radius;
     const hl = this.bounds.halfLength - radius;
-    if (pos.x > hw) pos.x = hw;
-    if (pos.x < -hw) pos.x = -hw;
     if (pos.z > hl) pos.z = hl;
     if (pos.z < -hl) pos.z = -hl;
+    const hw = this.halfWidthAt(pos.z) - radius;
+    if (pos.x > hw) pos.x = hw;
+    if (pos.x < -hw) pos.x = -hw;
     return pos;
   }
 

@@ -229,5 +229,13 @@
   - C: **sợi xích** phóng thẳng tới mục tiêu + xích siết; ấn trên đầu thành **thập tự quân vua đen** xoay, dưới chân có **vòng xích** xoay.
 - `test_skills` 748/748 (5 test mới). Edge headless: mặt mới (phóng to), Z / X / C / đánh thường, không lỗi JS.
 
+## Ngày 28/11/2026
+
+### 78. Bản đồ: giữa phình hình thoi + làm lại đồ hoạ
+- Người dùng: giữa bản đồ rộng ra hình thoi cho rộng chỗ tung chiêu; đồ hoạ cũ (lưới neon) "nhìn giả".
+- **Hình thoi** (`MAP.midHalfWidth` 31, `diamondFlat` 6, `diamondEnd` 40; hàm `laneHalfWidthAt(z)`): rộng 42m ở hai đầu -> **62m ở sông**, thu dần về trước trụ. `World.clampToBounds` chặn theo bề rộng tại z (mọi chiêu lướt / kéo / đẩy đi qua hàm này), sảnh luyện tập vẫn hình chữ nhật. Bụi cỏ 4 -> 6 (2 bụi to ở cánh thoi bên sông, 2 bụi nhỏ mép thoi), cục máu dời ra x = ±27.
+- **Đồ hoạ** (`map.js`, hoạ tiết vẽ bằng canvas, hạt giống cố định): sàn đá lát so le + lớp loang đất / rêu trộn trong shader; vách đá khối thấp đa giác 2 hàng theo viền thoi, rêu; suối nước động (shader gợn sóng, bọt bờ, sỏi); bệ nhà chính bằng đá có khắc ngữ phát sáng; pha lê lớn sau vách cuối; đuốc màu phe dọc vách; ~170 cây thông, đá tảng, cỏ bên ngoài; ánh nắng chiều ấm + ánh trời.
+- Edge headless: 60 FPS ở cả đồ hoạ Cao lẫn Thấp (~47k tam giác, 184 lệnh vẽ). `test_skills` **750/750** (thêm test cạnh xiên hình thoi).
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

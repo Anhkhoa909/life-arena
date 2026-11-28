@@ -36,7 +36,8 @@
 
 ## Chế độ 2v2 (đã bàn 26/11/2026, để làm sau)
 Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi). **Chưa chốt:** kiểu ai chơi với ai.
-- Bản đồ: giữ đường hiện tại (rộng 42m, dài ~180m), nới rộng một chút + thêm bụi cỏ đánh úp.
+- Bản đồ: ~~nới rộng + thêm bụi cỏ~~ xong 28/11 (giữa hình thoi 62m, 6 bụi cỏ).
+- [ ] Chơi thử bản đồ hình thoi: bot có tận dụng cánh thoi / bụi mới không; tướng tầm xa có được lợi quá không.
 - Điều kiện thắng: chết đủ số mạng (có thể 7 → ~10 mạng cho cả đội).
 - [ ] **Bước 1 (nặng nhất):** nền tảng nhiều tướng mỗi phe – hiện code giả định 1 tướng/phe (`world.champion(team)`, bot chỉ nhìn "đối thủ duy nhất", `HostSync`/`GuestSync` chỉ có `blue`/`red`, tỉ số theo phe). Bot chọn mục tiêu trong nhiều kẻ địch, thanh máu / tỉ số cho 4 tướng, bot đồng đội biết đi theo & hỗ trợ.
 - [ ] Bước 2: chơi một mình – bạn + bot vs 2 bot.

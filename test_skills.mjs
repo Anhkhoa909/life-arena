@@ -22,7 +22,7 @@ globalThis.window = {
 const THREE = await import('three');
 const { RobloxCharacter } = await import('./src/character.js');
 const { TrainingDummy } = await import('./src/dummy.js');
-const { SKILLS, CHAMPION, DUMMY, MAP, TOWER, MATCH, FOUNTAIN } = await import('./src/skillConfig.js');
+const { SKILLS, CHAMPION, DUMMY, MAP, TOWER, MATCH, FOUNTAIN, laneHalfWidthAt } = await import('./src/skillConfig.js');
 const { World, Match } = await import('./src/world.js');
 const { Minion } = await import('./src/minion.js');
 const { CrystalTower } = await import('./src/tower.js');
@@ -434,16 +434,22 @@ console.log('\n[Trận] Va chạm: không đi xuyên tường / trụ');
 {
   const { scene, world, blue } = arena();
   const tower = world.add(new CrystalTower(scene, 'red', new THREE.Vector3(0, 0, -38)));
-  blue.position.set(MAP.halfWidth + 10, 0, 0);
+  blue.position.set(MAP.halfWidth + 10, 0, 60);
   world.resolveCollisions();
-  check('bị chặn trong đường', blue.position.x <= MAP.halfWidth - blue.hitRadius + 1e-6);
+  check('bị chặn trong đường (đoạn hẹp)', blue.position.x <= MAP.halfWidth - blue.hitRadius + 1e-6);
+  blue.position.set(MAP.midHalfWidth + 10, 0, 0);
+  world.resolveCollisions();
+  check('giữa bản đồ rộng hình thoi', blue.position.x <= MAP.midHalfWidth - blue.hitRadius + 1e-6 && blue.position.x > MAP.halfWidth);
+  blue.position.set(MAP.midHalfWidth, 0, 23);
+  world.resolveCollisions();
+  check('cạnh xiên hình thoi chặn đúng', blue.position.x <= laneHalfWidthAt(23) - blue.hitRadius + 1e-6, `(x: ${blue.position.x.toFixed(2)})`);
   blue.position.set(0.3, 0, -38);
   world.resolveCollisions();
   const d = Math.hypot(blue.position.x - tower.position.x, blue.position.z - tower.position.z);
   check('bị đẩy ra khỏi trụ', d >= tower.hitRadius + blue.hitRadius - 1e-3, `(d: ${d.toFixed(2)})`);
   blue.position.set(0, 0, 0);
   blue.castSkillZ(new THREE.Vector3(40, 0, 0), null, world, null);
-  check('Z không nhảy ra ngoài bản đồ', blue.leapTargetPos.x <= MAP.halfWidth - blue.hitRadius + 1e-6);
+  check('Z không nhảy ra ngoài bản đồ', blue.leapTargetPos.x <= MAP.midHalfWidth - blue.hitRadius + 1e-6);
 }
 
 console.log('\n[Trận] Tướng bị kéo / hất tung bởi tướng địch');
