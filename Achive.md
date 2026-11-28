@@ -288,5 +288,9 @@
 - **Thanh nộ** dưới thanh năng lượng (chỉ hiện với tướng có nộ): `NỘ x / 100`; đầy thì viền đỏ nhấp nháy "NỘ ĐẦY · BẤM C HOÁ RỒNG"; đang là rồng thì đếm ngược "🐉 RỒNG 4.3s".
 - Edge (sảnh luyện tập): đánh hình nhân + 3 lần X -> đầy nộ -> bấm C hoá rồng. `test_skills` 804/804, `test_online` 92/92, sim 67%.
 
+### 86. Hắc Giông: nộ tụt chậm hơn
+- Người dùng: hết nộ nhanh. Nguyên nhân: nộ tụt sau 4s không đánh trúng, mà X hồi 6s -> chờ chiêu là tụt. Sửa: tụt sau **8s**, **4/giây** (trước 8/giây).
+- Sim bot Thường 67% -> 73% (bot hoá rồng thường hơn); để người dùng chơi thử trước rồi mới bù. `test_skills` 804/804.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

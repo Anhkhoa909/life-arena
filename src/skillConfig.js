@@ -968,8 +968,8 @@ export const AXOLOTL_SKILLS = {
     perSkillHit: 15,        // chiêu trúng tướng (mỗi lần trúng) (20 -> 15)
     perHitTaken: 3,         // bị tướng địch đánh trúng (4 -> 3)
     minionFactor: 0.25,     // đánh lính được 1/4 (hình nhân luyện tập tính như tướng)
-    decayDelay: 4.0,        // không đánh nhau bấy lâu thì nộ tụt dần
-    decayPerSecond: 8
+    decayDelay: 8.0,        // không đánh nhau bấy lâu thì nộ tụt dần (4 -> 8: người dùng thấy hết nộ nhanh; X hồi 6s > 4s nên chờ chiêu là tụt)
+    decayPerSecond: 4       // 8 -> 4
   },
 
   // DẠNG RỒNG - Z: LONG ĐỘN - lặn ngầm lao thẳng, xé đất trồi lên dọc đường: mọi kẻ địch trên đường bị hất tung
