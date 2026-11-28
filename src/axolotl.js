@@ -3,7 +3,7 @@ import { RobloxCharacter } from './character.js';
 import { AXOLOTL_SKILLS, AXOLOTL_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
-import { box, stdMat, addFace, addBoots } from './modelParts.js';
+import { box, stdMat, addBoots } from './modelParts.js';
 import { circleHazard } from './hazards.js';
 
 // ========================================================
@@ -101,9 +101,8 @@ export class BlackAxolotl extends RobloxCharacter {
     const bandMat = stdMat(this, P.accent, { emissive: P.accentEmissive, roughness: 0.3 });
     this.materials.push(gillTipMat);
 
-    // Đầu bè ngang của kỳ giông (phủ lên đầu vuông), mắt đỏ phát sáng, miệng cười rộng
+    // Đầu bè ngang của kỳ giông (phủ lên đầu vuông), mắt đỏ phát sáng, không có miệng (người dùng)
     box(this.head, skinMat, 1.75, 0.95, 1.45, 0, -0.08, 0.02);
-    addFace(this, this.head, { eyeGlow: BLOOD, mouth: 0x6a2a3a, brow: P.skin, mood: 'calm' });
     for (const s of [-1, 1]) {
       // Mắt to lồi hai bên đầu
       const eyeMat = new THREE.MeshStandardMaterial({ color: BLOOD, emissive: BLOOD, emissiveIntensity: 1.0 });
@@ -111,7 +110,6 @@ export class BlackAxolotl extends RobloxCharacter {
       box(this.head, eyeMat, 0.26, 0.26, 0.2, s * 0.62, 0.12, 0.72);
       box(this.head, solidMat(0x000000), 0.1, 0.16, 0.04, s * 0.62, 0.12, 0.83);
     }
-    box(this.head, solidMat(0x5a1a28), 1.0, 0.05, 0.04, 0, -0.33, 0.76); // miệng cười rộng
     // 3 cặp mang dựng ra sau, mỗi nhánh có lông tơ, đầu mang đỏ sáng
     this.gills = [];
     for (const s of [-1, 1]) {
