@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { Minion } from './minion.js';
 
 // ========================================================
-// ĐỒNG BỘ TRẬN ĐẤU QUA MẠNG (1v1, chủ phòng = phe Xanh, khách = phe Đỏ)
+// ĐỒNG BỘ TRẬN ĐẤU QUA MẠNG (chủ phòng chạy trận thật, khách là "con rối")
+// 1v1: ô 'blue' (chủ phòng) / 'red' (khách). 2v2: ô 'b0' 'b1' 'r0' 'r1' (tướng nào do khách
+// điều khiển là `remote`, các ô còn lại là chủ phòng hoặc bot chạy trên máy chủ phòng).
 //
 // CHỦ PHÒNG (HostSync): chạy trận thật như đấu bot. Tướng phe Đỏ nhận thao tác từ máy khách.
 //   - 20 lần/giây gửi "ảnh chụp" trạng thái: tướng, lính, trụ, cục máu, tỉ số.
@@ -23,13 +25,12 @@ const MAX_BACKLOG = 32 * 1024;
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const TEAMS = ['blue', 'red'];
 
 // ---------- ĐỊNH DANH ĐƠN VỊ (giống nhau ở 2 máy) ----------
-// Tướng: 'blue' / 'red' · Trụ: 'tblue' / 'tred' · Lính: số do chủ phòng cấp
-function netIdOf(u) {
+// Tướng: ô của tướng (netSlot: 'b0'...; 1v1 không đặt thì là phe 'blue' / 'red') · Trụ: 'tblue' / 'tred' · Lính: số do chủ phòng cấp
+export function netIdOf(u) {
   if (!u) return null;
-  if (u.isChampion) return u.team;
+  if (u.isChampion) return u.netSlot ?? u.team;
   if (u.isStructure) return 't' + u.team;
   return u.netId ?? null;
 }
@@ -51,7 +52,10 @@ function applyExt(c, ext, opp) {
   else c.applyNetExt?.(ext, opp);
 }
 
-function champState(c, opp) {
+// Kẻ địch của c trong danh sách tướng (theo thứ tự ô - giống nhau ở 2 máy)
+const foesOf = (c, champs) => Object.values(champs).filter(o => o.team !== c.team);
+
+function champState(c, foes) {
   return {
     x: r2(c.position.x), y: r2(c.position.y), z: r2(c.position.z), f: r3(c.facingAngle),
     hp: Math.round(c.health.current), mp: Math.round(c.mana.current),
@@ -63,7 +67,8 @@ function champState(c, opp) {
     rv: c.revealTimer > 0, slow: c.slowTimer > 0 ? c.slowRatio : 0,
     pz: c.isParalyzed ? 1 : 0,
     g: Math.floor(c.gold ?? 0), it: c.items ?? [],
-    ext: extState(c, opp)
+    // Trạng thái riêng tính theo TỪNG kẻ địch (dấu tên Tiễn Nữ, ấn Ảnh Sát, Huyết Ấn Ma Quân...)
+    ex: foes.map(f => extState(c, f))
   };
 }
 
@@ -71,12 +76,12 @@ function champState(c, opp) {
 // CHỦ PHÒNG
 // ========================================================
 export class HostSync {
-  // send(msg): gửi sang máy khách · champs: { blue, red } · remote: tướng do máy khách điều khiển (phe Đỏ)
+  // send(msg): gửi sang máy khách · champs: { ô: tướng } · remote: tướng do máy khách điều khiển (mặc định ô 'red')
   // backlog(): số byte đang chờ gửi trên kênh (không có thì coi như 0)
-  constructor({ world, match, spawner, towers, healthPacks, projectiles, champs, send, vfx, backlog = null }) {
+  constructor({ world, match, spawner, towers, healthPacks, projectiles, champs, send, vfx, backlog = null, remote = null }) {
     Object.assign(this, { world, match, spawner, towers, healthPacks, projectiles, champs, send, vfx, backlog });
     this.skipped = 0; // số ảnh chụp đã bỏ vì mạng ứ (để kiểm thử / theo dõi)
-    this.remote = champs.red;
+    this.remote = remote ?? champs.red;
     this.events = [];
     this.snapTimer = 0;
     this.nextMinionId = 1;
@@ -112,7 +117,7 @@ export class HostSync {
       const pre = { f: r3(c.facingAngle), o: origin(), zr: (c.zRecastTimer ?? 0) > 0, sl: (c.slapTimer ?? 0) > 0, ext: c.netCastState?.() };
       const ok = castSkill(key, aim, ...rest);
       if (ok) {
-        this.emit({ e: 'fx', w: c.team, a: 'cast', k: key, p: aim ? [r2(aim.x), r2(aim.z)] : null, f: pre.f, o: pre.o, v: { zr: pre.zr, sl: pre.sl, ...pre.ext } });
+        this.emit({ e: 'fx', w: netIdOf(c), a: 'cast', k: key, p: aim ? [r2(aim.x), r2(aim.z)] : null, f: pre.f, o: pre.o, v: { zr: pre.zr, sl: pre.sl, ...pre.ext } });
       }
       return ok;
     };
@@ -120,14 +125,14 @@ export class HostSync {
     c.punch = (...args) => {
       const pre = { f: r3(c.facingAngle), o: origin(), ac: c.attackCooldown };
       const r = punch(...args);
-      if (pre.ac <= 0 && c.attackCooldown > 0) this.emit({ e: 'fx', w: c.team, a: 'punch', f: pre.f, o: pre.o });
+      if (pre.ac <= 0 && c.attackCooldown > 0) this.emit({ e: 'fx', w: netIdOf(c), a: 'punch', f: pre.f, o: pre.o });
       return r;
     };
     // Vạn Thú bị khống chế lúc đang phóng tia hydra: tắt chiêu -> báo khách tắt theo
     if (c.cancelHydra) {
       const cancelHydra = c.cancelHydra.bind(c);
       c.cancelHydra = () => {
-        if (c.hydra) this.emit({ e: 'fx', w: c.team, a: 'hydraCancel', f: r3(c.facingAngle) });
+        if (c.hydra) this.emit({ e: 'fx', w: netIdOf(c), a: 'hydraCancel', f: r3(c.facingAngle) });
         cancelHydra();
       };
     }
@@ -135,7 +140,7 @@ export class HostSync {
     if (c.removeSun) {
       const removeSun = c.removeSun.bind(c);
       c.removeSun = () => {
-        if (c.sun && !c.sun.fired) this.emit({ e: 'fx', w: c.team, a: 'sunCancel', f: r3(c.facingAngle) });
+        if (c.sun && !c.sun.fired) this.emit({ e: 'fx', w: netIdOf(c), a: 'sunCancel', f: r3(c.facingAngle) });
         removeSun();
       };
     }
@@ -144,7 +149,7 @@ export class HostSync {
       const was = c.isDashing;
       const o = origin();
       const r = dash(...args);
-      if (!was && c.isDashing) this.emit({ e: 'fx', w: c.team, a: 'dash', d: [r3(c.dashDirection.x), r3(c.dashDirection.z)], f: r3(c.facingAngle), o });
+      if (!was && c.isDashing) this.emit({ e: 'fx', w: netIdOf(c), a: 'dash', d: [r3(c.dashDirection.x), r3(c.dashDirection.z)], f: r3(c.facingAngle), o });
       return r;
     };
   }
@@ -159,7 +164,7 @@ export class HostSync {
   }
 
   onHeal(champ, amount) {
-    if (champ === this.remote) this.emit({ e: 'heal', tg: champ.team, amt: Math.round(amount) });
+    if (champ === this.remote) this.emit({ e: 'heal', tg: netIdOf(champ), amt: Math.round(amount) });
   }
 
   onDeath(unit) {
@@ -214,13 +219,14 @@ export class HostSync {
   }
 
   snapshot() {
-    const { blue, red } = this.champs;
+    const ch = {};
+    for (const [id, c] of Object.entries(this.champs)) ch[id] = champState(c, foesOf(c, this.champs));
     return {
       t: 's',
       tm: r2(this.match.time),
       de: { ...this.match.deaths },
       wv: this.spawner.waveCount,
-      ch: { blue: champState(blue, red), red: champState(red, blue) },
+      ch,
       tw: this.towers.map(t => [Math.round(t.health.current), netIdOf(t.target)]),
       mn: this.spawner.minions.map(m => [
         m.netId, m.team === 'blue' ? 0 : 1, m.type === 'melee' ? 0 : 1,
@@ -260,7 +266,7 @@ export class HostSync {
 // MÁY KHÁCH
 // ========================================================
 export class GuestSync {
-  // champs: { blue, red } (con rối) · me: tướng của người chơi bên khách (phe Đỏ)
+  // champs: { ô: tướng } (con rối) · me: tướng của người chơi bên khách
   constructor({ world, scene, champs, me, towers, healthPacks, projectiles, vfx, send, camera = null }) {
     Object.assign(this, { world, scene, champs, me, towers, healthPacks, projectiles, vfx, send, camera });
     world.puppet = true;
@@ -277,7 +283,7 @@ export class GuestSync {
 
   unitById(id) {
     if (id === null || id === undefined) return null;
-    if (id === 'blue' || id === 'red') return this.champs[id];
+    if (this.champs[id]) return this.champs[id];
     if (id === 'tblue') return this.towers[0];
     if (id === 'tred') return this.towers[1];
     return this.minions.get(id) || null;
@@ -365,11 +371,11 @@ export class GuestSync {
     const first = !this.state;
     this.state = s;
     this.lastStateAt = performance.now();
-    for (const team of TEAMS) {
-      const c = this.champs[team];
-      const opp = this.champs[team === 'blue' ? 'red' : 'blue'];
-      c.applyNetState(s.ch[team]);
-      applyExt(c, s.ch[team].ext, opp);
+    for (const [id, c] of Object.entries(this.champs)) {
+      const st = s.ch[id];
+      if (!st) continue;
+      c.applyNetState(st);
+      foesOf(c, this.champs).forEach((f, i) => applyExt(c, st.ex?.[i], f));
     }
     s.tw.forEach(([hp, tg], i) => this.towers[i]?.applyNetState(hp, this.unitById(tg)));
 
@@ -440,7 +446,7 @@ export class GuestSync {
   handleEvent(ev) {
     if (ev.e === 'fx') {
       this.replay(ev);
-      if (ev.w === this.me.team && ev.a === 'cast') this.pending[ev.k] = 0;
+      if (ev.w === netIdOf(this.me) && ev.a === 'cast') this.pending[ev.k] = 0;
     } else if (ev.e === 'pj') {
       const target = this.unitById(ev.tg);
       if (target) {
@@ -457,7 +463,7 @@ export class GuestSync {
   // Mỗi khung hình
   update(dt) {
     if (!this.state) return;
-    for (const team of TEAMS) this.champs[team].puppetUpdate(dt, this.vfx, this.world);
+    for (const c of Object.values(this.champs)) c.puppetUpdate(dt, this.vfx, this.world);
     for (const m of this.minions.values()) m.puppetUpdate(dt, this.vfx);
     for (const t of this.towers) t.update(dt, this.world, null, this.me);
     this.healthPacks?.update(dt);

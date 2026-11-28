@@ -243,5 +243,11 @@
 - Vàng hỗ trợ 60 (`GOLD.assist`) cho đồng đội đứng gần người hạ. Băng Tâm hồi cho bạn hiện số hồi máu; thông báo "ĐỒNG ĐỘI ĐÃ BỊ HẠ GỤC".
 - Sim 2v2 bot Thường 40 trận: Xanh 20 – Đỏ 20, TB 6.1 phút, ~19 mạng/trận, không hết giờ. `test_skills` 750/750, build OK, Edge headless `?mode=2v2`: 4 tướng, 24 chấm mạng, không lỗi JS.
 
+### 80. 2v2 qua mạng (Bước 3): 2 bạn cùng phe vs 2 bot, hoặc mỗi bạn kèm 1 bot
+- Bảng "Chơi với bạn" thêm dòng **Kiểu trận** (chủ phòng chọn, khách thấy theo): **1 vs 1** · **2v2 Cùng phe** (2 bạn vs 2 bot) · **2v2 Đối đầu** (mỗi bạn + 1 bot). Chủ phòng bốc 2 tướng bot (khác tướng 2 bạn) + dùng độ khó của mình, gửi trong lệnh bắt đầu (`?fmt=coop|vs&bots=..&diff=..`).
+- `online.js`: tướng định danh theo ô `netSlot` (`b0 b1 r0 r1`; 1v1 vẫn `blue`/`red`), ảnh chụp / sự kiện lặp mọi ô; `HostSync` nhận `remote` (tướng của khách); trạng thái riêng (dấu tên Tiễn Nữ, ấn Ảnh Sát, Huyết Ấn Ma Quân) gửi theo **từng kẻ địch** (`ex[]`). Bot chạy trên máy chủ phòng; khách thoát thì bot thay tướng khách như 1v1.
+- Ruby: 2v2 Cùng phe tính như thắng bot (đối thủ là bot), Đối đầu tính như thắng người.
+- `test_online` **86/86** (17 test 2v2 mới: cả 2 kiểu, khớp vị trí / máu 4 tướng, sự kiện hạ gục, dấu tên đúng kẻ địch thứ 2). Edge headless 2 tab nối thật qua PeerJS: cùng phe, đối đầu, 1v1 đều khớp 2 máy, không lỗi JS. `test_skills` 750/750.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

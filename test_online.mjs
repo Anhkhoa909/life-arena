@@ -545,5 +545,136 @@ console.log('\n[Mạng] Điều khiển phía khách');
   check('diễn lại không trừ năng lượng', G.red.mana.current === G.red.mana.max);
 }
 
+// ---------- 2v2 QUA MẠNG: ô b0 b1 r0 r1 (giống main.js) ----------
+// coop: b0 chủ phòng, b1 khách, r0 r1 bot · vs: b0 chủ phòng, b1 bot, r0 khách, r1 bot
+function side2v2(ids) {
+  const scene = new THREE.Scene();
+  const world = new World();
+  const match = new Match(MATCH.teamDeathsToLose);
+  const projectiles = new ProjectileManager(scene);
+  const champs = {};
+  for (const [slot, id] of Object.entries(ids)) {
+    const team = slot[0] === 'b' ? 'blue' : 'red';
+    const c = create(scene, id, { team, spawnPoint: new THREE.Vector3((slot[1] === '0' ? -1 : 1) * 3, 0, team === 'blue' ? MAP.spawnZ : -MAP.spawnZ) });
+    c.netSlot = slot;
+    champs[slot] = world.add(c);
+  }
+  const healthPacks = new HealthPackManager(scene, world);
+  const towers = [
+    world.add(new CrystalTower(scene, 'blue', new THREE.Vector3(0, 0, MAP.towerZ))),
+    world.add(new CrystalTower(scene, 'red', new THREE.Vector3(0, 0, -MAP.towerZ)))
+  ];
+  const spawner = new MinionSpawner(scene, world);
+  return { scene, world, match, projectiles, champs, healthPacks, towers, spawner };
+}
+
+function playOnline2v2(fmt, ids, seconds) {
+  const guestSlot = fmt === 'coop' ? 'b1' : 'r0';
+  const H = side2v2(ids), G = side2v2(ids);
+  const toGuest = [], toHost = [];
+  const errors = [];
+  let frame = 0;
+  const host = new HostSync({
+    world: H.world, match: H.match, spawner: H.spawner, towers: H.towers, healthPacks: H.healthPacks,
+    projectiles: H.projectiles, champs: H.champs, remote: H.champs[guestSlot], vfx: null,
+    send: (m) => toGuest.push({ at: frame + 2, d: JSON.stringify(m) })
+  });
+  H.world.onDamage = (t, a, k, s) => host.onDamage(t, a, k, s);
+  H.world.onDeath = (u) => { if (u.isChampion) H.match.recordChampionDeath(u.team); host.onDeath(u); };
+  const guest = new GuestSync({
+    world: G.world, scene: G.scene, champs: G.champs, me: G.champs[guestSlot],
+    towers: G.towers, healthPacks: G.healthPacks, projectiles: G.projectiles, vfx: null,
+    send: (m) => toHost.push({ at: frame + 2, d: JSON.stringify(m) })
+  });
+  const evs = { fxMine: 0, fxOther: 0, death: 0 };
+  const origHandle = guest.handleEvent.bind(guest);
+  guest.handleEvent = (ev) => {
+    if (ev.e === 'fx') { if (ev.w === guestSlot) evs.fxMine++; else evs.fxOther++; }
+    if (ev.e === 'death' && ev.ch) evs.death++;
+    origHandle(ev);
+  };
+  // Chủ phòng: mọi ô trừ ô khách do bot chơi (kể cả tướng của chủ phòng - thay cho người)
+  const bots = Object.entries(H.champs).filter(([s]) => s !== guestSlot).map(([s, c]) => {
+    const b = new BotController(c, H.world, 'hard'); b.laneSide = s[1] === '0' ? -1 : 1; return b;
+  });
+  const me = G.champs[guestSlot];
+  const dt = 1 / 30;
+  let sumPos = 0, nPos = 0, casts = 0;
+  for (let t = 0; t < seconds; t += dt, frame++) {
+    try {
+      // Khách: đánh kẻ địch gần nhất
+      const foes = Object.values(G.champs).filter(c => c.team !== me.team && !c.isDead);
+      const opp = foes.sort((a, b) => horizontalDistance(a.position, me.position) - horizontalDistance(b.position, me.position))[0];
+      if (opp && guest.state && !me.isDead) {
+        const to = new THREE.Vector3(opp.position.x - me.position.x, 0, opp.position.z - me.position.z);
+        const d = to.length();
+        guest.sendInput(d > 6 ? to.clone().normalize() : new THREE.Vector3(), d > 6, false, dt);
+        me.faceTowards(opp.position);
+        me.punch(null, G.world);
+        for (const k of ['Z', 'X', 'C']) if (frame % 29 === 0 && me.canCast(k) && me.castSkill(k, opp.position.clone())) casts++;
+      } else guest.sendInput(new THREE.Vector3(), false, false, dt);
+    } catch (e) { errors.push('khách điều khiển: ' + e.stack); }
+    try {
+      while (toHost.length && toHost[0].at <= frame) host.handle(JSON.parse(toHost.shift().d));
+      if (!H.match.isOver) {
+        H.match.time += dt;
+        for (const b of bots) b.update(dt, null);
+        host.applyRemoteInput(dt);
+        for (const c of Object.values(H.champs)) c.update(dt, null, H.world, null);
+        for (const tw of H.towers) tw.update(dt, H.world, H.projectiles, null);
+        H.spawner.update(dt, H.projectiles);
+        H.healthPacks.update(dt);
+        H.projectiles.update(dt);
+        H.world.update(dt);
+        H.world.resolveCollisions();
+        host.update(dt);
+      }
+    } catch (e) { errors.push('chủ phòng: ' + e.stack); }
+    try {
+      while (toGuest.length && toGuest[0].at <= frame) guest.handle(JSON.parse(toGuest.shift().d));
+      guest.update(dt);
+      G.world.update(dt);
+    } catch (e) { errors.push('khách: ' + e.stack); }
+    if (t > 2 && guest.state) {
+      for (const s of Object.keys(H.champs)) {
+        const h = H.champs[s], g = G.champs[s];
+        if (h.isDead || g.isDead) continue;
+        sumPos += horizontalDistance(h.position, g.position); nPos++;
+      }
+    }
+  }
+  let hpErr = 0;
+  for (const s of Object.keys(H.champs)) hpErr = Math.max(hpErr, Math.abs(H.champs[s].health.current - G.champs[s].health.current));
+  return { H, G, host, guest, errors, evs, casts, avgPos: sumPos / Math.max(1, nPos), hpErr };
+}
+
+for (const fmt of ['coop', 'vs']) {
+  console.log(`\n[Mạng 2v2 · ${fmt === 'coop' ? 'cùng phe (2 bạn vs 2 bot)' : 'đối đầu (mỗi bạn + 1 bot)'}]`);
+  const ids = { b0: 'tyrant', b1: 'archer', r0: 'vampire', r1: 'shadow' };
+  const r = playOnline2v2(fmt, ids, 60);
+  const gs = fmt === 'coop' ? 'b1' : 'r0';
+  check('không lỗi JS', r.errors.length === 0, r.errors[0]?.split('\n').slice(0, 3).join(' | '));
+  check('ảnh chụp có đủ 4 ô', ['b0', 'b1', 'r0', 'r1'].every(s => r.guest.state?.ch?.[s]));
+  check('khách điều khiển đúng tướng (ô ' + gs + ') - chủ phòng nhận chiêu', r.casts > 0 && r.evs.fxMine > 0, `(gửi ${r.casts}, xác nhận ${r.evs.fxMine})`);
+  check('khách thấy chiêu / đòn của 3 tướng còn lại', r.evs.fxOther > 20, `(${r.evs.fxOther})`);
+  check('vị trí 4 tướng khớp (TB < 2m)', r.avgPos < 2, `(${r.avgPos.toFixed(2)}m)`);
+  check('máu 4 tướng khớp (lệch < 400)', r.hpErr < 400, `(${Math.round(r.hpErr)})`);
+  check('có tướng bị hạ, khách nhận sự kiện hạ gục', r.evs.death > 0 && r.evs.death === r.H.match.deaths.blue + r.H.match.deaths.red,
+    `(khách ${r.evs.death}, chủ phòng ${r.H.match.deaths.blue + r.H.match.deaths.red})`);
+  check('tướng khách đúng phe', r.G.champs[gs].team === (fmt === 'coop' ? 'blue' : 'red') && r.host.remote === r.H.champs[gs]);
+}
+// Dấu tên Tiễn Nữ theo TỪNG kẻ địch: cắm vào kẻ địch thứ 2 thì khách cũng thấy đúng kẻ đó
+{
+  const ids = { b0: 'archer', b1: 'brawler', r0: 'mage', r1: 'golem' };
+  const H = side2v2(ids), G = side2v2(ids);
+  const host = new HostSync({ world: H.world, match: H.match, spawner: H.spawner, towers: H.towers, healthPacks: H.healthPacks,
+    projectiles: H.projectiles, champs: H.champs, remote: H.champs.b1, vfx: null, send: () => {} });
+  const guest = new GuestSync({ world: G.world, scene: G.scene, champs: G.champs, me: G.champs.b1,
+    towers: G.towers, healthPacks: G.healthPacks, projectiles: G.projectiles, vfx: null, send: () => {} });
+  H.champs.b0.addMarks(H.champs.r1, 2);
+  guest.applyState(JSON.parse(JSON.stringify(host.snapshot())));
+  check('dấu tên Tiễn Nữ đúng kẻ địch thứ 2 ở máy khách', G.champs.b0.marksOn(G.champs.r1) === 2 && G.champs.b0.marksOn(G.champs.r0) === 0);
+}
+
 console.log(`\nKết quả: ${passed} đạt, ${failed} lỗi`);
 process.exit(failed ? 1 : 0);

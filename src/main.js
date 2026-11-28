@@ -51,6 +51,10 @@ const IS_MATCH = MODE === 'match' || IS_ONLINE;   // cả 2 đều là trận tr
 const ROOM = params.get('room');
 const IS_GUEST = IS_ONLINE && params.get('role') === 'guest';
 const IS_HOST = IS_ONLINE && !IS_GUEST;
+// Kiểu trận qua mạng (?fmt=): '1v1' (mặc định) · 'coop' = 2 bạn cùng phe đấu 2 bot · 'vs' = mỗi bạn kèm 1 bot đấu nhau
+const ONLINE_FMT = IS_ONLINE ? (['coop', 'vs'].includes(params.get('fmt')) ? params.get('fmt') : '1v1') : null;
+const IS_TEAM = IS_2V2 || (IS_ONLINE && ONLINE_FMT !== '1v1'); // trận 2 tướng mỗi phe
+const VS_PLAYER = IS_ONLINE && ONLINE_FMT !== 'coop'; // đối thủ là người thật (thưởng Ruby / nhiệm vụ "thắng bạn")
 document.body.classList.add(`mode-${IS_MATCH ? 'match' : 'lobby'}`);
 if (IS_ONLINE) document.body.classList.add('mode-online');
 
@@ -192,7 +196,7 @@ container.appendChild(renderer.domElement);
 
 // --- Thế giới ---
 const world = new World();
-const match = new Match(TRIAL_ROOM !== null ? TRIAL.deathsToLose : IS_2V2 ? MATCH.teamDeathsToLose : MATCH.deathsToLose);
+const match = new Match(TRIAL_ROOM !== null ? TRIAL.deathsToLose : IS_TEAM ? MATCH.teamDeathsToLose : MATCH.deathsToLose);
 const vfx = new VFXManager(scene);
 const projectiles = new ProjectileManager(scene);
 
@@ -201,6 +205,8 @@ let enemy = null;      // tướng đối thủ (2v2: tướng địch đầu ti
 let bot = null;        // bot điều khiển `enemy` (1v1 / qua mạng khi khách thoát)
 let teamBots = [];     // 2v2: mọi bot (đồng đội + 2 địch)
 let others = [];       // mọi tướng không phải của người chơi (cập nhật mỗi bước)
+let onlineChamps = null; // qua mạng: { ô: tướng } - 1v1 { blue, red }, 2v2 { b0, b1, r0, r1 }
+let remoteChamp = null;  // chủ phòng: tướng do khách điều khiển
 let towers = [];
 let spawner = null;
 let dummy = null;
@@ -218,13 +224,55 @@ if (IS_ONLINE) {
   const oppTeam = IS_GUEST ? 'blue' : 'red';
   const spawnOf = (team) => new THREE.Vector3(0, 0, team === 'blue' ? MAP.spawnZ : -MAP.spawnZ);
   const oppSkin = SKINS[params.get('oskin')]?.champ === OPP_ID ? SKINS[params.get('oskin')] : null;
-  const mine = createChampion(CHAMP_ID, { team: myTeam, name: 'Bạn', spawnPoint: spawnOf(myTeam), skin: MY_SKIN });
   const oppName = params.get('oname') ? esc(params.get('oname').slice(0, 48)) : 'Bạn của bạn';
-  const theirs = createChampion(OPP_ID, { team: oppTeam, name: `${oppName} · ${CHAMPIONS[OPP_ID].name}`, spawnPoint: spawnOf(oppTeam), skin: oppSkin });
-  // Thứ tự thêm vào thế giới giống nhau ở 2 máy: Xanh trước, Đỏ sau
-  for (const c of myTeam === 'blue' ? [mine, theirs] : [theirs, mine]) world.add(c);
-  character = mine;
-  enemy = theirs;
+  const friendName = `${oppName} · ${CHAMPIONS[OPP_ID].name}`;
+  if (ONLINE_FMT === '1v1') {
+    const mine = createChampion(CHAMP_ID, { team: myTeam, name: 'Bạn', spawnPoint: spawnOf(myTeam), skin: MY_SKIN });
+    const theirs = createChampion(OPP_ID, { team: oppTeam, name: friendName, spawnPoint: spawnOf(oppTeam), skin: oppSkin });
+    // Thứ tự thêm vào thế giới giống nhau ở 2 máy: Xanh trước, Đỏ sau
+    for (const c of myTeam === 'blue' ? [mine, theirs] : [theirs, mine]) world.add(c);
+    character = mine;
+    enemy = theirs;
+    onlineChamps = { blue: myTeam === 'blue' ? mine : theirs, red: myTeam === 'red' ? mine : theirs };
+    remoteChamp = onlineChamps.red;
+  } else {
+    // 2v2 QUA MẠNG: 4 ô b0 b1 r0 r1, dựng cùng thứ tự ở 2 máy. Bot chạy trên máy chủ phòng.
+    //   coop: b0 chủ phòng, b1 khách, r0 r1 bot · vs: b0 chủ phòng, b1 bot, r0 khách, r1 bot
+    const botIds = (params.get('bots') || '').split(',').map(id => CHAMPIONS[id] ? id : 'brawler');
+    const hostId = IS_GUEST ? OPP_ID : CHAMP_ID;
+    const guestId = IS_GUEST ? CHAMP_ID : OPP_ID;
+    const layout = ONLINE_FMT === 'coop'
+      ? { b0: ['host', hostId], b1: ['guest', guestId], r0: ['bot', botIds[0]], r1: ['bot', botIds[1] ?? 'brawler'] }
+      : { b0: ['host', hostId], b1: ['bot', botIds[0]], r0: ['guest', guestId], r1: ['bot', botIds[1] ?? 'brawler'] };
+    const myRole = IS_GUEST ? 'guest' : 'host';
+    const label = `Bot ${BOT_DIFFICULTY[DIFF_ID].label}`;
+    onlineChamps = {};
+    for (const [slot, [who, id]] of Object.entries(layout)) {
+      const team = slot[0] === 'b' ? 'blue' : 'red';
+      const side = slot[1] === '0' ? -1 : 1;
+      const isMe = who === myRole;
+      const name = isMe ? 'Bạn' : who === 'bot' ? `${CHAMPIONS[id].name} (${label})` : friendName;
+      const c = createChampion(id, {
+        team, name, spawnPoint: new THREE.Vector3(side * 3, 0, team === 'blue' ? MAP.spawnZ : -MAP.spawnZ),
+        skin: isMe ? MY_SKIN : who === 'bot' ? null : oppSkin
+      });
+      c.netSlot = slot;
+      c.netRole = who;
+      world.add(c);
+      onlineChamps[slot] = c;
+      if (isMe) character = c;
+      if (who === 'guest') remoteChamp = c;
+    }
+    enemy = Object.values(onlineChamps).find(c => c.team !== character.team);
+    // Chủ phòng điều khiển bot (khách chỉ vẽ theo ảnh chụp)
+    if (IS_HOST) {
+      teamBots = Object.values(onlineChamps).filter(c => c.netRole === 'bot').map(c => {
+        const b = new BotController(c, world, DIFF_ID);
+        b.laneSide = c.netSlot[1] === '0' ? -1 : 1;
+        return b;
+      });
+    }
+  }
   healthPacks = new HealthPackManager(scene, world);
   towers = [
     world.add(new CrystalTower(scene, 'blue', new THREE.Vector3(0, 0, MAP.towerZ))),
@@ -694,6 +742,13 @@ let onlineChamp = CHAMP_ID;   // tướng mình mang vào trận
 let friendChamp = null;       // tướng bạn của bạn đã chọn
 let friendSkin = null;        // skin bạn của bạn đang mặc (id)
 let friendName = null;        // tên + danh hiệu bạn của bạn (hồ sơ)
+// Kiểu trận (chủ phòng chọn, gửi cho khách): 1v1 · coop = 2 bạn cùng phe đấu 2 bot · vs = mỗi bạn kèm 1 bot đấu nhau
+const ONLINE_FORMATS = {
+  '1v1': { name: '1 vs 1', kicker: 'Chơi với bạn · 1 vs 1', desc: 'Bạn đấu bạn' },
+  coop: { name: '2v2 · Cùng phe', kicker: 'Chơi với bạn · 2 vs 2 cùng phe', desc: 'Hai bạn cùng phe đấu 2 bot' },
+  vs: { name: '2v2 · Đối đầu', kicker: 'Chơi với bạn · 2 vs 2 đối đầu', desc: 'Mỗi bạn kèm 1 bot, đấu nhau' }
+};
+let onlineFmt = '1v1';
 const champMsg = () => ({ t: 'champ', id: onlineChamp, skin: equippedSkin(onlineChamp)?.id ?? null, name: profileLabel() });
 function setOnlineStatus(text, kind = 'wait') {
   const el = $('on-status');
@@ -702,6 +757,21 @@ function setOnlineStatus(text, kind = 'wait') {
   el.className = `on-status ${kind}`;
 }
 function renderOnlineLineup() {
+  const isHostNow = netRoom?.role === 'host';
+  const fmtBox = $('on-fmt');
+  if (fmtBox) {
+    // Khách: chỉ xem kiểu trận chủ phòng chọn
+    const guestView = netRoom?.role === 'guest';
+    fmtBox.innerHTML = Object.entries(ONLINE_FORMATS).map(([k, f]) =>
+      `<button class="on-chip${k === onlineFmt ? ' selected' : ''}" data-fmt="${k}" style="--champ-color:#5fd0ff" title="${f.desc}"${guestView && k !== onlineFmt ? ' disabled' : ''}>${f.name}</button>`).join('');
+    fmtBox.querySelectorAll('.on-chip').forEach(btn => btn.addEventListener('click', () => {
+      if (netRoom?.role === 'guest') return;
+      onlineFmt = btn.dataset.fmt;
+      if (isHostNow) netRoom?.send({ t: 'fmt', f: onlineFmt });
+      renderOnlineLineup();
+    }));
+  }
+  setText($('on-kicker'), ONLINE_FORMATS[onlineFmt].kicker);
   const box = $('on-champs');
   if (box) {
     box.innerHTML = Object.values(CHAMPIONS).map(c =>
@@ -719,8 +789,16 @@ function renderOnlineLineup() {
   if (startBtn) startBtn.disabled = !(connected && isHost && friendChamp);
   setText($('on-start-tag'), !connected ? 'CHỜ BẠN' : isHost ? (friendChamp ? 'VÀO TRẬN ›' : 'CHỜ BẠN') : 'CHỦ PHÒNG BẤM');
 }
-function gotoOnline(role, code, mine, theirs, theirSkin = null, theirName = null) {
+// extra: { fmt, bots: [id, id], diff } cho trận 2v2 qua mạng
+function gotoOnline(role, code, mine, theirs, theirSkin = null, theirName = null, extra = {}) {
   const url = new URL(window.location.href);
+  const fmt = ONLINE_FORMATS[extra.fmt] ? extra.fmt : '1v1';
+  if (fmt === '1v1') { url.searchParams.delete('fmt'); url.searchParams.delete('bots'); }
+  else {
+    url.searchParams.set('fmt', fmt);
+    url.searchParams.set('bots', (extra.bots || []).filter(id => CHAMPIONS[id]).join(','));
+  }
+  if (extra.diff && BOT_DIFFICULTY[extra.diff]) url.searchParams.set('diff', extra.diff);
   url.searchParams.set('mode', 'online');
   url.searchParams.set('room', code);
   url.searchParams.set('role', role);
@@ -745,16 +823,22 @@ function newNetRoom() {
     renderOnlineLineup();
   };
   netRoom.onPing = (ms) => setText($('on-ping'), `Độ trễ mạng: ${ms} ms${ms > 150 ? ' (hơi cao)' : ''}`);
-  netRoom.onConnected = () => { netRoom.send(champMsg()); renderOnlineLineup(); };
+  netRoom.onConnected = () => {
+    netRoom.send(champMsg());
+    if (netRoom.role === 'host') netRoom.send({ t: 'fmt', f: onlineFmt });
+    renderOnlineLineup();
+  };
   netRoom.onDisconnected = () => { friendChamp = null; friendSkin = null; friendName = null; setText($('on-ping'), ''); renderOnlineLineup(); };
   netRoom.onMessage = (msg) => {
+    if (msg.t === 'fmt' && netRoom.role === 'guest' && ONLINE_FORMATS[msg.f]) { onlineFmt = msg.f; renderOnlineLineup(); }
     if (msg.t === 'champ' && CHAMPIONS[msg.id]) { friendChamp = msg.id; friendSkin = msg.skin ?? null; friendName = typeof msg.name === 'string' ? msg.name : null; renderOnlineLineup(); }
     // Khách: chủ phòng bấm Bắt đầu -> vào trận
     if (msg.t === 'start' && netRoom.role === 'guest') {
       const code = netRoom.code;
       netRoom.close();
       setOnlineStatus('Đang vào trận...', 'ok');
-      setTimeout(() => gotoOnline('guest', code, msg.guest, msg.host, msg.hostSkin, typeof msg.hostName === 'string' ? msg.hostName : null), 600); // chờ chủ phòng mở lại phòng
+      const extra = { fmt: msg.fmt, bots: Array.isArray(msg.bots) ? msg.bots : [], diff: msg.diff };
+      setTimeout(() => gotoOnline('guest', code, msg.guest, msg.host, msg.hostSkin, typeof msg.hostName === 'string' ? msg.hostName : null, extra), 600); // chờ chủ phòng mở lại phòng
     }
   };
   return netRoom;
@@ -763,10 +847,17 @@ function startOnlineMatch() {
   if (!netRoom?.connected || netRoom.role !== 'host' || !friendChamp) return;
   // Chốt ngay lúc bấm: khách sẽ ngắt kết nối để vào trận -> friendChamp bị xoá trước khi hết 250ms
   const code = netRoom.code, mine = onlineChamp, theirs = friendChamp, theirSkin = friendSkin, theirName = friendName;
-  netRoom.send({ t: 'start', host: mine, guest: theirs, hostSkin: equippedSkin(mine)?.id ?? null, hostName: profileLabel() });
+  // 2v2: chủ phòng chọn 2 tướng bot (khác nhau, khác tướng 2 bạn) + độ khó của mình, gửi cho khách
+  let bots = [];
+  if (onlineFmt !== '1v1') {
+    const pool = BOT_CHAMPION_POOL.filter(id => id !== mine && id !== theirs);
+    for (let i = 0; i < 2; i++) bots.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0] ?? 'brawler');
+  }
+  const extra = { fmt: onlineFmt, bots, diff: DIFF_ID };
+  netRoom.send({ t: 'start', host: mine, guest: theirs, hostSkin: equippedSkin(mine)?.id ?? null, hostName: profileLabel(), ...extra });
   setOnlineStatus('Đang vào trận...', 'ok');
   const room = netRoom;
-  setTimeout(() => { room.close(); gotoOnline('host', code, mine, theirs, theirSkin, theirName); }, 250);
+  setTimeout(() => { room.close(); gotoOnline('host', code, mine, theirs, theirSkin, theirName, extra); }, 250);
 }
 function openOnlineSetup() {
   onlineSetup?.classList.add('show');
@@ -1251,7 +1342,7 @@ character.onHealedByAlly = (amount) => showHeal(character, amount); // 2v2: Băn
 const tip = $('guide-tip');
 if (tip) {
   tip.innerHTML = IS_MATCH
-    ? `🏆 <i>${IS_2V2 ? `Đội nào chết đủ ${match.deathsToLose} mạng (cộng cả 2 tướng) trước sẽ thua. Đi cùng đồng đội, đánh hội đồng một kẻ địch!` : `Ai chết ${match.deathsToLose} mạng trước sẽ thua.`} Đánh lính, hạ tướng để kiếm <b>vàng</b>, bấm <b>B</b> mua đồ ở bất cứ đâu. Đứng trong <b>bụi cỏ</b> để núp; ra đòn sẽ bị lộ. Trụ pha lê ưu tiên bắn lính, nhưng sẽ bắn bạn nếu bạn đánh tướng địch trong tầm trụ!</i>`
+    ? `🏆 <i>${IS_TEAM ? `Đội nào chết đủ ${match.deathsToLose} mạng (cộng cả 2 tướng) trước sẽ thua. Đi cùng đồng đội, đánh hội đồng một kẻ địch!` : `Ai chết ${match.deathsToLose} mạng trước sẽ thua.`} Đánh lính, hạ tướng để kiếm <b>vàng</b>, bấm <b>B</b> mua đồ ở bất cứ đâu. Đứng trong <b>bụi cỏ</b> để núp; ra đòn sẽ bị lộ. Trụ pha lê ưu tiên bắn lính, nhưng sẽ bắn bạn nếu bạn đánh tướng địch trong tầm trụ!</i>`
     : '💡 <i>Hình nhân sẽ đánh trả khi bạn đứng gần (vòng đỏ). Lướt ra khỏi vòng, hoặc dùng X/C khống chế để ngắt đòn! Sẵn sàng thì bấm <b>VÀO TRẬN</b> để chọn tướng.</i>';
 }
 window.addEventListener('keydown', (e) => {
@@ -1352,11 +1443,11 @@ function endMatch() {
   let reward = null, total = getRuby(), ev = null;
   if (!matchRewarded) {
     matchRewarded = true;
-    reward = rubyReward({ online: IS_ONLINE, diff: DIFF_ID, win });
+    reward = rubyReward({ online: VS_PLAYER, diff: DIFF_ID, win });
     addRuby(reward.amount);
     // Sự kiện Ngục Linh Hồn: tiến độ nhiệm vụ + quà (Ruby của phòng giam cộng thẳng vào ví)
     ev = recordMatch({
-      win, online: IS_ONLINE, diff: DIFF_ID, champ: CHAMP_ID,
+      win, online: VS_PLAYER, diff: DIFF_ID, champ: CHAMP_ID,
       kills: match.deaths[OPP] || 0, deaths: match.deaths[ME] || 0,
       champDamage: Math.round(matchStats.champDamage), towers: matchStats.towers, items: character.items?.length ?? 0
     });
@@ -1408,6 +1499,8 @@ function showNetOverlay(title, sub, lobbyBtn = true) {
 function hideNetOverlay() { netOverlay?.classList.remove('show'); }
 $('no-lobby')?.addEventListener('click', () => { matchNet?.close(); gotoMode('lobby'); });
 
+// Chuỗi "ô:tướng" để 2 máy so khớp đội hình
+const slotIds = () => Object.entries(onlineChamps || {}).map(([k, c]) => `${k}:${c.championId}`).join(',');
 let matchNet = null;
 let onlineStarted = false;   // chủ phòng: khách đã vào -> bắt đầu tính trận
 if (IS_ONLINE) {
@@ -1422,12 +1515,12 @@ if (IS_ONLINE) {
     if (IS_HOST) {
       hostSync = new HostSync({
         world, match, spawner, towers, healthPacks, projectiles, vfx,
-        champs: { blue: character, red: enemy },
+        champs: onlineChamps, remote: remoteChamp,
         send: (m) => matchNet.send(m),
         backlog: () => matchNet.backlog
       });
       showNetOverlay(`Phòng ${ROOM}`, 'Đang chờ bạn của bạn vào trận...', true);
-      const remoteName = enemy.name;
+      const remoteName = remoteChamp.name;
       matchNet.onConnected = () => {
         hideNetOverlay();
         if (!onlineStarted) {
@@ -1437,16 +1530,17 @@ if (IS_ONLINE) {
         } else if (bot && !match.isOver) {
           // Khách vào lại giữa trận (tải lại trang / rớt mạng): bot trả quyền điều khiển
           bot = null;
-          enemy.name = remoteName;
+          remoteChamp.name = remoteName;
           hostSync.resume();
           showAnnounce('BẠN CỦA BẠN ĐÃ QUAY LẠI!', '#6dff9e');
         }
       };
       matchNet.onMessage = (msg) => {
         if (msg.t === 'hello') {
-          // Kiểm tra 2 máy dựng cùng cặp tướng
-          if (msg.me !== enemy.championId || msg.opp !== character.championId) {
-            console.error('Lệch tướng giữa 2 máy', msg, enemy.championId, character.championId);
+          // Kiểm tra 2 máy dựng cùng bộ tướng ở cùng ô
+          const ids = slotIds();
+          if (msg.me !== remoteChamp.championId || msg.opp !== character.championId || (msg.ids && msg.ids !== ids)) {
+            console.error('Lệch tướng giữa 2 máy', msg, ids);
             showNetOverlay('Lỗi vào trận', 'Tướng ở 2 máy không khớp. Về sảnh và tạo phòng lại.', true);
             matchNet.send({ t: 'mismatch' });
           }
@@ -1458,8 +1552,9 @@ if (IS_ONLINE) {
         if (match.isOver) return;
         // Khách thoát giữa trận: bot tiếp quản tướng đối thủ để chơi tiếp
         hostSync.enabled = false;
-        bot = new BotController(enemy, world, DIFF_ID);
-        enemy.name = `${CHAMPIONS[enemy.championId].name} (Bot ${BOT_DIFFICULTY[DIFF_ID].label})`;
+        bot = new BotController(remoteChamp, world, DIFF_ID);
+        if (remoteChamp.netSlot) bot.laneSide = remoteChamp.netSlot[1] === '0' ? -1 : 1;
+        remoteChamp.name = `${CHAMPIONS[remoteChamp.championId].name} (Bot ${BOT_DIFFICULTY[DIFF_ID].label})`;
         onlineStarted = true;
         input.enabled = true;
         hideNetOverlay();
@@ -1470,7 +1565,7 @@ if (IS_ONLINE) {
       matchNet.reopen(ROOM);
     } else {
       guestSync = new GuestSync({
-        world, scene, champs: { blue: enemy, red: character }, me: character,
+        world, scene, champs: onlineChamps, me: character,
         towers, healthPacks, projectiles, vfx, camera: mobaCam,
         send: (m) => matchNet.send(m)
       });
@@ -1484,7 +1579,7 @@ if (IS_ONLINE) {
           showHeal(gs.unitById(ev.tg), ev.amt);
         } else if (ev.e === 'death') {
           const u = gs.unitById(ev.id);
-          announceDeath(ev.team, ev.ch, u?.position);
+          announceDeath(ev.team, ev.ch, u?.position, u);
         } else if (ev.e === 'over') {
           // Tỉ số cuối lấy từ sự kiện (mạng cuối cùng chưa kịp có trong ảnh chụp nào)
           if (ev.de) match.deaths = { ...ev.de };
@@ -1494,7 +1589,9 @@ if (IS_ONLINE) {
           endMatch();
         }
       };
-      matchNet.onConnected = () => matchNet.send({ t: 'hello', me: character.championId, opp: enemy.championId });
+      // opp: tướng của chủ phòng (ô b0 / blue)
+      const hostChamp = onlineChamps.b0 ?? onlineChamps.blue;
+      matchNet.onConnected = () => matchNet.send({ t: 'hello', me: character.championId, opp: hostChamp.championId, ids: slotIds() });
       matchNet.onMessage = (msg) => {
         if (msg.t === 'mismatch') { input.enabled = false; showNetOverlay('Lỗi vào trận', 'Tướng ở 2 máy không khớp. Về sảnh và tạo phòng lại.', true); return; }
         guestSync.handle(msg);
@@ -1688,9 +1785,9 @@ function simulate(dt) {
     // Cập nhật các đơn vị
     character.update(dt, vfx, world, mobaCam);
     if (IS_MATCH) {
-      if (teamBots.length) for (const b of teamBots) b.update(dt, vfx); // 2v2: đồng đội + 2 địch
-      else if (bot) bot.update(dt, vfx);
-      else hostSync?.applyRemoteInput(dt); // chủ phòng: tướng đối thủ đi theo thao tác của khách
+      for (const b of teamBots) b.update(dt, vfx); // 2v2: các bot (đồng đội / địch)
+      if (bot) bot.update(dt, vfx);
+      else hostSync?.applyRemoteInput(dt); // chủ phòng: tướng của khách đi theo thao tác của khách
       for (const c of others) c.update(dt, vfx, world, null);
       for (const t of towers) t.update(dt, world, projectiles, character);
       spawner.update(dt, projectiles);

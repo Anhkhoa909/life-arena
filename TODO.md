@@ -41,8 +41,8 @@ Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi). *
 - Điều kiện thắng: chết đủ số mạng (có thể 7 → ~10 mạng cho cả đội).
 - Bước 1 + 2 (bạn + bot vs 2 bot): xong 28/11 (`?mode=2v2`, đội 12 mạng).
 - [ ] Chơi thử 2v2 thật: bot đồng đội đi theo / hỗ trợ có hợp lý không; 12 mạng có dài / ngắn quá không.
-- [ ] Qua mạng vẫn giả định 1 tướng/phe: `HostSync`/`GuestSync` chỉ có `blue`/`red` (cần sửa trước Bước 3).
-- [ ] Bước 3: qua mạng 2 máy – hai bạn cùng phe vs 2 bot, hoặc mỗi bạn kèm 1 bot.
+- Bước 3 (qua mạng 2 máy): xong 28/11 – bảng phòng có "Kiểu trận": 1v1 / 2v2 Cùng phe / 2v2 Đối đầu.
+- [ ] Thử thật 2v2 qua mạng 2 nhà: chủ phòng chạy 2 bot + cả trận → máy chủ phòng yếu có giật không.
 - [ ] Bước 4: phòng 4 người thật (chủ phòng gửi cho 3 khách) – chỉ khi nhóm đủ người chơi thường xuyên.
 - Sau khi có 2v2: tướng hỗ trợ (hồi máu, khiên) mới có giá trị; có thể mở lại hệ thống lên cấp.
 
