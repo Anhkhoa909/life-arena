@@ -292,5 +292,9 @@
 - Người dùng: hết nộ nhanh. Nguyên nhân: nộ tụt sau 4s không đánh trúng, mà X hồi 6s -> chờ chiêu là tụt. Sửa: tụt sau **8s**, **4/giây** (trước 8/giây).
 - Sim bot Thường 67% -> 73% (bot hoá rồng thường hơn); để người dùng chơi thử trước rồi mới bù. `test_skills` 804/804.
 
+### 87. Hắc Giông: rồng 5s -> 8s
+- Người dùng: tăng thời gian rồng. Rồng **8s** (sim 84%) -> bù bằng phòng thủ: nhận 75% -> **90%** sát thương, hồi khi hoá 15% -> **10%** máu (không đụng tích nộ / chiêu rồng) -> sim ~**76%**.
+- `test_online` chờ hết rồng theo thời gian thật (trước cố định 6s). `test_skills` 804/804, `test_online` 92/92.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

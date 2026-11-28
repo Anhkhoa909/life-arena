@@ -950,14 +950,14 @@ export const AXOLOTL_SKILLS = {
     cooldown: 8.0,
     manaCost: 0,
     rageNeeded: 100,
-    duration: 5.0,          // 6 -> 5 (sim 76%)
+    duration: 8.0,          // 6 -> 5 -> 8 (người dùng: tăng thời gian rồng)
     scale: 1.75,            // to gấp ~2
     hitRadius: 1.9,         // to hơn -> dễ bị đánh trúng hơn (công bằng)
     roarRadius: 6.0,
     roarDamage: 300,
     roarKnockback: 16.0,
-    heal: 0.15,             // hồi 15% máu tối đa khi hoá rồng (25 -> 15)
-    damageTaken: 0.75,      // dạng rồng nhận 75% sát thương
+    heal: 0.1,              // hồi 10% máu tối đa khi hoá rồng (25 -> 15 -> 10: bù rồng 8s)
+    damageTaken: 0.9,       // dạng rồng nhận 90% sát thương (0.75 -> 0.9: bù rồng 8s)
     damageBonus: 1.0        // dạng rồng: không nhân thêm (chiêu rồng đã đau sẵn)
   },
 

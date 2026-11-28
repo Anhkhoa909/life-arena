@@ -571,7 +571,7 @@ console.log('\n[Mạng] Hắc Giông hoá rồng');
   let sweepSeen = false;
   for (let i = 0; i < 10; i++) { L.step(1); if (gc.sweep) sweepSeen = true; }
   check('khách diễn lại Long Vĩ (không phải Xoáy Vĩ)', sweepSeen && !gc.xDash);
-  L.step(30 * 6);
+  L.step(Math.ceil(30 * (hc.dragonTimer + 0.5))); // chờ hết thời gian rồng (theo số liệu hiện tại)
   check('hết giờ: khách về dạng thường', !gc.isDragon && gc.dragonParts.every(p => !p.visible) && gc.kit.M1.reach === hc.kit.M1.reach);
 }
 
