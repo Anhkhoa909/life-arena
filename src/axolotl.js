@@ -17,8 +17,9 @@ import { circleHazard } from './hazards.js';
 // ========================================================
 
 const AXO_PALETTES = {
-  blue: { torso: 0x17171d, legs: 0x101015, accent: 0x3fa9ff, accentEmissive: 0x0a2a55, skin: 0x1d1d26 },
-  red: { torso: 0x17171d, legs: 0x101015, accent: 0xff3b3b, accentEmissive: 0x550a0a, skin: 0x1d1d26 }
+  // Không dùng màu phe trên người (người dùng): 2 phe như nhau, phe nhận ra qua thanh máu
+  blue: { torso: 0x17171d, legs: 0x101015, accent: 0x5c1420, accentEmissive: 0x000000, skin: 0x1d1d26 },
+  red: { torso: 0x17171d, legs: 0x101015, accent: 0x5c1420, accentEmissive: 0x000000, skin: 0x1d1d26 }
 };
 
 const BLOOD = 0xff2a44;      // gợn sóng / mắt đỏ
@@ -94,11 +95,10 @@ export class BlackAxolotl extends RobloxCharacter {
     super.buildModel();
     const P = this.palette;
     const skinMat = stdMat(this, P.skin, { roughness: 0.3, metalness: 0.15 });
-    const bellyMat = stdMat(this, 0xb3122c, { roughness: 0.45, emissive: 0x2a0308 }); // ngực + bụng đỏ (người dùng)
+    const bellyMat = stdMat(this, 0x5c1420, { roughness: 0.65 }); // ngực + bụng đỏ sẫm (người dùng: đỏ tươi quá chói)
     const gillMat = stdMat(this, 0x5a0a18, { roughness: 0.4, emissive: 0x3a0510 });
     const gillTipMat = new THREE.MeshStandardMaterial({ color: BLOOD, emissive: BLOOD, emissiveIntensity: 0.7 });
     const finMat = stdMat(this, 0x24222c, { roughness: 0.4 });
-    const bandMat = stdMat(this, P.accent, { emissive: P.accentEmissive, roughness: 0.3 });
     this.materials.push(gillTipMat);
 
     // Đầu bè ngang của kỳ giông (phủ lên đầu vuông), mắt đỏ phát sáng, không có miệng (người dùng)
@@ -129,10 +129,9 @@ export class BlackAxolotl extends RobloxCharacter {
       }
     }
 
-    // Thân đen, ngực + bụng đỏ (phủ gần hết mặt trước thân), vệt đỏ dọc sống lưng, dải màu phe ở cổ tay
-    box(this.torso, bellyMat, 1.6, 1.9, 0.06, 0, -0.03, 0.52);
+    // Thân đen, ngực + bụng đỏ sẫm, vệt đỏ dọc sống lưng (không có dải màu phe - người dùng không muốn chỗ xanh trên người)
+    box(this.torso, bellyMat, 1.4, 1.75, 0.06, 0, -0.05, 0.52);
     for (let i = 0; i < 4; i++) box(this.torso, gillTipMat, 0.16, 0.16, 0.1, 0, 0.75 - i * 0.45, -0.53);
-    for (const arm of [this.leftArm, this.rightArm]) box(arm, bandMat, 1.08, 0.18, 1.08, 0, -0.45, 0);
     addBoots(this, finMat);
 
     // Đuôi: các đốt nhỏ dần + vây lưng mỏng viền đỏ (đong đưa trong updateAnimations)
