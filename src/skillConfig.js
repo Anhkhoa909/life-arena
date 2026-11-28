@@ -906,7 +906,9 @@ export const SHADOW_STATS = {
 
 // ========================================================
 // TƯỚNG 11: HẮC GIÔNG · MẶC TRIỀU HUYẾT NHÃN - kỳ giông (axolotl) đen mắt đỏ (ý tưởng & chiêu 1 của người dùng, 29/11/2026)
-// Người dùng chọn: Z lặn lâu hơn / chậm hơn (2s, x2.5) · X "lao lên xoáy vòng vòng lớn" · C Huyết Triều · nội tại tái sinh khi lặn.
+// Người dùng chọn: Z lặn lâu hơn / chậm hơn (2s, x2.5) · X "lao lên xoáy vòng vòng lớn" · nội tại tái sinh khi lặn.
+// 29/11 làm lại (người dùng: "đánh không đau, đồ hoạ chiêu hơi xấu, chưa có combo") -> hướng HOÁ HUYẾT LONG:
+// đánh nhau tích NỘ, đầy nộ thì C biến thành rồng kỳ giông khổng lồ 6s, Z / X đổi thành chiêu rồng (Long Độn / Long Vĩ).
 // ========================================================
 export const AXOLOTL_SKILLS = {
   // CHIÊU 1: LẶN MỰC - chìm xuống đất: không bị chọn làm mục tiêu / không nhận sát thương, chạy nhanh,
@@ -942,17 +944,63 @@ export const AXOLOTL_SKILLS = {
     spinSpeedFactor: 0.75   // vừa xoáy vừa đi, tốc chạy x0.75
   },
 
-  // CHIÊU CUỐI: HUYẾT TRIỀU - vùng đất hoá xoáy nước đỏ kéo dần kẻ địch vào tâm, rồi kỳ giông khổng lồ ngoi lên đớp
+  // CHIÊU CUỐI: HOÁ HUYẾT LONG - cần ĐẦY NỘ. Gầm lên (sát thương + hất văng quanh người), hoá rồng kỳ giông khổng lồ:
+  // to gấp đôi, hồi máu, giảm sát thương nhận, đánh thường xa & đau hơn, Z / X thành chiêu rồng hồi nhanh.
   C: {
     cooldown: 8.0,
-    manaCost: 100,
-    range: 12.0,
-    radius: 6.0,
-    pullTime: 1.5,
-    pullSpeed: 7.0,         // kẻ địch trong xoáy bị kéo vào tâm (m/giây) - 4.5 -> 7: 4.5 chậm hơn hẳn tốc đi bộ 9.5, đi ra dễ
-    damage: 800,            // 600 -> 700 -> 800
-    knockup: 14.0,
-    stun: 0.8
+    manaCost: 0,
+    rageNeeded: 100,
+    duration: 5.0,          // 6 -> 5 (sim 76%)
+    scale: 1.75,            // to gấp ~2
+    hitRadius: 1.9,         // to hơn -> dễ bị đánh trúng hơn (công bằng)
+    roarRadius: 6.0,
+    roarDamage: 300,
+    roarKnockback: 16.0,
+    heal: 0.15,             // hồi 15% máu tối đa khi hoá rồng (25 -> 15)
+    damageTaken: 0.75,      // dạng rồng nhận 75% sát thương
+    damageBonus: 1.0        // dạng rồng: không nhân thêm (chiêu rồng đã đau sẵn)
+  },
+
+  // NỘ (thanh ở góc ô C): đánh nhau tích nộ, đầy thì dùng được C
+  RAGE: {
+    max: 100,
+    perBasic: 6,            // đánh thường trúng tướng (8 -> 6: hoá rồng quá thường xuyên, sim 76%)
+    perSkillHit: 15,        // chiêu trúng tướng (mỗi lần trúng) (20 -> 15)
+    perHitTaken: 3,         // bị tướng địch đánh trúng (4 -> 3)
+    decayDelay: 4.0,        // không đánh nhau bấy lâu thì nộ tụt dần
+    decayPerSecond: 8
+  },
+
+  // DẠNG RỒNG - Z: LONG ĐỘN - lặn ngầm lao thẳng, xé đất trồi lên dọc đường: mọi kẻ địch trên đường bị hất tung
+  DRAGON_Z: {
+    cooldown: 3.0,
+    manaCost: 25,
+    distance: 12.0,
+    travelTime: 0.35,
+    width: 3.2,
+    damage: 380,
+    knockup: 13.0,
+    stun: 0.7
+  },
+
+  // DẠNG RỒNG - X: LONG VĨ - quật đuôi một vòng lớn: sát thương + đẩy văng + làm chậm
+  DRAGON_X: {
+    cooldown: 3.0,
+    manaCost: 25,
+    radius: 8.0,
+    sweepTime: 0.3,
+    damage: 450,
+    knockback: 18.0,
+    slow: 0.4,
+    slowDuration: 1.5
+  },
+
+  // DẠNG RỒNG - đánh thường: vồ cắn tầm xa hơn
+  DRAGON_M1: {
+    reach: 5.8,
+    interval: 0.55,
+    damage: 240,
+    finisherDamage: 360
   },
 
   // ĐÁNH THƯỜNG (M1): quật đuôi / táp
@@ -1252,14 +1300,30 @@ export const CHAMPIONS = {
     id: 'axolotl',
     name: 'Hắc Giông',
     title: 'Mặc Triều Huyết Nhãn',
-    role: 'Đấu sĩ · lặn đất, xoáy vòng, tái sinh',
+    role: 'Đấu sĩ · lặn đất, tích nộ hoá rồng',
     color: '#e8304f',
     kit: AXOLOTL_SKILLS,
-    basic: { name: 'Huyết Vĩ', desc: `Quật đuôi cận chiến. Nội tại Tái Sinh: đang lặn hoặc đứng trên vệt mực của mình thì hồi ${Math.round(AXOLOTL_SKILLS.PASSIVE.regenPerSecond * 100)}% máu mỗi giây` },
+    basic: { name: 'Huyết Vĩ', desc: `Quật đuôi cận chiến. Nội tại Tái Sinh: đang lặn hoặc đứng trên vệt mực của mình thì hồi ${Math.round(AXOLOTL_SKILLS.PASSIVE.regenPerSecond * 100)}% máu mỗi giây. NỘ: đánh trúng +${AXOLOTL_SKILLS.RAGE.perBasic}, chiêu trúng +${AXOLOTL_SKILLS.RAGE.perSkillHit} - đầy ${AXOLOTL_SKILLS.RAGE.max} thì hoá rồng (C)` },
     skills: {
-      Z: { name: 'Lặn Mực', desc: `Lặn xuống đất ${AXOLOTL_SKILLS.Z.duration}s: không bị chọn làm mục tiêu, chạy nhanh x${AXOLOTL_SKILLS.Z.speedMultiplier}, để lại vệt mực làm chậm kẻ địch ${Math.round(AXOLOTL_SKILLS.Z.inkSlow * 100)}%. Trồi lên tạo gợn sóng đỏ ${AXOLOTL_SKILLS.Z.surfaceDamage} sát thương, hất nhẹ`, indicator: { type: 'circle', radius: AXOLOTL_SKILLS.Z.surfaceRadius } },
-      X: { name: 'Xoáy Vĩ Huyết Luân', desc: `Lao lên ${AXOLOTL_SKILLS.X.dashDistance}m rồi xoáy vòng lớn ${AXOLOTL_SKILLS.X.spinTime}s (bán kính ${AXOLOTL_SKILLS.X.radius}m, vẫn đi được): ${AXOLOTL_SKILLS.X.ticks} nhịp, mỗi nhịp ${AXOLOTL_SKILLS.X.damagePerTick} sát thương + làm chậm ${Math.round(AXOLOTL_SKILLS.X.tickSlow * 100)}%. Đang lặn thì trồi lên ngay rồi lao`, indicator: { type: 'dashArea', dash: AXOLOTL_SKILLS.X.dashDistance, length: AXOLOTL_SKILLS.X.radius, angle: Math.PI * 2 } },
-      C: { name: 'Huyết Triều', desc: `Biến vùng đất bán kính ${AXOLOTL_SKILLS.C.radius}m thành xoáy nước đỏ ${AXOLOTL_SKILLS.C.pullTime}s kéo dần kẻ địch vào tâm, rồi kỳ giông khổng lồ ngoi lên đớp: ${AXOLOTL_SKILLS.C.damage} sát thương, hất tung`, indicator: { type: 'point', range: AXOLOTL_SKILLS.C.range, radius: AXOLOTL_SKILLS.C.radius } }
+      Z: {
+        name: 'Lặn Mực',
+        desc: `Lặn xuống đất ${AXOLOTL_SKILLS.Z.duration}s: không bị chọn làm mục tiêu, chạy nhanh x${AXOLOTL_SKILLS.Z.speedMultiplier}, để lại vệt mực làm chậm kẻ địch ${Math.round(AXOLOTL_SKILLS.Z.inkSlow * 100)}%. Trồi lên phun cột mực: ${AXOLOTL_SKILLS.Z.surfaceDamage} sát thương, hất tung. 🐉 Rồng: Long Độn - lao ngầm ${AXOLOTL_SKILLS.DRAGON_Z.distance}m xé đất, ${AXOLOTL_SKILLS.DRAGON_Z.damage} sát thương + hất tung mọi kẻ trên đường`,
+        indicator: { type: 'circle', radius: AXOLOTL_SKILLS.Z.surfaceRadius },
+        recastName: 'Long Độn',
+        recastIndicator: { type: 'line', length: AXOLOTL_SKILLS.DRAGON_Z.distance, width: AXOLOTL_SKILLS.DRAGON_Z.width }
+      },
+      X: {
+        name: 'Xoáy Vĩ Huyết Luân',
+        desc: `Lao lên ${AXOLOTL_SKILLS.X.dashDistance}m rồi xoáy lưỡi mực ${AXOLOTL_SKILLS.X.spinTime}s (bán kính ${AXOLOTL_SKILLS.X.radius}m, vẫn đi được): ${AXOLOTL_SKILLS.X.ticks} nhịp x ${AXOLOTL_SKILLS.X.damagePerTick} + chậm ${Math.round(AXOLOTL_SKILLS.X.tickSlow * 100)}%. Đang lặn thì trồi lên ngay rồi lao. 🐉 Rồng: Long Vĩ - quật đuôi vòng ${AXOLOTL_SKILLS.DRAGON_X.radius}m, ${AXOLOTL_SKILLS.DRAGON_X.damage} sát thương, đẩy văng`,
+        indicator: { type: 'dashArea', dash: AXOLOTL_SKILLS.X.dashDistance, length: AXOLOTL_SKILLS.X.radius, angle: Math.PI * 2 },
+        recastName: 'Long Vĩ',
+        recastIndicator: { type: 'circle', radius: AXOLOTL_SKILLS.DRAGON_X.radius }
+      },
+      C: {
+        name: 'Hóa Huyết Long',
+        desc: `Cần đầy NỘ (đánh nhau tích nộ). Gầm lên ${AXOLOTL_SKILLS.C.roarDamage} sát thương, hất văng quanh ${AXOLOTL_SKILLS.C.roarRadius}m, hoá rồng kỳ giông khổng lồ ${AXOLOTL_SKILLS.C.duration}s: hồi ${Math.round(AXOLOTL_SKILLS.C.heal * 100)}% máu, nhận ít hơn ${Math.round((1 - AXOLOTL_SKILLS.C.damageTaken) * 100)}% sát thương, Z / X thành Long Độn / Long Vĩ (hồi ${AXOLOTL_SKILLS.DRAGON_Z.cooldown}s), vồ cắn xa & đau hơn`,
+        indicator: { type: 'circle', radius: AXOLOTL_SKILLS.C.roarRadius }
+      }
     }
   }
 };

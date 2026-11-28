@@ -117,7 +117,7 @@ export class UnitBars {
       }
 
       this.tmp.copy(unit.position);
-      this.tmp.y += OFFSETS[entry.kind];
+      this.tmp.y += OFFSETS[entry.kind] + (unit.barLift || 0); // Hắc Giông hoá rồng: to hơn -> thanh máu cao hơn
       this.tmp.project(this.camera);
       if (this.tmp.z > 1 || Math.abs(this.tmp.x) > 1.2 || Math.abs(this.tmp.y) > 1.2) {
         this.setShown(entry, false);

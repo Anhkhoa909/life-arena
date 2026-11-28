@@ -272,5 +272,16 @@
 - Số: Z hồi 7 -> **6s**, gợn sóng 320 -> **380**, choáng khi trồi 0.4 -> **0.6s**; X mỗi nhịp 180 -> **200**; C 700 -> **800**; đánh thường 180/270 -> **200/300**; máu 2900 -> **3000**.
 - Sim (bot Thường): 40% -> ~**65%** (thử 76% với X 230 / C 850 / máu 3100 -> lùi lại). `test_skills` 784/784, `test_online` 88/88.
 
+### 84. Hắc Giông làm lại: hướng HOÁ HUYẾT LONG + làm lại toàn bộ hiệu ứng
+- Người dùng: "đánh không đau, đồ hoạ chiêu hơi xấu, chưa có combo, có thể thay đổi chiêu" -> chọn hướng **Hoá Huyết Long** (bỏ Huyết Triều).
+- **NỘ** (số ở góc ô C): đánh thường trúng tướng +6, mỗi lần chiêu trúng tướng +15, bị tướng đánh +3; 4s không đánh nhau thì tụt. Đầy 100 mới dùng được C.
+- **C – Hoá Huyết Long** (8s): gầm 300 + hất văng quanh 6m, hoá rồng **5s**: to x1.75 (sừng, gai lưng, móng vuốt, gân đỏ), hồi 15% máu, nhận 75% sát thương, chạy x1.1, vồ cắn tầm 5.8 / 240 (360). Ô Z / X đổi tên + vùng ngắm:
+  - **Long Độn** (Z rồng, hồi 3s): lặn ngầm lao 12m (không bị chọn làm mục tiêu), gai đỏ đen xé đất dọc đường, **380** + hất tung mọi kẻ trên đường.
+  - **Long Vĩ** (X rồng, hồi 3s): quật đuôi một vòng 8m, **450** + đẩy văng + chậm 40%.
+- Hiệu ứng mới: trồi lên **phun cột mực** (vỏ đen lõi đỏ) + gai mực; X **lưỡi mực xoáy** (lưỡi liềm viền đỏ) thay vòng tròn; vũng mực loang có ánh bóng; vệt cào mực mỗi đòn đánh; trúng đòn toé mực; hoá rồng có cột xoáy đỏ đen + vòng gai; Long Độn để lại vết nứt đỏ.
+- Giao diện: ô Z đổi tên khi là rồng (`recastName`), ô X hiện năng lượng chiêu rồng (`recastCost`), thanh máu nâng theo thân rồng (`barLift`). Qua mạng: gửi kèm dạng rồng khi tung chiêu (`netCastState`) để khách diễn lại đúng chiêu.
+- Cân bằng (bot Thường): bản đầu 76% -> nộ khó tích hơn, rồng 6 -> 5s, hồi máu 25 -> 15% -> **64%** (dạng thường riêng ~57%).
+- `test_skills` **802/802**, `test_online` **92/92** (4 test mới: khách thấy hoá rồng, Long Độn, Long Vĩ, hết giờ về dạng thường). Edge: chụp từng chiêu, không lỗi JS.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

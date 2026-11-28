@@ -218,7 +218,7 @@ function visuals(c) {
     rush: !!c.rush, dragons: c.dragons?.length || 0,
     fields: c.fields?.length || 0, lotuses: c.lotuses?.length || 0, tides: c.tides?.length || 0,
     form: c.form ?? null,
-    submerged: !!c.isSubmerged, spin: !!c.xDash || (c.spinTimer || 0) > 0
+    submerged: !!c.isSubmerged, spin: !!c.xDash || (c.spinTimer || 0) > 0, dragon: !!c.isDragon
   };
 }
 // Chiêu -> dấu hiệu phải thấy trên con rối phía khách (v: lúc sau, b: ngay trước khi tung)
@@ -240,7 +240,7 @@ const EXPECT = {
   // Ảnh Sát: tốc biến + quạt / vòng phi tiêu (hiệu ứng), đổi dạng trăng
   shadow: { Z: (v, b) => v.effects > b.effects, X: (v, b) => v.effects > b.effects, C: (v, b) => v.form !== b.form },
   // Hắc Giông: lặn xuống đất, lao lên xoáy, xoáy Huyết Triều
-  axolotl: { Z: v => v.submerged, X: v => v.spin, C: v => v.tides > 0 }
+  axolotl: { Z: v => v.submerged, X: v => v.spin, C: v => v.dragon }
 };
 // Bước từng khung hình, đạt nếu thấy dấu hiệu ở bất kỳ khung nào trong `frames` khung
 function seen(L, c, test, before, frames = 12) {
@@ -260,7 +260,7 @@ for (const id of IDS) {
     const bad = [];
     for (const k of ['Z', 'X', 'C']) {
       const hc = L.H.blue;
-      hc.cdZ = hc.cdX = hc.cdC = 0; hc.mana.current = hc.mana.max; hc.castPoseTimer = 0;
+      hc.cdZ = hc.cdX = hc.cdC = 0; hc.mana.current = hc.mana.max; hc.castPoseTimer = 0; if ('rage' in hc) hc.rage = 100; // Hắc Giông: C cần đầy nộ
       if (id === 'archer' && k === 'X') {
         // Cần tên cắm trước khi giật
         for (let i = 0; i < 3; i++) { hc.attackCooldown = 0; hc.isPunching = false; hc.faceTowards(L.H.red.position); hc.punch(null, L.H.world); L.step(10); }
@@ -283,7 +283,7 @@ for (const id of IDS) {
     const bad = [];
     for (const k of ['Z', 'X', 'C']) {
       const hc = L.H.red;
-      hc.cdZ = hc.cdX = hc.cdC = 0; hc.mana.current = hc.mana.max; hc.castPoseTimer = 0;
+      hc.cdZ = hc.cdX = hc.cdC = 0; hc.mana.current = hc.mana.max; hc.castPoseTimer = 0; if ('rage' in hc) hc.rage = 100; // Hắc Giông: C cần đầy nộ
       L.step(2); // khách nhận hồi chiêu = 0
       if (id === 'archer' && k === 'X') {
         for (let i = 0; i < 3; i++) { L.G.red.faceTowards(L.G.blue.position); L.G.red.attackCooldown = 0; L.G.red.punch(); L.step(12); }
@@ -548,6 +548,31 @@ console.log('\n[Mạng] Điều khiển phía khách');
   guest.handleEvent({ e: 'fx', w: 'red', a: 'cast', k: 'X', p: [0, 0], f: 0, o: [0, -MAP.spawnZ], v: {} });
   check('chủ phòng xác nhận: diễn lại chiêu (có cầu phép bay)', G.red.orbs.length > 0);
   check('diễn lại không trừ năng lượng', G.red.mana.current === G.red.mana.max);
+}
+
+// Hắc Giông hoá rồng: khách thấy dạng rồng + diễn lại đúng chiêu rồng (Long Độn / Long Vĩ), hết giờ về dạng thường
+console.log('\n[Mạng] Hắc Giông hoá rồng');
+{
+  const L = link('axolotl', 'brawler');
+  L.place(8, 3);
+  const hc = L.H.blue, gc = L.G.blue;
+  hc.rage = 100; hc.cdC = 0; hc.castPoseTimer = 0;
+  hc.castSkill('C', null, null, L.H.world, null);
+  L.step(8);
+  check('khách thấy hoá rồng (to ra, có phần rồng)', gc.isDragon && gc.dragonParts.every(p => p.visible) && gc.isRecast('Z'));
+  hc.castPoseTimer = 0;
+  hc.castSkill('Z', L.H.red.position.clone(), null, L.H.world, null);
+  let burrowSeen = false;
+  for (let i = 0; i < 10; i++) { L.step(1); if (gc.burrow) burrowSeen = true; }
+  check('khách diễn lại Long Độn (không phải Lặn Mực)', burrowSeen && !gc.isSubmerged);
+  L.step(20);
+  hc.castPoseTimer = 0;
+  hc.castSkill('X', null, null, L.H.world, null);
+  let sweepSeen = false;
+  for (let i = 0; i < 10; i++) { L.step(1); if (gc.sweep) sweepSeen = true; }
+  check('khách diễn lại Long Vĩ (không phải Xoáy Vĩ)', sweepSeen && !gc.xDash);
+  L.step(30 * 6);
+  check('hết giờ: khách về dạng thường', !gc.isDragon && gc.dragonParts.every(p => !p.visible) && gc.kit.M1.reach === hc.kit.M1.reach);
 }
 
 // ---------- 2v2 QUA MẠNG: ô b0 b1 r0 r1 (giống main.js) ----------

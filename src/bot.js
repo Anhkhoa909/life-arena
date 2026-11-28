@@ -839,8 +839,8 @@ export class BotController {
   }
 
   // ---------- HẮC GIÔNG ----------
-  // Lặn (Z) áp sát từ xa -> tới sát đối thủ thì X trồi lên lao xoáy (gợn sóng hất + 3 nhịp xoáy);
-  // đối thủ đang bị hất / khống chế hoặc đứng sát thì C Huyết Triều (kéo vào tâm rồi đớp).
+  // Dạng thường: lặn (Z) áp sát -> tới sát thì X trồi lên lao xoáy; đánh nhau tích nộ.
+  // Đầy nộ + đối thủ ở gần: C hoá rồng. Dạng rồng: Long Độn (Z) xé đất từ xa, Long Vĩ (X) khi đứng sát.
   fightAxolotl(opp, dist, vfx) {
     const c = this.champ;
     const cfg = this.cfg;
@@ -855,13 +855,19 @@ export class BotController {
       if (c.isSubmerged) {
         // Đang lặn: tới sát thì trồi lên lao xoáy (combo Z -> X)
         if (dist <= 3.5 && c.canCast('X')) cast = this.cast('X', aim, vfx);
-      } else if (c.canCast('C') && dist <= K.C.range && (opp.isControlled || dist <= 3 || (opp.health.ratio < 0.3 && dist <= 6))) {
-        if (this.willCast(opp.isControlled ? cfg.comboChance + 0.3 : cfg.skillChance)) cast = this.cast('C', opp.isControlled ? opp.position.clone() : this.leadAim(opp, 8), vfx);
+      } else if (c.isDragon) {
+        if (c.canCast('X') && dist <= K.DRAGON_X.radius - 0.8) {
+          cast = this.cast('X', null, vfx);
+        } else if (c.canCast('Z') && dist >= 3 && dist <= K.DRAGON_Z.distance) {
+          if (this.willCast(cfg.comboChance + 0.3)) cast = this.cast('Z', this.leadAim(opp, 34), vfx);
+        }
+      } else if (c.canCast('C') && dist <= K.C.roarRadius + 1) {
+        if (this.willCast(cfg.comboChance + 0.3)) cast = this.cast('C', null, vfx);
       } else if (c.canCast('Z') && dist >= 6 && dist <= 22 && c.health.ratio > 0.3 &&
           (!this.underEnemyTower(opp.position) || (cfg.canDive && opp.health.ratio < 0.3))) {
         if (this.willCast()) cast = this.cast('Z', null, vfx);
       } else if (c.canCast('Z') && dist <= 4 && (c.health.ratio < 0.7 || !c.canCast('X'))) {
-        // Đánh sát người: lặn né đòn + hồi máu, trồi lên ngay cạnh hất tung (rồi X / C)
+        // Đánh sát người: lặn né đòn + hồi máu, trồi lên ngay cạnh hất tung (rồi X)
         if (this.willCast()) cast = this.cast('Z', null, vfx);
       } else if (c.canCast('X') && dist <= K.X.dashDistance + K.X.radius - 1.5) {
         if (this.willCast()) cast = this.cast('X', aim, vfx);

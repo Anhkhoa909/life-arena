@@ -3692,22 +3692,84 @@ console.log('\n[Hắc Giông] X - Xoáy Vĩ Huyết Luân / C - Huyết Triều'
   check('X khi lặn: trồi lên ngay + gợn sóng', !ax.isSubmerged && Math.abs(lostA(foe) - HGZ.surfaceDamage) < 6, `(mất ${lostA(foe).toFixed(0)})`);
 }
 {
+  // NỘ: đánh thường / chiêu trúng tướng tích nộ, chưa đầy thì C bị khoá
   const { world, ax, foe } = axoArena();
-  foe.position.set(4, 0, -10);
-  check('tung Huyết Triều', ax.castSkill('C', new THREE.Vector3(0, 0, -30), null, world, null));
-  check('ngắm quá tầm: vẫn đặt trong tầm', ax.tides[0] && horizontalDistance(ax.tides[0].center, ax.position) <= HGC.range + 1e-6);
-  ax.tides[0].center.set(0, 0, -10);
-  const d0 = horizontalDistance(foe.position, ax.tides[0].center);
-  runVamp(world, [ax, foe], HGC.pullTime * 0.5);
-  const d1 = horizontalDistance(foe.position, ax.tides[0].center);
-  check('xoáy kéo dần kẻ địch vào tâm', d1 < d0 - 2, `(${d0.toFixed(1)} -> ${d1.toFixed(1)})`);
-  check('chưa đớp thì chưa mất máu', lostA(foe) === 0);
-  check('bot né được (vùng nguy hiểm)', ax.dodgeHazards().length === 1);
+  const R = AXOLOTL_SKILLS.RAGE;
+  check('mới vào: chưa có nộ, C bị khoá', ax.rage === 0 && ax.isSkillBlocked('C') && !ax.canCast('C'));
+  foe.position.set(0, 0, -2.5);
+  ax.attackCooldown = 0; ax.faceTowards(foe.position);
+  ax.punch(null, world);
+  check(`đánh thường trúng tướng +${R.perBasic} nộ`, ax.rage === R.perBasic, `(${ax.rage})`);
+  foe.position.set(0, 0, -9);
+  ax.castSkill('X', new THREE.Vector3(0, 0, -20), null, world, null);
+  runVamp(world, [ax, foe], HGX.dashTime + HGX.spinTime + 0.1);
+  check(`chiêu trúng +${R.perSkillHit} nộ mỗi lần`, ax.rage === Math.min(R.max, R.perBasic + HGX.ticks * R.perSkillHit), `(${ax.rage})`);
+  check('ô C hiện số nộ', ax.stackSlot === 'C' && ax.stackCount === Math.floor(ax.rage));
+  ax.rage = 50;
+  foe.position.set(60, 0, 0);
+  runVamp(world, [ax], R.decayDelay + 1);
+  check('không đánh nhau một lúc thì nộ tụt', ax.rage < 50 && ax.rage > 0, `(${ax.rage.toFixed(1)})`);
+}
+{
+  // C: HOÁ HUYẾT LONG
+  const { world, ax, foe } = axoArena();
+  ax.rage = HGC.rageNeeded;
+  ax.health.current = 1500;
+  foe.position.set(0, 0, -4);
+  check('đầy nộ: hoá rồng', ax.canCast('C') && ax.castSkill('C', null, null, world, null) && ax.isDragon);
+  check('hoá rồng: hết nộ, hồi máu', ax.rage === 0 && ax.health.current >= 1500 + ax.health.max * HGC.heal - 1);
+  check(`gầm: -${HGC.roarDamage} quanh người, hất văng`, Math.abs(lostA(foe) - HGC.roarDamage) < 6 && foe.status.isControlled, `(mất ${lostA(foe).toFixed(0)})`);
+  check('rồng: Z / X thành chiêu rồng (đổi tên ô)', ax.isRecast('Z') && ax.isRecast('X') && ax.cdZMax === AXOLOTL_SKILLS.DRAGON_Z.cooldown);
+  check('rồng: to hơn -> dễ trúng hơn', ax.hitRadius === HGC.hitRadius);
+  const before = ax.health.current;
+  ax.takeDamage(400, 'skill', foe);
+  check(`rồng: nhận ${HGC.damageTaken * 100}% sát thương`, Math.abs(before - ax.health.current - 400 * HGC.damageTaken) < 1, `(mất ${(before - ax.health.current).toFixed(0)})`);
+  check('rồng: không dùng lại C', !ax.canCast('C'));
+  check('rồng: đánh thường xa hơn', ax.kit.M1.reach === AXOLOTL_SKILLS.DRAGON_M1.reach);
+  runVamp(world, [ax], HGC.duration + 0.1);
+  check(`hết ${HGC.duration}s: về dạng thường`, !ax.isDragon && !ax.isRecast('Z') && ax.kit.M1.reach === AXOLOTL_SKILLS.M1.reach && ax.hitRadius === CHAMPION.hitRadius && ax.cdZMax === HGZ.cooldown);
+}
+{
+  // RỒNG Z: LONG ĐỘN - lao ngầm xé đất, hất tung mọi kẻ trên đường
+  const { world, ax, foe } = axoArena();
+  const DZ = AXOLOTL_SKILLS.DRAGON_Z;
+  ax.rage = HGC.rageNeeded;
+  ax.castSkill('C', null, null, world, null);
+  ax.castPoseTimer = 0;
+  foe.position.set(0.8, 0, -7);
+  check('Long Độn', ax.castSkill('Z', new THREE.Vector3(0, 0, -30), null, world, null) && !!ax.burrow);
+  check('đang lao ngầm: không bị chọn làm mục tiêu', ax.isUntargetable && !world.enemiesOf('red').includes(ax));
   let controlled = false;
-  runVamp(world, [ax, foe], HGC.pullTime * 0.5 + 0.1, () => { if (foe.status.isControlled) controlled = true; });
-  check(`kỳ giông đớp -${HGC.damage}, hất tung`, Math.abs(lostA(foe) - HGC.damage) < 6 && controlled, `(mất ${lostA(foe).toFixed(0)})`);
-  runVamp(world, [ax, foe], 1);
-  check('xoáy tan', ax.tides.length === 0);
+  runVamp(world, [ax, foe], DZ.travelTime + 0.05, () => { if (foe.status.isControlled) controlled = true; });
+  check(`lao tới ~${DZ.distance}m`, Math.abs(ax.position.z + DZ.distance) < 0.4, `(z ${ax.position.z.toFixed(2)})`);
+  check(`xé đất: -${DZ.damage}, hất tung`, Math.abs(lostA(foe) - DZ.damage) < 6 && controlled, `(mất ${lostA(foe).toFixed(0)})`);
+  check(`hồi chiêu rồng ${DZ.cooldown}s`, Math.abs(ax.cdZ - DZ.cooldown + DZ.travelTime + 0.05) < 0.1, `(${ax.cdZ.toFixed(2)})`);
+}
+{
+  // RỒNG X: LONG VĨ - quật đuôi một vòng, trúng cả kẻ đứng sau lưng
+  const { scene, world, ax, foe } = axoArena();
+  const DX = AXOLOTL_SKILLS.DRAGON_X;
+  const foe2 = world.add(new RobloxCharacter(scene, { team: 'red', spawnPoint: new THREE.Vector3(0, 0, 5) }));
+  foe2.position.set(0, 0, 5);
+  ax.rage = HGC.rageNeeded;
+  ax.castSkill('C', null, null, world, null);
+  foe.position.set(0, 0, -6); foe.health.current = foe.health.max; // (gầm đã đẩy văng -> đặt lại)
+  foe2.position.set(0, 0, 5); foe2.health.current = foe2.health.max;
+  ax.castPoseTimer = 0;
+  check('Long Vĩ', ax.castSkill('X', null, null, world, null) && !!ax.sweep);
+  runVamp(world, [ax, foe, foe2], DX.sweepTime + 0.3);
+  check(`quật đuôi vòng ${DX.radius}m: trúng cả trước mặt lẫn sau lưng -${DX.damage}`, Math.abs(lostA(foe) - DX.damage) < 6 && Math.abs(lostA(foe2) - DX.damage) < 6, `(${lostA(foe).toFixed(0)} / ${lostA(foe2).toFixed(0)})`);
+  check('đẩy văng + làm chậm', horizontalDistance(foe.position, ax.position) > 6.5 && (foe.isSlowed || foe2.isSlowed));
+  check('vệt quét tan', !ax.sweep);
+}
+{
+  // Chết khi đang là rồng: về dạng thường
+  const { world, ax } = axoArena();
+  ax.rage = HGC.rageNeeded;
+  ax.castSkill('C', null, null, world, null);
+  ax.health.current = 1;
+  ax.takeDamage(100, 'skill', null);
+  check('chết khi là rồng: về dạng thường', ax.isDead && !ax.isDragon && ax.kit === AXOLOTL_SKILLS);
 }
 
 console.log('\n[Trận] Bot Hắc Giông');
@@ -3718,16 +3780,32 @@ console.log('\n[Trận] Bot Hắc Giông');
   blue.position.set(0, 0, 0);
   red.position.set(0, 0, -14);
   const p = new ProjectileManager(new THREE.Scene());
-  let usedZ = false, usedX = false, usedC = false, minHp = Infinity;
+  let usedZ = false, usedX = false, minHp = Infinity;
   tick(world, [blue, red], p, 25, (dt) => {
     bot.update(dt, null);
     minHp = Math.min(minHp, blue.isDead ? 0 : blue.health.current);
-    if (red.cdZ > 0) usedZ = true;
-    if (red.cdX > 0) usedX = true;
-    if (red.cdC > 0) usedC = true;
+    if (red.submergeTimer > 0) usedZ = true;
+    if (red.xDash || red.spinTimer > 0) usedX = true;
   });
   check('bot Hắc Giông gây sát thương', minHp < CHAMPION.maxHp - 1000, `(máu thấp nhất ${minHp.toFixed(0)})`);
-  check('bot dùng cả Z, X, C', usedZ && usedX && usedC, `(Z ${usedZ} X ${usedX} C ${usedC})`);
+  check('bot dùng Z (lặn), X (xoáy)', usedZ && usedX, `(Z ${usedZ} X ${usedX})`);
+}
+{
+  // Gần đầy nộ: đánh vài đòn là đầy -> hoá rồng, dùng Long Độn / Long Vĩ
+  const { scene, world, blue } = arena();
+  const red = world.add(new BlackAxolotl(scene, { team: 'red' }));
+  const bot = new BotController(red, world, 'hard');
+  blue.position.set(0, 0, 0);
+  red.position.set(0, 0, -10);
+  red.rage = AXOLOTL_SKILLS.RAGE.max - 10;
+  const p = new ProjectileManager(new THREE.Scene());
+  let dragon = false, dragonSkill = false;
+  tick(world, [blue, red], p, 20, (dt) => {
+    bot.update(dt, null);
+    if (red.isDragon) dragon = true;
+    if (red.burrow || red.sweep) dragonSkill = true;
+  });
+  check('bot đầy nộ thì hoá rồng, dùng chiêu rồng', dragon && dragonSkill, `(rồng ${dragon}, chiêu rồng ${dragonSkill})`);
 }
 {
   // Bot không nhắm được Hắc Giông đang lặn

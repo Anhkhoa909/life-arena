@@ -20,7 +20,7 @@
 - [ ] Bạo Quân: bot Khó vẫn 19% – xem có yếu thật không (bot chơi Bạo Quân kém người).
 - [ ] Ma Quân: bot Khó vẫn thắng 98% sau 3 lần giảm → có thể do bot Khó combo quá chuẩn hơn là chỉ số.
 - [ ] Vạn Thú: chơi thử lần 2.
-- [ ] Hắc Giông (mới 29/11): chơi thử – lặn 2s x2.5 đi được ~47m, không bị đánh trúng → có quá dễ chạy thoát không; sim bot 40%.
+- [ ] Hắc Giông (làm lại 29/11 - Hoá Huyết Long): chơi thử – nộ đầy có nhanh / chậm quá không, rồng 5s đủ đã chưa; lặn 2s ~47m có quá dễ chạy thoát không; sim bot 64%.
 - [ ] Pháp Sư mới (cầu đuổi + Xóa Trắng 7m): bot đấu bot vẫn 25%; Tiễn Nữ 79% áp đảo (xem lại).
 - [ ] Vàng & đồ: xem 2 pháp sư (Hư Thanh, Vạn Thú) có bị yếu đi vì đồ không (bot Thường 8-15%).
 - [ ] Các thay đổi cân bằng ở mục 20 ([archive/2026-11-23_26.md](archive/2026-11-23_26.md)).

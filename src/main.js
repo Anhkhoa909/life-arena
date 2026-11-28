@@ -1669,7 +1669,14 @@ function updateHotbar() {
   slots.X.slot?.classList.toggle('recast', canThrow);
   if (CHAMP.skills.X.recastName) {
     setText($('name-x'), canThrow ? CHAMP.skills.X.recastName : CHAMP.skills.X.name);
-    setText($('cost-x'), canThrow ? '0' : `${character.kit.X.manaCost}`); // dùng lại X không tốn năng lượng
+    setText($('cost-x'), canThrow ? `${character.recastCost?.('X') ?? 0}` : `${character.kit.X.manaCost}`); // dùng lại X không tốn năng lượng (Hắc Giông rồng: năng lượng chiêu rồng)
+  }
+  // Hắc Giông hoá rồng: ô Z đổi tên (Long Độn) + sáng
+  if (CHAMP.skills.Z.recastName) {
+    const zr = !!character.isRecast?.('Z');
+    setText($('name-z'), zr ? CHAMP.skills.Z.recastName : CHAMP.skills.Z.name);
+    setText($('cost-z'), `${character.kit.Z.manaCost}`);
+    slots.Z.slot?.classList.toggle('recast', zr);
   }
   // Bạo Quân: ô C rực cam & đổi tên thành Thiên Vương Phán Quyết khi Thiên Quang đủ bậc
   slots.C.slot?.classList.toggle('empowered', !!character.isEmpowered);
