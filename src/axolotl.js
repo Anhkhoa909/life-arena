@@ -94,7 +94,7 @@ export class BlackAxolotl extends RobloxCharacter {
     super.buildModel();
     const P = this.palette;
     const skinMat = stdMat(this, P.skin, { roughness: 0.3, metalness: 0.15 });
-    const bellyMat = stdMat(this, 0x2c2a36, { roughness: 0.5 });
+    const bellyMat = stdMat(this, 0xb3122c, { roughness: 0.45, emissive: 0x2a0308 }); // ngực + bụng đỏ (người dùng)
     const gillMat = stdMat(this, 0x5a0a18, { roughness: 0.4, emissive: 0x3a0510 });
     const gillTipMat = new THREE.MeshStandardMaterial({ color: BLOOD, emissive: BLOOD, emissiveIntensity: 0.7 });
     const finMat = stdMat(this, 0x24222c, { roughness: 0.4 });
@@ -129,8 +129,8 @@ export class BlackAxolotl extends RobloxCharacter {
       }
     }
 
-    // Bụng sẫm nhạt hơn, vệt đỏ dọc sống lưng, dải màu phe ở cổ tay
-    box(this.torso, bellyMat, 1.5, 1.6, 0.06, 0, -0.1, 0.52);
+    // Thân đen, ngực + bụng đỏ (phủ gần hết mặt trước thân), vệt đỏ dọc sống lưng, dải màu phe ở cổ tay
+    box(this.torso, bellyMat, 1.6, 1.9, 0.06, 0, -0.03, 0.52);
     for (let i = 0; i < 4; i++) box(this.torso, gillTipMat, 0.16, 0.16, 0.1, 0, 0.75 - i * 0.45, -0.53);
     for (const arm of [this.leftArm, this.rightArm]) box(arm, bandMat, 1.08, 0.18, 1.08, 0, -0.45, 0);
     addBoots(this, finMat);
