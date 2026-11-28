@@ -104,25 +104,27 @@ export const MAP = {
   halfWidth: 21,          // nửa bề rộng đường ở hai đầu (vùng đi được |x| <= laneHalfWidthAt(z))
   halfLength: 92,         // nửa chiều dài (vùng đi được |z| <= halfLength)
   // Giữa bản đồ phình ra hình thoi -> rộng chỗ tung chiêu, né chiêu, đánh úp
-  midHalfWidth: 31,       // nửa bề rộng ở giữa (sông)
-  diamondFlat: 6,         // |z| <= 6: giữ bề rộng tối đa (đoạn sông)
+  midHalfWidth: 44,       // nửa bề rộng ở giữa (sông): 88m (31 -> 44: người dùng muốn thoi to hơn)
+  diamondFlat: 10,        // |z| <= 10: giữ bề rộng tối đa (đoạn sông)
   diamondEnd: 40,         // |z| >= 40: thu về halfWidth (trước trụ pha lê)
   spawnZ: 81,             // vị trí hồi sinh / nhà chính
   towerZ: 44,             // vị trí trụ pha lê
   minionSpawnZ: 73,
   // Bụi cỏ: tâm (x, z), kích thước (w theo X, d theo Z)
   bushes: [
-    { x: -20, z: 0, w: 9, d: 12 },     // hai cánh hình thoi bên sông
-    { x: 20, z: 0, w: 9, d: 12 },
-    { x: -16, z: 26, w: 8, d: 9 },     // bụi đánh úp lệch phe
-    { x: 16, z: -26, w: 8, d: 9 },
-    { x: 18, z: 16, w: 7, d: 7 },      // bụi nhỏ ở mép thoi (đối xứng tâm)
-    { x: -18, z: -16, w: 7, d: 7 }
+    { x: -27, z: 0, w: 11, d: 14 },    // hai cánh hình thoi bên sông
+    { x: 27, z: 0, w: 11, d: 14 },
+    { x: -18, z: 27, w: 8, d: 9 },     // bụi đánh úp lệch phe
+    { x: 18, z: -27, w: 8, d: 9 },
+    { x: 27, z: 17, w: 8, d: 8 },      // bụi nhỏ ở mép thoi (đối xứng tâm)
+    { x: -27, z: -17, w: 8, d: 8 },
+    { x: -10, z: 11, w: 7, d: 6 },     // bụi giữa thoi gần sông (đối xứng tâm) - thoi rộng thêm chỗ núp
+    { x: 10, z: -11, w: 7, d: 6 }
   ],
   // Cục máu ở góc trong cùng hình thoi (sau bụi sông)
   healthPacks: [
-    { x: -27, z: 0 },
-    { x: 27, z: 0 }
+    { x: -38, z: 0 },
+    { x: 38, z: 0 }
   ]
 };
 

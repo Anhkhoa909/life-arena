@@ -249,5 +249,13 @@
 - Ruby: 2v2 Cùng phe tính như thắng bot (đối thủ là bot), Đối đầu tính như thắng người.
 - `test_online` **86/86** (17 test 2v2 mới: cả 2 kiểu, khớp vị trí / máu 4 tướng, sự kiện hạ gục, dấu tên đúng kẻ địch thứ 2). Edge headless 2 tab nối thật qua PeerJS: cùng phe, đối đầu, 1v1 đều khớp 2 máy, không lỗi JS. `test_skills` 750/750.
 
+## Ngày 29/11/2026
+
+### 81. Hình thoi to hơn: 62m -> 88m ở sông
+- Người dùng vẫn muốn thoi to hơn. `MAP.midHalfWidth` 31 -> **44** (88m), `diamondFlat` 6 -> **10** (đoạn rộng nhất dài 20m); `diamondEnd` giữ 40 (trước trụ vẫn hẹp 42m). Vách / sàn / cây tự dựng theo viền mới.
+- Bụi cỏ 6 -> **8**: 2 bụi sông ra x = ±27 (to hơn 11×14), 2 bụi mép thoi ra (±27, ±17), thêm 2 bụi giữa thoi gần sông (±10, ±11); cục máu ra x = ±38.
+- Sim 1v1 bot Thường (6 trận/cặp, so với thoi cũ): độ dài trận không đổi (7.4 phút); Tiễn Nữ 56 -> 76%, Pháp Sư 30 -> 43%, Băng Tâm 30 -> 13%, Bạo Quân 78 -> 65%, Hộ Vệ 78 -> 59% (mẫu nhỏ, dao động lớn). Sim 2v2: Xanh 19 – Đỏ 21, 6.1 phút.
+- `test_skills` 750/750 (test cầu đuổi đổi hướng chạy vì bụi mới ở (10, -11) che mất mục tiêu - đúng luật bụi), `test_online` 86/86.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

@@ -37,7 +37,7 @@
 ## Chế độ 2v2 (đã bàn 26/11/2026, để làm sau)
 Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi). **Chưa chốt:** kiểu ai chơi với ai.
 - Bản đồ: ~~nới rộng + thêm bụi cỏ~~ xong 28/11 (giữa hình thoi 62m, 6 bụi cỏ).
-- [ ] Chơi thử bản đồ hình thoi: bot có tận dụng cánh thoi / bụi mới không; tướng tầm xa có được lợi quá không.
+- [ ] Chơi thử bản đồ hình thoi (29/11 nới lên 88m): bot có tận dụng cánh thoi / bụi mới không; tướng tầm xa có được lợi quá không (sim: Tiễn Nữ 56 -> 76%, Băng Tâm 30 -> 13%).
 - Điều kiện thắng: chết đủ số mạng (có thể 7 → ~10 mạng cho cả đội).
 - Bước 1 + 2 (bạn + bot vs 2 bot): xong 28/11 (`?mode=2v2`, đội 12 mạng).
 - [ ] Chơi thử 2v2 thật: bot đồng đội đi theo / hỗ trợ có hợp lý không; 12 mạng có dài / ngắn quá không.

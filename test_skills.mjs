@@ -935,7 +935,7 @@ console.log('\n[Pháp Sư] X - Cầu Hư Vô: 5 cầu đuổi');
     mage.castSkill('X', t.position.clone(), null, world, null);
     const dt = 1 / 60;
     for (let s = 0; s < 3; s += dt) {
-      t.applyMovement(new THREE.Vector3(1, 0, 0), true, true, dt); // chạy ngang, nước rút
+      t.applyMovement(new THREE.Vector3(-1, 0, 0), true, true, dt); // chạy ngang, nước rút (sang trái: bên phải có bụi cỏ ở (10, -11))
       mage.update(dt, null, world, null);
       t.update(dt, null, world, null);
       world.update(dt);
