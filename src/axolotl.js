@@ -288,7 +288,15 @@ export class BlackAxolotl extends RobloxCharacter {
     return got;
   }
 
+  // Nộ nhận được khi đánh trúng: tướng / hình nhân luyện tập đủ, lính 1/4, trụ không có
+  rageFor(t, n) {
+    if (t.isChampion || t.isDummy) return n;
+    if (t.isMinion) return n * K.RAGE.minionFactor;
+    return 0;
+  }
+
   gainRage(n) {
+    if (n <= 0) return;
     this.rageIdle = 0;
     if (this.isPuppet || this.isDragon || this.isDead) return;
     this.rage = Math.min(K.RAGE.max, this.rage + n);
@@ -297,7 +305,7 @@ export class BlackAxolotl extends RobloxCharacter {
   // Trúng 1 mục tiêu bằng chiêu: tướng thì tích nộ
   skillHit(t, dmg, kind = 'skill') {
     t.takeDamage(Math.round(dmg * this.damageMultiplier), kind, this);
-    if (t.isChampion) this.gainRage(K.RAGE.perSkillHit);
+    this.gainRage(this.rageFor(t, K.RAGE.perSkillHit));
   }
 
   forwardTo(aim) {
@@ -363,7 +371,7 @@ export class BlackAxolotl extends RobloxCharacter {
     const finisher = this.comboIndex === 3;
     const hit = super.punch(vfx, targets);
     if (starting) this.spawnSlash(finisher);
-    if (hit && this.lastPunchTarget?.isChampion) this.gainRage(K.RAGE.perBasic);
+    if (hit && this.lastPunchTarget) this.gainRage(this.rageFor(this.lastPunchTarget, K.RAGE.perBasic));
     return hit;
   }
 

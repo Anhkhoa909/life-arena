@@ -967,6 +967,7 @@ export const AXOLOTL_SKILLS = {
     perBasic: 6,            // đánh thường trúng tướng (8 -> 6: hoá rồng quá thường xuyên, sim 76%)
     perSkillHit: 15,        // chiêu trúng tướng (mỗi lần trúng) (20 -> 15)
     perHitTaken: 3,         // bị tướng địch đánh trúng (4 -> 3)
+    minionFactor: 0.25,     // đánh lính được 1/4 (hình nhân luyện tập tính như tướng)
     decayDelay: 4.0,        // không đánh nhau bấy lâu thì nộ tụt dần
     decayPerSecond: 8
   },

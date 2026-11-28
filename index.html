@@ -1198,6 +1198,13 @@
     }
     .vital-bar .hp-fill { background: linear-gradient(180deg, #5dff8c 0%, #18c94a 55%, #0e9a35 100%); }
     .vital-bar .mp-fill { background: linear-gradient(180deg, #5fd8ff, #1c7cff); }
+    .vital-bar.rage { height: 12px; margin-top: 3px; }
+    .vital-bar.rage .vital-text { font-size: 10px; }
+    .vital-bar .rage-fill { background: linear-gradient(180deg, #ff6a7a, #b0102a); transition: width 0.12s; }
+    .vital-bar.rage.full { border-color: #ff2a44; box-shadow: 0 0 10px #ff2a44, 0 3px 10px rgba(0,0,0,0.6); animation: rage-pulse 0.7s ease-in-out infinite alternate; }
+    .vital-bar.rage.full .rage-fill { background: linear-gradient(180deg, #ffb0b8, #ff2a44); }
+    .vital-bar.rage.dragon .rage-fill { background: linear-gradient(180deg, #ff2a44, #4a0010); }
+    @keyframes rage-pulse { from { filter: brightness(1); } to { filter: brightness(1.45); } }
     .vital-text {
       position: absolute;
       inset: 0;
@@ -1866,6 +1873,11 @@
       <div class="vital-bar mp">
         <div id="hud-mp-fill" class="mp-fill"></div>
         <span class="vital-text" id="hud-mp-text">400 / 400</span>
+      </div>
+      <!-- Thanh NỘ (Hắc Giông): đầy thì hoá rồng; đang là rồng thì đếm ngược thời gian rồng -->
+      <div class="vital-bar rage" id="hud-rage" style="display:none">
+        <div id="hud-rage-fill" class="rage-fill"></div>
+        <span class="vital-text" id="hud-rage-text">NỘ 0 / 100</span>
       </div>
     </div>
     <div class="skills-hotbar">

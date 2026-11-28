@@ -283,5 +283,10 @@
 - Cân bằng (bot Thường): bản đầu 76% -> nộ khó tích hơn, rồng 6 -> 5s, hồi máu 25 -> 15% -> **64%** (dạng thường riêng ~57%).
 - `test_skills` **802/802**, `test_online` **92/92** (4 test mới: khách thấy hoá rồng, Long Độn, Long Vĩ, hết giờ về dạng thường). Edge: chụp từng chiêu, không lỗi JS.
 
+### 85. Hắc Giông: thanh NỘ + sửa không hoá rồng được ở sảnh luyện tập
+- Lỗi (người dùng báo): nộ chỉ tính khi trúng **tướng** -> đánh hình nhân luyện tập nộ mãi bằng 0. Sửa: hình nhân tính như tướng, lính được 1/4 (`RAGE.minionFactor`), trụ không có.
+- **Thanh nộ** dưới thanh năng lượng (chỉ hiện với tướng có nộ): `NỘ x / 100`; đầy thì viền đỏ nhấp nháy "NỘ ĐẦY · BẤM C HOÁ RỒNG"; đang là rồng thì đếm ngược "🐉 RỒNG 4.3s".
+- Edge (sảnh luyện tập): đánh hình nhân + 3 lần X -> đầy nộ -> bấm C hoá rồng. `test_skills` 804/804, `test_online` 92/92, sim 67%.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

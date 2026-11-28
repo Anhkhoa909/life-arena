@@ -427,6 +427,11 @@ const hudHpTrail = $('hud-hp-trail');
 const hudHpText = $('hud-hp-text');
 const hudMpFill = $('hud-mp-fill');
 const hudMpText = $('hud-mp-text');
+// Thanh nộ: chỉ tướng có nộ (Hắc Giông)
+const hudRage = character.kit?.RAGE ? $('hud-rage') : null;
+const hudRageFill = $('hud-rage-fill');
+const hudRageText = $('hud-rage-text');
+if (hudRage) hudRage.style.display = '';
 
 const deathOverlay = $('death-overlay');
 const respawnCount = $('respawn-count');
@@ -1851,6 +1856,15 @@ function animate() {
   setText(hudHpText, `${Math.ceil(character.health.current)} / ${character.health.max}`);
   setWidth(hudMpFill, character.mana.ratio);
   setText(hudMpText, `${Math.floor(character.mana.current)} / ${character.mana.max}`);
+  // Thanh NỘ (Hắc Giông): đầy -> nhấp nháy "BẤM C"; đang là rồng -> đếm ngược thời gian rồng
+  if (hudRage) {
+    const dragon = !!character.isDragon;
+    const full = !dragon && character.rage >= character.kit.C.rageNeeded;
+    setWidth(hudRageFill, dragon ? character.dragonTimer / character.kit.C.duration : character.rage / character.kit.RAGE.max);
+    setText(hudRageText, dragon ? `🐉 RỒNG ${character.dragonTimer.toFixed(1)}s` : full ? 'NỘ ĐẦY · BẤM C HOÁ RỒNG' : `NỘ ${Math.floor(character.rage)} / ${character.kit.RAGE.max}`);
+    hudRage.classList.toggle('full', full);
+    hudRage.classList.toggle('dragon', dragon);
+  }
 
   // Màn hình bị hạ gục (ẩn khi trận đã kết thúc)
   const showDeath = character.isDead && !match.isOver;

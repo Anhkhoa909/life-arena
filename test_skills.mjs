@@ -3711,6 +3711,20 @@ console.log('\n[Hắc Giông] X - Xoáy Vĩ Huyết Luân / C - Huyết Triều'
   check('không đánh nhau một lúc thì nộ tụt', ax.rage < 50 && ax.rage > 0, `(${ax.rage.toFixed(1)})`);
 }
 {
+  // Sảnh luyện tập: đánh hình nhân cũng tích nộ (người dùng không hoá rồng được vì trước chỉ tính tướng)
+  const { scene, world, ax } = axoArena();
+  const R = AXOLOTL_SKILLS.RAGE;
+  const dummy = world.add(new TrainingDummy(scene, new THREE.Vector3(0, 0, -2.5)));
+  ax.faceTowards(dummy.position); ax.attackCooldown = 0;
+  ax.punch(null, world);
+  check(`đánh hình nhân luyện tập +${R.perBasic} nộ`, ax.rage === R.perBasic, `(${ax.rage})`);
+  const m = world.add(new Minion(scene, 'red', 'melee', new THREE.Vector3(0, 0, -2.5)));
+  dummy.position.set(40, 0, 0);
+  ax.rage = 0; ax.attackCooldown = 0; ax.isPunching = false; ax.faceTowards(m.position);
+  ax.punch(null, world);
+  check(`đánh lính +${R.perBasic * R.minionFactor} nộ (1/4)`, Math.abs(ax.rage - R.perBasic * R.minionFactor) < 1e-6, `(${ax.rage})`);
+}
+{
   // C: HOÁ HUYẾT LONG
   const { world, ax, foe } = axoArena();
   ax.rage = HGC.rageNeeded;
