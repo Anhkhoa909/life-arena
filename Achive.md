@@ -267,5 +267,10 @@
 - Bot: lặn áp sát -> tới sát thì X trồi lên xoáy; C khi đối thủ đang bị hất / đứng sát; rút lui thì lặn về nhà (hồi máu). Bản đầu sim chỉ thắng 10% -> tăng gợn sóng 250 -> 320, nhịp xoáy 140 -> 180 + chậm, C 600 -> 700, kéo 4.5 -> 7 m/giây, máu 2700 -> 2900 -> **40%** (bot Thường, 8 trận/cặp).
 - `test_skills` **784/784** (34 test mới), `test_online` **88/88** (121 cặp tướng diễn lại chiêu không lỗi). Edge headless: mô hình, lặn (chìm hẳn), xoáy, Huyết Triều + kỳ giông khổng lồ, không lỗi JS.
 
+### 83. Hắc Giông: bỏ miệng, ngực bụng đỏ sẫm, bỏ dải màu phe; tăng sức (người dùng: yếu)
+- Hình: bỏ miệng; thân đen, ngực + bụng đỏ sẫm (bản đỏ tươi quá chói); bỏ dải màu phe xanh ở cổ tay (2 phe như nhau, nhận phe qua thanh máu).
+- Số: Z hồi 7 -> **6s**, gợn sóng 320 -> **380**, choáng khi trồi 0.4 -> **0.6s**; X mỗi nhịp 180 -> **200**; C 700 -> **800**; đánh thường 180/270 -> **200/300**; máu 2900 -> **3000**.
+- Sim (bot Thường): 40% -> ~**65%** (thử 76% với X 230 / C 850 / máu 3100 -> lùi lại). `test_skills` 784/784, `test_online` 88/88.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

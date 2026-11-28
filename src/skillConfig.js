@@ -912,7 +912,7 @@ export const AXOLOTL_SKILLS = {
   // CHIÊU 1: LẶN MỰC - chìm xuống đất: không bị chọn làm mục tiêu / không nhận sát thương, chạy nhanh,
   // để lại vệt mực (kẻ địch đứng trong bị chậm); hết giờ trồi lên tạo gợn sóng đỏ gây sát thương + hất nhẹ
   Z: {
-    cooldown: 7.0,
+    cooldown: 6.0,          // 7 -> 6 (người dùng: yếu)
     manaCost: 50,
     duration: 2.0,          // thời gian lặn (người dùng: lặn lâu hơn, chậm hơn)
     speedMultiplier: 2.5,   // tốc chạy khi lặn
@@ -921,9 +921,9 @@ export const AXOLOTL_SKILLS = {
     inkDuration: 3.0,
     inkSlow: 0.3,           // kẻ địch đứng trong mực chậm 30%
     surfaceRadius: 4.0,     // gợn sóng đỏ khi trồi lên
-    surfaceDamage: 320,     // 250 -> 320 (sim: Hắc Giông 10%, sát thương thấp hơn hẳn các tướng khác)
+    surfaceDamage: 380,     // 250 -> 320 -> 380 (người dùng chơi thử: yếu)
     surfaceKnockup: 9.0,
-    surfaceStun: 0.4
+    surfaceStun: 0.6        // 0.4 -> 0.6: đủ lâu để nối X / C
   },
 
   // CHIÊU 2: XOÁY VĨ HUYẾT LUÂN - lao lên rồi xoáy vòng vòng lớn (vẫn đi lại được khi xoáy).
@@ -936,7 +936,7 @@ export const AXOLOTL_SKILLS = {
     radius: 5.0,            // vòng xoáy lớn
     spinTime: 1.2,
     ticks: 3,               // số nhịp sát thương trong lúc xoáy
-    damagePerTick: 180,     // 140 -> 180
+    damagePerTick: 200,     // 140 -> 180 -> 200 (3 nhịp = 600)
     tickSlow: 0.35,         // mỗi nhịp xoáy làm chậm 35% trong 0.5s -> khó chạy khỏi vòng
     tickSlowDuration: 0.5,
     spinSpeedFactor: 0.75   // vừa xoáy vừa đi, tốc chạy x0.75
@@ -950,7 +950,7 @@ export const AXOLOTL_SKILLS = {
     radius: 6.0,
     pullTime: 1.5,
     pullSpeed: 7.0,         // kẻ địch trong xoáy bị kéo vào tâm (m/giây) - 4.5 -> 7: 4.5 chậm hơn hẳn tốc đi bộ 9.5, đi ra dễ
-    damage: 700,            // 600 -> 700
+    damage: 800,            // 600 -> 700 -> 800
     knockup: 14.0,
     stun: 0.8
   },
@@ -959,8 +959,8 @@ export const AXOLOTL_SKILLS = {
   M1: {
     reach: 4.3,
     interval: 0.5,
-    damage: 180,
-    finisherDamage: 270
+    damage: 200,            // 180 -> 200
+    finisherDamage: 300
   },
 
   // NỘI TẠI: TÁI SINH - đang lặn hoặc đứng trên vệt mực của mình thì hồi máu
@@ -971,7 +971,7 @@ export const AXOLOTL_SKILLS = {
 
 // Chỉ số riêng: đấu sĩ cơ động, máu vừa (bù lại hồi máu khi lặn)
 export const AXOLOTL_STATS = {
-  maxHp: 2900,            // 2700 -> 2900 (sim: thua tướng đánh xa)
+  maxHp: 3000,            // 2700 -> 2900 -> 3000 (người dùng: yếu)
   maxMana: 450,
   manaRegen: 18
 };
