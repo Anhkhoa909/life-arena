@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, FLAME_SKILLS, FROST_SKILLS, SHADOW_SKILLS, BOT_BUILDS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
+import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, FLAME_SKILLS, FROST_SKILLS, SHADOW_SKILLS, AXOLOTL_SKILLS, BOT_BUILDS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { missingParts } from './economy.js';
 
@@ -201,7 +201,7 @@ export class BotController {
 
   // Chiêu thoát thân khi bị đuổi lúc rút lui (null: không có)
   get escapeKey() {
-    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C', vampire: 'X', beast: 'X', flame: 'X', frost: 'X', shadow: 'X' }[this.kind] ?? null;
+    return { brawler: 'X', mage: 'Z', golem: 'Z', tyrant: null, archer: 'C', vampire: 'X', beast: 'X', flame: 'X', frost: 'X', shadow: 'X', axolotl: 'Z' }[this.kind] ?? null;
   }
 
   // Chiêu dọn lính tụ đông: { key, radius, range } (null: chỉ đánh thường)
@@ -376,6 +376,7 @@ export class BotController {
         else if (this.kind === 'flame') this.fightFlame(opp, oppDist, vfx);
         else if (this.kind === 'frost') this.fightFrost(opp, oppDist, vfx);
         else if (this.kind === 'shadow') this.fightShadow(opp, oppDist, vfx);
+        else if (this.kind === 'axolotl') this.fightAxolotl(opp, oppDist, vfx);
         else this.fight(opp, oppDist, vfx);
         return;
       }
@@ -830,6 +831,40 @@ export class BotController {
         if (this.willCast()) cast = this.cast('C', aim, vfx);
       } else if (c.canCast('Z') && dist >= 4 && dist <= K.Z.range + 1) {
         if (this.willCast()) cast = this.cast('Z', aim, vfx);
+      }
+      if (cast) this.skillGap = randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // ---------- HẮC GIÔNG ----------
+  // Lặn (Z) áp sát từ xa -> tới sát đối thủ thì X trồi lên lao xoáy (gợn sóng hất + 3 nhịp xoáy);
+  // đối thủ đang bị hất / khống chế hoặc đứng sát thì C Huyết Triều (kéo vào tâm rồi đớp).
+  fightAxolotl(opp, dist, vfx) {
+    const c = this.champ;
+    const cfg = this.cfg;
+    const K = AXOLOTL_SKILLS;
+    this.moveGoal = opp.position;
+    this.stopDistance = c.isSubmerged ? 1.2 : 2.6;
+    this.sprint = dist > 8;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      const aim = this.aimAt(opp.position);
+      if (c.isSubmerged) {
+        // Đang lặn: tới sát thì trồi lên lao xoáy (combo Z -> X)
+        if (dist <= 3.5 && c.canCast('X')) cast = this.cast('X', aim, vfx);
+      } else if (c.canCast('C') && dist <= K.C.range && (opp.isControlled || dist <= 3 || (opp.health.ratio < 0.3 && dist <= 6))) {
+        if (this.willCast(opp.isControlled ? cfg.comboChance + 0.3 : cfg.skillChance)) cast = this.cast('C', opp.isControlled ? opp.position.clone() : this.leadAim(opp, 8), vfx);
+      } else if (c.canCast('Z') && dist >= 6 && dist <= 22 && c.health.ratio > 0.3 &&
+          (!this.underEnemyTower(opp.position) || (cfg.canDive && opp.health.ratio < 0.3))) {
+        if (this.willCast()) cast = this.cast('Z', null, vfx);
+      } else if (c.canCast('Z') && dist <= 4 && (c.health.ratio < 0.7 || !c.canCast('X'))) {
+        // Đánh sát người: lặn né đòn + hồi máu, trồi lên ngay cạnh hất tung (rồi X / C)
+        if (this.willCast()) cast = this.cast('Z', null, vfx);
+      } else if (c.canCast('X') && dist <= K.X.dashDistance + K.X.radius - 1.5) {
+        if (this.willCast()) cast = this.cast('X', aim, vfx);
       }
       if (cast) this.skillGap = randRange(cfg.skillGap);
     }

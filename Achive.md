@@ -257,5 +257,15 @@
 - Sim 1v1 bot Thường (6 trận/cặp, so với thoi cũ): độ dài trận không đổi (7.4 phút); Tiễn Nữ 56 -> 76%, Pháp Sư 30 -> 43%, Băng Tâm 30 -> 13%, Bạo Quân 78 -> 65%, Hộ Vệ 78 -> 59% (mẫu nhỏ, dao động lớn). Sim 2v2: Xanh 19 – Đỏ 21, 6.1 phút.
 - `test_skills` 750/750 (test cầu đuổi đổi hướng chạy vì bụi mới ở (10, -11) che mất mục tiêu - đúng luật bụi), `test_online` 86/86.
 
+### 82. Tướng 11: Hắc Giông · Mặc Triều Huyết Nhãn (kỳ giông axolotl đen mắt đỏ - ý tưởng của người dùng)
+- Người dùng đưa ngoại hình + chiêu 1 (lặn đất, mực, gợn sóng đỏ), chọn các chiêu còn lại trong bảng: Z lặn lâu hơn / chậm hơn, X "lao lên xoáy vòng vòng lớn", C Huyết Triều, nội tại tái sinh khi lặn. File `src/axolotl.js` (`BlackAxolotl`), số liệu `AXOLOTL_SKILLS` / `AXOLOTL_STATS`, đấu sĩ cận chiến **2900 máu**.
+- **Nội tại Tái Sinh:** đang lặn hoặc đứng trên vệt mực của mình hồi **3% máu/giây** (hiện số hồi mỗi giây).
+- **Z – Lặn Mực** (7s): lặn **2s**, chạy **x2.5 tốc đi bộ** (nước rút không cộng), **không bị chọn làm mục tiêu / không nhận sát thương / phe địch không thấy** (chỉ thấy vệt mực + gợn sóng đỏ), nhả vệt mực làm chậm 30%; trồi lên gợn sóng đỏ **320** + hất nhẹ. Lớp gốc thêm `isUntargetable` (`World.enemiesOf` bỏ qua, `canSee` trả false, `takeDamage` = 0).
+- **X – Xoáy Vĩ Huyết Luân** (6s): lao lên 7m rồi xoáy vòng bán kính 5m trong 1.2s (vẫn đi được, x0.75 tốc): **3 nhịp × 180** + chậm 35%. Đang lặn dùng X thì trồi lên ngay (có gợn sóng) rồi lao.
+- **C – Huyết Triều** (8s, tầm 12m): xoáy nước đỏ bán kính 6m kéo dần kẻ địch vào tâm (7 m/giây) trong 1.5s, rồi kỳ giông khổng lồ ngoi lên đớp **700** + hất tung. Bot né được (vùng nguy hiểm).
+- Hình: đầu bè, mắt đỏ phát sáng, 3 cặp mang đỏ phập phồng, đuôi 5 đốt có vây viền đỏ đong đưa; lặn thì chìm hẳn xuống đất, chỉ còn đôi mắt đỏ (phe mình thấy).
+- Bot: lặn áp sát -> tới sát thì X trồi lên xoáy; C khi đối thủ đang bị hất / đứng sát; rút lui thì lặn về nhà (hồi máu). Bản đầu sim chỉ thắng 10% -> tăng gợn sóng 250 -> 320, nhịp xoáy 140 -> 180 + chậm, C 600 -> 700, kéo 4.5 -> 7 m/giây, máu 2700 -> 2900 -> **40%** (bot Thường, 8 trận/cặp).
+- `test_skills` **784/784** (34 test mới), `test_online` **88/88** (121 cặp tướng diễn lại chiêu không lỗi). Edge headless: mô hình, lặn (chìm hẳn), xoáy, Huyết Triều + kỳ giông khổng lồ, không lỗi JS.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

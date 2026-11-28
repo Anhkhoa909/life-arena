@@ -3601,5 +3601,143 @@ console.log('\n[Bot Pháp Sư] Combo kết liễu: Z ngắm ra sau lưng để l
   check('mức Dễ không biết combo', !easy.casts.some(c => c.key === 'Z'));
 }
 
+// ================= TƯỚNG 11: HẮC GIÔNG · MẶC TRIỀU HUYẾT NHÃN =================
+const { BlackAxolotl } = await import('./src/axolotl.js');
+const { AXOLOTL_SKILLS, AXOLOTL_STATS, BOT_CHAMPION_POOL: POOL11 } = await import('./src/skillConfig.js');
+const HGZ = AXOLOTL_SKILLS.Z, HGX = AXOLOTL_SKILLS.X, HGC = AXOLOTL_SKILLS.C, HGP = AXOLOTL_SKILLS.PASSIVE;
+function axoArena() {
+  const scene = new THREE.Scene();
+  const world = new World();
+  const ax = world.add(new BlackAxolotl(scene, { team: 'blue', spawnPoint: new THREE.Vector3(0, 0, 0) }));
+  const foe = world.add(new RobloxCharacter(scene, { team: 'red', spawnPoint: new THREE.Vector3(0, 0, -50) }));
+  ax.position.set(0, 0, 0);
+  return { scene, world, ax, foe };
+}
+const lostA = (u) => u.health.max - u.health.current;
+
+console.log('\n[Hắc Giông] Chỉ số & Z - Lặn Mực');
+{
+  const { world, ax, foe } = axoArena();
+  check(`máu ${AXOLOTL_STATS.maxHp}`, ax.health.max === AXOLOTL_STATS.maxHp);
+  check('mọi chiêu hồi ≤ 8s', ['Z', 'X', 'C'].every(k => AXOLOTL_SKILLS[k].cooldown <= 8));
+  check('có trong danh sách tướng bot', POOL11.includes('axolotl'));
+  check('lặn được', ax.castSkill('Z', null, null, world, null) && ax.isSubmerged);
+  check('đang lặn: không bị chọn làm mục tiêu', !world.enemiesOf('red').includes(ax));
+  check('đang lặn: phe địch không thấy, phe mình vẫn thấy', !world.canSee('red', ax) && world.canSee('blue', ax));
+  check('đang lặn: không nhận sát thương', ax.takeDamage(500, 'skill', foe) === 0 && ax.health.current === ax.health.max);
+  check('đang lặn: không đánh thường, không dùng C, vẫn dùng X', !ax.punch(null, world) && !ax.canCast('C') && ax.canCast('X'));
+  // Chạy 0.5s khi lặn: x2.5 tốc đi bộ (chạy nước rút không cộng thêm)
+  const z0 = ax.position.z;
+  runVamp(world, [ax], 0.5, (dt) => ax.applyMovement(new THREE.Vector3(0, 0, -1), true, true, dt));
+  const want = ax.walkSpeed * HGZ.speedMultiplier;
+  check(`lặn: tốc chạy x${HGZ.speedMultiplier} tốc đi bộ`, Math.abs((z0 - ax.position.z) / 0.5 - want) < 1, `(${((z0 - ax.position.z) / 0.5).toFixed(1)} m/s, muốn ${want.toFixed(1)})`);
+  check('lặn nhả vệt mực', ax.inks.length >= 3, `(${ax.inks.length})`);
+}
+{
+  // Vệt mực làm chậm kẻ địch, trồi lên gợn sóng đỏ gây sát thương + hất
+  const { world, ax, foe } = axoArena();
+  ax.castSkill('Z', null, null, world, null);
+  runVamp(world, [ax], 0.2);
+  foe.position.set(0.5, 0, 0);
+  runVamp(world, [ax, foe], 0.1);
+  check(`kẻ địch đứng trong mực chậm ${HGZ.inkSlow * 100}%`, foe.isSlowed && Math.abs(foe.slowRatio - HGZ.inkSlow) < 1e-6);
+  foe.position.set(2, 0, 0);
+  let controlled = false;
+  runVamp(world, [ax, foe], HGZ.duration, () => { if (foe.status.isControlled) controlled = true; });
+  check('hết giờ thì trồi lên', !ax.isSubmerged && world.enemiesOf('red').includes(ax));
+  check(`trồi lên: gợn sóng -${HGZ.surfaceDamage}`, Math.abs(lostA(foe) - HGZ.surfaceDamage) < 6, `(mất ${lostA(foe).toFixed(0)})`);
+  check('gợn sóng hất tung', controlled);
+}
+{
+  // Nội tại Tái Sinh: đang lặn hồi 3%/giây (cộng phần tự hồi máu thường)
+  const { world, ax } = axoArena();
+  const twin = axoArena().ax; // con giống hệt không lặn: trừ phần tự hồi máu thường
+  ax.health.current = 1000; twin.health.current = 1000;
+  ax.castSkill('Z', null, null, world, null);
+  let shown = 0;
+  ax.onHeal = (n) => { shown += n; };
+  runVamp(world, [ax], 1.5);
+  runVamp(twin.world, [twin], 1.5);
+  const want = ax.health.max * HGP.regenPerSecond * 1.5;
+  const extra = ax.health.current - twin.health.current;
+  check(`lặn: hồi thêm ~${HGP.regenPerSecond * 100}% máu/giây`, Math.abs(extra - want) < want * 0.06, `(+${extra.toFixed(0)}, ~${want.toFixed(0)})`);
+  check('hiện số hồi máu', shown > 0);
+  // Đứng trên vệt mực của mình (đã trồi lên) vẫn hồi
+  runVamp(world, [ax], 0.6);
+  const h1 = ax.health.current;
+  ax.position.copy(ax.inks[ax.inks.length - 1].pos);
+  runVamp(world, [ax], 0.5);
+  check('đứng trên vệt mực của mình: vẫn hồi', ax.health.current - h1 >= ax.health.max * HGP.regenPerSecond * 0.5 * 0.9, `(+${(ax.health.current - h1).toFixed(0)})`);
+}
+
+console.log('\n[Hắc Giông] X - Xoáy Vĩ Huyết Luân / C - Huyết Triều');
+{
+  const { world, ax, foe } = axoArena();
+  foe.position.set(0, 0, -9);
+  check('lao xoáy', ax.castSkill('X', new THREE.Vector3(0, 0, -20), null, world, null));
+  runVamp(world, [ax], HGX.dashTime + 0.02);
+  check(`lao tới ~${HGX.dashDistance}m rồi xoáy`, Math.abs(ax.position.z + HGX.dashDistance) < 0.4 && ax.isSpinning, `(z ${ax.position.z.toFixed(2)})`);
+  let slowed = false;
+  runVamp(world, [ax, foe], HGX.spinTime + 0.1, () => { if (foe.isSlowed) slowed = true; });
+  check(`xoáy ${HGX.ticks} nhịp x ${HGX.damagePerTick}`, Math.abs(lostA(foe) - HGX.ticks * HGX.damagePerTick) < 10, `(mất ${lostA(foe).toFixed(0)})`);
+  check('xoáy làm chậm', slowed);
+  check('hết xoáy', !ax.isSpinning);
+}
+{
+  // Đang lặn dùng X: trồi lên ngay (gợn sóng) rồi lao
+  const { world, ax, foe } = axoArena();
+  ax.castSkill('Z', null, null, world, null);
+  foe.position.set(0, 0, -2);
+  check('đang lặn dùng X được', ax.castSkill('X', new THREE.Vector3(0, 0, -20), null, world, null));
+  check('X khi lặn: trồi lên ngay + gợn sóng', !ax.isSubmerged && Math.abs(lostA(foe) - HGZ.surfaceDamage) < 6, `(mất ${lostA(foe).toFixed(0)})`);
+}
+{
+  const { world, ax, foe } = axoArena();
+  foe.position.set(4, 0, -10);
+  check('tung Huyết Triều', ax.castSkill('C', new THREE.Vector3(0, 0, -30), null, world, null));
+  check('ngắm quá tầm: vẫn đặt trong tầm', ax.tides[0] && horizontalDistance(ax.tides[0].center, ax.position) <= HGC.range + 1e-6);
+  ax.tides[0].center.set(0, 0, -10);
+  const d0 = horizontalDistance(foe.position, ax.tides[0].center);
+  runVamp(world, [ax, foe], HGC.pullTime * 0.5);
+  const d1 = horizontalDistance(foe.position, ax.tides[0].center);
+  check('xoáy kéo dần kẻ địch vào tâm', d1 < d0 - 2, `(${d0.toFixed(1)} -> ${d1.toFixed(1)})`);
+  check('chưa đớp thì chưa mất máu', lostA(foe) === 0);
+  check('bot né được (vùng nguy hiểm)', ax.dodgeHazards().length === 1);
+  let controlled = false;
+  runVamp(world, [ax, foe], HGC.pullTime * 0.5 + 0.1, () => { if (foe.status.isControlled) controlled = true; });
+  check(`kỳ giông đớp -${HGC.damage}, hất tung`, Math.abs(lostA(foe) - HGC.damage) < 6 && controlled, `(mất ${lostA(foe).toFixed(0)})`);
+  runVamp(world, [ax, foe], 1);
+  check('xoáy tan', ax.tides.length === 0);
+}
+
+console.log('\n[Trận] Bot Hắc Giông');
+{
+  const { scene, world, blue } = arena();
+  const red = world.add(new BlackAxolotl(scene, { team: 'red' }));
+  const bot = new BotController(red, world, 'hard');
+  blue.position.set(0, 0, 0);
+  red.position.set(0, 0, -14);
+  const p = new ProjectileManager(new THREE.Scene());
+  let usedZ = false, usedX = false, usedC = false, minHp = Infinity;
+  tick(world, [blue, red], p, 25, (dt) => {
+    bot.update(dt, null);
+    minHp = Math.min(minHp, blue.isDead ? 0 : blue.health.current);
+    if (red.cdZ > 0) usedZ = true;
+    if (red.cdX > 0) usedX = true;
+    if (red.cdC > 0) usedC = true;
+  });
+  check('bot Hắc Giông gây sát thương', minHp < CHAMPION.maxHp - 1000, `(máu thấp nhất ${minHp.toFixed(0)})`);
+  check('bot dùng cả Z, X, C', usedZ && usedX && usedC, `(Z ${usedZ} X ${usedX} C ${usedC})`);
+}
+{
+  // Bot không nhắm được Hắc Giông đang lặn
+  const { scene, world, blue } = arena();
+  const ax = world.add(new BlackAxolotl(scene, { team: 'red' }));
+  ax.position.set(0, 0, -4); blue.position.set(0, 0, 0);
+  const bot = new BotController(blue, world, 'hard');
+  ax.castSkill('Z', null, null, world, null);
+  check('bot không chọn được mục tiêu đang lặn', bot.pickTarget() !== ax);
+}
+
 console.log(`\nKết quả: ${passed} đạt, ${failed} lỗi`);
 process.exit(failed ? 1 : 0);

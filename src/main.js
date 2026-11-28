@@ -24,6 +24,7 @@ import { BeastMage } from './beast.js';
 import { FlameFist } from './flame.js';
 import { FrostHealer } from './frost.js';
 import { MoonShadow } from './shadow.js';
+import { BlackAxolotl } from './axolotl.js';
 import { HomeStage } from './homeStage.js';
 import { getRuby, addRuby, rubyReward } from './wallet.js';
 import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin } from './skins.js';
@@ -174,6 +175,7 @@ function createChampion(id, opts, sc = scene) {
   if (id === 'flame') return new FlameFist(sc, opts);
   if (id === 'frost') return new FrostHealer(sc, opts);
   if (id === 'shadow') return new MoonShadow(sc, opts);
+  if (id === 'axolotl') return new BlackAxolotl(sc, opts);
   return new RobloxCharacter(sc, { ...opts, name: opts.name || CHAMPIONS.brawler.name });
 }
 

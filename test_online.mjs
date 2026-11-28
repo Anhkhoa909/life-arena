@@ -23,6 +23,7 @@ const { BeastMage } = await import('./src/beast.js');
 const { FlameFist } = await import('./src/flame.js');
 const { FrostHealer } = await import('./src/frost.js');
 const { MoonShadow } = await import('./src/shadow.js');
+const { BlackAxolotl } = await import('./src/axolotl.js');
 const { World, Match } = await import('./src/world.js');
 const { CrystalTower } = await import('./src/tower.js');
 const { MinionSpawner } = await import('./src/minion.js');
@@ -40,7 +41,7 @@ function check(name, cond, detail = '') {
   else { failed++; console.log(`  ❌ ${name} ${detail}`); }
 }
 
-const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow'];
+const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow', 'axolotl'];
 function create(scene, id, opts) {
   if (id === 'mage') return new EraserMage(scene, opts);
   if (id === 'tyrant') return new SunTyrant(scene, opts);
@@ -51,6 +52,7 @@ function create(scene, id, opts) {
   if (id === 'flame') return new FlameFist(scene, opts);
   if (id === 'frost') return new FrostHealer(scene, opts);
   if (id === 'shadow') return new MoonShadow(scene, opts);
+  if (id === 'axolotl') return new BlackAxolotl(scene, opts);
   return new RobloxCharacter(scene, opts);
 }
 
@@ -215,7 +217,8 @@ function visuals(c) {
     eagles: c.eagles?.length || 0, wolves: c.wolves?.length || 0, hydra: !!c.hydra,
     rush: !!c.rush, dragons: c.dragons?.length || 0,
     fields: c.fields?.length || 0, lotuses: c.lotuses?.length || 0, tides: c.tides?.length || 0,
-    form: c.form ?? null
+    form: c.form ?? null,
+    submerged: !!c.isSubmerged, spin: !!c.xDash || (c.spinTimer || 0) > 0
   };
 }
 // Chiêu -> dấu hiệu phải thấy trên con rối phía khách (v: lúc sau, b: ngay trước khi tung)
@@ -235,7 +238,9 @@ const EXPECT = {
   // Băng Tâm: vùng băng, hoa sen băng, 2 bức tường sóng
   frost: { Z: v => v.fields > 0, X: v => v.lotuses > 0, C: v => v.tides > 0 },
   // Ảnh Sát: tốc biến + quạt / vòng phi tiêu (hiệu ứng), đổi dạng trăng
-  shadow: { Z: (v, b) => v.effects > b.effects, X: (v, b) => v.effects > b.effects, C: (v, b) => v.form !== b.form }
+  shadow: { Z: (v, b) => v.effects > b.effects, X: (v, b) => v.effects > b.effects, C: (v, b) => v.form !== b.form },
+  // Hắc Giông: lặn xuống đất, lao lên xoáy, xoáy Huyết Triều
+  axolotl: { Z: v => v.submerged, X: v => v.spin, C: v => v.tides > 0 }
 };
 // Bước từng khung hình, đạt nếu thấy dấu hiệu ở bất kỳ khung nào trong `frames` khung
 function seen(L, c, test, before, frames = 12) {
@@ -514,7 +519,7 @@ console.log('\n[Mạng] Trận đầy đủ: chủ phòng Đấu Sĩ (bot) vs kh
   check('khách là con rối: tự gây sát thương thì không có tác dụng', r.G.blue.takeDamage(500, 'basic', null) === 0);
 }
 
-console.log('\n[Mạng] Mọi cặp tướng (25 cặp × 15s): diễn lại chiêu không lỗi');
+console.log('\n[Mạng] Mọi cặp tướng (121 cặp × 15s): diễn lại chiêu không lỗi');
 {
   const bad = [];
   let worstPos = 0;
@@ -523,7 +528,7 @@ console.log('\n[Mạng] Mọi cặp tướng (25 cặp × 15s): diễn lại chi
     if (r.errors.length) bad.push(`${b} vs ${rr}: ${r.errors[0].split('\n')[0]}`);
     worstPos = Math.max(worstPos, r.avgPosErr);
   }
-  check('25 cặp không lỗi', bad.length === 0, '\n    ' + bad.slice(0, 5).join('\n    '));
+  check('121 cặp không lỗi', bad.length === 0, '\n    ' + bad.slice(0, 5).join('\n    '));
   check('vị trí khớp ở mọi cặp (TB < 2m)', worstPos < 2, `(tệ nhất ${worstPos.toFixed(2)}m)`);
 }
 

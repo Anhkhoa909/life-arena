@@ -96,7 +96,7 @@ export const RUBY = {
 };
 
 // Tướng bot được chọn ngẫu nhiên mỗi trận (cả 6 tướng đều có AI)
-export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow'];
+export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow', 'axolotl'];
 
 // --- BẢN ĐỒ 1 ĐƯỜNG (đường chạy dọc trục Z) ---
 // Phe Xanh (người chơi) ở +Z, phe Đỏ (bot) ở -Z
@@ -905,6 +905,78 @@ export const SHADOW_STATS = {
 };
 
 // ========================================================
+// TƯỚNG 11: HẮC GIÔNG · MẶC TRIỀU HUYẾT NHÃN - kỳ giông (axolotl) đen mắt đỏ (ý tưởng & chiêu 1 của người dùng, 29/11/2026)
+// Người dùng chọn: Z lặn lâu hơn / chậm hơn (2s, x2.5) · X "lao lên xoáy vòng vòng lớn" · C Huyết Triều · nội tại tái sinh khi lặn.
+// ========================================================
+export const AXOLOTL_SKILLS = {
+  // CHIÊU 1: LẶN MỰC - chìm xuống đất: không bị chọn làm mục tiêu / không nhận sát thương, chạy nhanh,
+  // để lại vệt mực (kẻ địch đứng trong bị chậm); hết giờ trồi lên tạo gợn sóng đỏ gây sát thương + hất nhẹ
+  Z: {
+    cooldown: 7.0,
+    manaCost: 50,
+    duration: 2.0,          // thời gian lặn (người dùng: lặn lâu hơn, chậm hơn)
+    speedMultiplier: 2.5,   // tốc chạy khi lặn
+    inkInterval: 0.12,      // mỗi bấy lâu nhả 1 vũng mực
+    inkRadius: 1.8,
+    inkDuration: 3.0,
+    inkSlow: 0.3,           // kẻ địch đứng trong mực chậm 30%
+    surfaceRadius: 4.0,     // gợn sóng đỏ khi trồi lên
+    surfaceDamage: 320,     // 250 -> 320 (sim: Hắc Giông 10%, sát thương thấp hơn hẳn các tướng khác)
+    surfaceKnockup: 9.0,
+    surfaceStun: 0.4
+  },
+
+  // CHIÊU 2: XOÁY VĨ HUYẾT LUÂN - lao lên rồi xoáy vòng vòng lớn (vẫn đi lại được khi xoáy).
+  // Đang lặn mà dùng X thì trồi lên ngay (có gợn sóng của Z) rồi lao lên xoáy.
+  X: {
+    cooldown: 6.0,
+    manaCost: 50,
+    dashDistance: 7.0,
+    dashTime: 0.22,
+    radius: 5.0,            // vòng xoáy lớn
+    spinTime: 1.2,
+    ticks: 3,               // số nhịp sát thương trong lúc xoáy
+    damagePerTick: 180,     // 140 -> 180
+    tickSlow: 0.35,         // mỗi nhịp xoáy làm chậm 35% trong 0.5s -> khó chạy khỏi vòng
+    tickSlowDuration: 0.5,
+    spinSpeedFactor: 0.75   // vừa xoáy vừa đi, tốc chạy x0.75
+  },
+
+  // CHIÊU CUỐI: HUYẾT TRIỀU - vùng đất hoá xoáy nước đỏ kéo dần kẻ địch vào tâm, rồi kỳ giông khổng lồ ngoi lên đớp
+  C: {
+    cooldown: 8.0,
+    manaCost: 100,
+    range: 12.0,
+    radius: 6.0,
+    pullTime: 1.5,
+    pullSpeed: 7.0,         // kẻ địch trong xoáy bị kéo vào tâm (m/giây) - 4.5 -> 7: 4.5 chậm hơn hẳn tốc đi bộ 9.5, đi ra dễ
+    damage: 700,            // 600 -> 700
+    knockup: 14.0,
+    stun: 0.8
+  },
+
+  // ĐÁNH THƯỜNG (M1): quật đuôi / táp
+  M1: {
+    reach: 4.3,
+    interval: 0.5,
+    damage: 180,
+    finisherDamage: 270
+  },
+
+  // NỘI TẠI: TÁI SINH - đang lặn hoặc đứng trên vệt mực của mình thì hồi máu
+  PASSIVE: {
+    regenPerSecond: 0.03    // 3% máu tối đa mỗi giây
+  }
+};
+
+// Chỉ số riêng: đấu sĩ cơ động, máu vừa (bù lại hồi máu khi lặn)
+export const AXOLOTL_STATS = {
+  maxHp: 2900,            // 2700 -> 2900 (sim: thua tướng đánh xa)
+  maxMana: 450,
+  manaRegen: 18
+};
+
+// ========================================================
 // VÀNG & TRANG BỊ (người dùng, 26/11/2026): đánh lính / hạ tướng kiếm vàng, mua đồ Ở BẤT CỨ ĐÂU.
 // Không bắt đánh đòn cuối: lính chết gần mình là có vàng; ai ra đòn cuối được thêm một ít.
 // Mua trùng món được (người dùng), tối đa 4 ô. Bán lại được 60% giá.
@@ -992,7 +1064,8 @@ export const BOT_BUILDS = {
   beast: ['tome', 'crown', 'armor', 'eclipse'],
   flame: ['boots', 'blade', 'heart', 'cape'],
   frost: ['tome', 'lotus', 'heart', 'crown'],
-  shadow: ['bow', 'phoenix', 'bloodgem', 'windblade']
+  shadow: ['bow', 'phoenix', 'bloodgem', 'windblade'],
+  axolotl: ['boots', 'blade', 'heart', 'cape']
 };
 
 // ========================================================
@@ -1173,6 +1246,20 @@ export const CHAMPIONS = {
         desc: `Đổi dạng trăng. 🌑 Trăng Khuất: sát thương x${SHADOW_SKILLS.MOON.darkDamage}. 🌕 Trăng Tròn: sát thương x${SHADOW_SKILLS.MOON.fullDamage}, +${Math.round(SHADOW_SKILLS.MOON.fullSpeedBonus * 100)}% tốc chạy. Hồi ${SHADOW_SKILLS.C.cooldown}s`,
         indicator: { type: 'circle', radius: SHADOW_SKILLS.C.flashRadius }
       }
+    }
+  },
+  axolotl: {
+    id: 'axolotl',
+    name: 'Hắc Giông',
+    title: 'Mặc Triều Huyết Nhãn',
+    role: 'Đấu sĩ · lặn đất, xoáy vòng, tái sinh',
+    color: '#e8304f',
+    kit: AXOLOTL_SKILLS,
+    basic: { name: 'Huyết Vĩ', desc: `Quật đuôi cận chiến. Nội tại Tái Sinh: đang lặn hoặc đứng trên vệt mực của mình thì hồi ${Math.round(AXOLOTL_SKILLS.PASSIVE.regenPerSecond * 100)}% máu mỗi giây` },
+    skills: {
+      Z: { name: 'Lặn Mực', desc: `Lặn xuống đất ${AXOLOTL_SKILLS.Z.duration}s: không bị chọn làm mục tiêu, chạy nhanh x${AXOLOTL_SKILLS.Z.speedMultiplier}, để lại vệt mực làm chậm kẻ địch ${Math.round(AXOLOTL_SKILLS.Z.inkSlow * 100)}%. Trồi lên tạo gợn sóng đỏ ${AXOLOTL_SKILLS.Z.surfaceDamage} sát thương, hất nhẹ`, indicator: { type: 'circle', radius: AXOLOTL_SKILLS.Z.surfaceRadius } },
+      X: { name: 'Xoáy Vĩ Huyết Luân', desc: `Lao lên ${AXOLOTL_SKILLS.X.dashDistance}m rồi xoáy vòng lớn ${AXOLOTL_SKILLS.X.spinTime}s (bán kính ${AXOLOTL_SKILLS.X.radius}m, vẫn đi được): ${AXOLOTL_SKILLS.X.ticks} nhịp, mỗi nhịp ${AXOLOTL_SKILLS.X.damagePerTick} sát thương + làm chậm ${Math.round(AXOLOTL_SKILLS.X.tickSlow * 100)}%. Đang lặn thì trồi lên ngay rồi lao`, indicator: { type: 'dashArea', dash: AXOLOTL_SKILLS.X.dashDistance, length: AXOLOTL_SKILLS.X.radius, angle: Math.PI * 2 } },
+      C: { name: 'Huyết Triều', desc: `Biến vùng đất bán kính ${AXOLOTL_SKILLS.C.radius}m thành xoáy nước đỏ ${AXOLOTL_SKILLS.C.pullTime}s kéo dần kẻ địch vào tâm, rồi kỳ giông khổng lồ ngoi lên đớp: ${AXOLOTL_SKILLS.C.damage} sát thương, hất tung`, indicator: { type: 'point', range: AXOLOTL_SKILLS.C.range, radius: AXOLOTL_SKILLS.C.radius } }
     }
   }
 };

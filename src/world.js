@@ -57,7 +57,7 @@ export class World {
   }
 
   enemiesOf(team) {
-    return this.units.filter(u => u.team !== team && !u.isDead);
+    return this.units.filter(u => u.team !== team && !u.isDead && !u.isUntargetable);
   }
 
   alliesOf(team) {
@@ -85,6 +85,7 @@ export class World {
   canSee(team, unit) {
     if (!unit || unit.team === team) return true;
     if (unit.isStructure) return true;
+    if (unit.isUntargetable) return false; // đang lặn dưới đất: phe địch không thấy (chỉ thấy vệt mực / gợn sóng)
     if (unit.revealTimer > 0) return true;
     if (unit.bushIndex < 0) return true;
     // Đối phương trong cỏ: chỉ thấy nếu phe mình cũng có người trong cùng bụi

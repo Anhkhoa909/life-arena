@@ -178,6 +178,11 @@ export class RobloxCharacter {
     return this.isLeaping || !!this.carriedBy;
   }
 
+  // Không thể bị chọn làm mục tiêu / không nhận sát thương / phe địch không thấy (Hắc Giông đang lặn)
+  get isUntargetable() {
+    return false;
+  }
+
   // Hệ số tốc độ chạy (lớp con ghi đè khi có hiệu ứng tăng tốc)
   get moveSpeedMultiplier() {
     return 1;
@@ -475,7 +480,7 @@ export class RobloxCharacter {
 
   // --- NHẬN SÁT THƯƠNG ---
   takeDamage(amount, kind = 'taken', source = null) {
-    if (this.isDead || this.isPuppet) return 0;
+    if (this.isDead || this.isPuppet || this.isUntargetable) return 0;
     [amount, kind] = itemHit(amount, kind, source, this); // trang bị: sát thương của người đánh, giáp của mình
     const actual = this.health.damage(amount);
     if (source) this.lastDamageSource = source;
