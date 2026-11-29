@@ -28,6 +28,7 @@ import { BlackAxolotl } from './axolotl.js';
 import { HomeStage } from './homeStage.js';
 import { getRuby, addRuby, rubyReward } from './wallet.js';
 import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin } from './skins.js';
+import { skinPortrait } from './skinPortrait.js';
 import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen, PRISON_SHOP, RUBY_PER_SEAL, shopOwned as prisonOwned, buyShopItem, exchangeRuby, completeTrial, trialOpen, redeemGiftCode, lifequestCode } from './prisonEvent.js';
 import { COSMETICS, loadProfile, equipCosmetic, setPlayerName, profileLabel } from './profile.js';
 import { TrialRules, TRIALS, TRIAL } from './kingTrial.js';
@@ -948,19 +949,29 @@ function renderHomeRoster() {
   }));
 }
 // --- TRANG PHỤC: Gốc + skin của tướng (đã có thì mặc được, chưa có thì hiện cách nhận) ---
+const SKIN_TIER = { 'Thần Thoại': 'mythic', 'Sử Thi': 'epic', 'Hiếm': 'rare' };
 function renderHomeSkins() {
   const box = $('hs-skins');
   if (!box) return;
   const list = skinsOf(CHAMP_ID);
   const cur = MY_SKIN?.id ?? null;
   // Skin đã có: bấm để mặc. Skin chưa có: bấm để XEM THỬ trên bệ (không mặc được vào trận)
-  box.innerHTML = [`<button class="hs-skin${!cur ? ' on' : ''}" data-skin="">Gốc</button>`,
+  // Thẻ có avatar chụp từ mô hình 3D (skinPortrait.js), viền theo độ hiếm
+  const card = (s, attr, extra, title) => `<button class="hs-skin-card tier-${SKIN_TIER[s?.tier] ?? 'base'}${extra}" ${attr} title="${title}">
+      <span class="hsc-art"><img alt="" data-portrait="${s?.id ?? ''}"></span>
+      <span class="hsc-name">${s ? s.name : 'Gốc'}</span>${extra.includes('locked') ? '<span class="hsc-lock">🔒</span>' : ''}
+    </button>`;
+  box.innerHTML = [card(null, 'data-skin=""', !cur ? ' on' : '', 'Trang phục gốc'),
     ...list.map(s => ownsSkin(s.id)
-      ? `<button class="hs-skin${cur === s.id ? ' on' : ''}" data-skin="${s.id}" title="${s.tier} · ${s.desc}">${s.name}</button>`
-      : `<button class="hs-skin locked${cur === s.id ? ' on' : ''}" data-try="${s.id}" title="Chưa có · bấm để xem thử · ${s.source}"><span class="lock">🔒</span>${s.name}</button>`)
+      ? card(s, `data-skin="${s.id}"`, cur === s.id ? ' on' : '', `${s.tier} · ${s.desc}`)
+      : card(s, `data-try="${s.id}"`, ` locked${cur === s.id ? ' on' : ''}`, `Chưa có · bấm để xem thử · ${s.source}`))
   ].join('');
+  box.querySelectorAll('img[data-portrait]').forEach(img => {
+    skinPortrait(createChampion, CHAMP_ID, SKINS[img.dataset.portrait] ?? null, CHAMP.color)
+      .then(url => { if (url) { img.src = url; img.classList.add('ready'); } });
+  });
   if (!list.length) box.insertAdjacentHTML('beforeend', '<span class="hs-champ-role">Chưa có skin cho tướng này</span>');
-  box.querySelectorAll('.hs-skin[data-skin]').forEach(b => b.addEventListener('click', () => {
+  box.querySelectorAll('[data-skin]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.skin || null;
     if (id === cur) return;
     if (equipSkin(CHAMP_ID, id)) { if (id) requestShowcase(id); gotoMode('lobby'); } // dựng lại tướng với trang phục mới
@@ -970,7 +981,7 @@ function renderHomeSkins() {
     box.insertAdjacentHTML('beforeend', '<button class="hs-skin hs-play" id="hs-play">▶ Hoạt cảnh</button>');
     $('hs-play').addEventListener('click', () => homeStage?.playShowcase());
   }
-  box.querySelectorAll('.hs-skin[data-try]').forEach(b => b.addEventListener('click', () => {
+  box.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.try !== cur) gotoTrySkin(b.dataset.try);
   }));
   renderTryBar();
