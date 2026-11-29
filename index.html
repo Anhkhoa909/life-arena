@@ -659,7 +659,29 @@
     .pr-intro-card .btn-primary { margin: 16px auto 0; min-width: 220px; }
     @media (max-width: 760px), (max-height: 480px) {
       .hs-event { left: 16px; bottom: 10px; width: 42vw; padding: 7px 10px; }
-      .hs-event-kicker, .hs-skins-label, .hs-skins { display: none; }
+      .hs-event-kicker, .hs-skins-label { display: none; }
+      /* Trang phục: 1 hàng thẻ nhỏ cuộn ngang (vuốt), dừng đúng từng thẻ */
+      .hs-skins, .hs-skins:has(.hs-skin-card) {
+        flex-wrap: nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+        scrollbar-width: none; padding: 2px 2px 4px; margin: 0 -2px; touch-action: pan-x;
+        -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent);
+      }
+      .hs-skins::-webkit-scrollbar { display: none; }
+      .hs-skins > * { flex-shrink: 0; scroll-snap-align: start; }
+      .hs-skin-card { width: 54px; border-radius: 9px; border-width: 1.5px; }
+      .hs-skin-card:hover { transform: none; }
+      .hsc-art { aspect-ratio: 1 / 1; }
+      .hsc-art img { object-fit: cover; object-position: 50% 12%; }
+      .hsc-name { display: block; min-height: 0; padding: 3px; font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .hsc-lock { top: 2px; right: 3px; font-size: 10px; }
+      .hs-skin.hs-play { align-self: center; padding: 5px 8px; font-size: 10px; }
+    }
+    /* Điện thoại thấp: bỏ dòng vai trò, thẻ nhỏ hơn nữa để hàng nút không đè khung sự kiện */
+    @media (max-height: 400px) {
+      .hs-champ .hs-champ-role { display: none; }
+      .hs-champ { gap: 4px; top: calc(50% - 14px); }
+      .hs-skin-card { width: 44px; }
+      .hsc-name { font-size: 7px; padding: 2px; }
       .hs-event-name { font-size: 13px; }
       .pr-panel { padding: 10px 12px; gap: 6px; }
       .pr-title { font-size: 15px; letter-spacing: 2px; }
