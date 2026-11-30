@@ -474,6 +474,18 @@
       background: rgba(40, 8, 18, 0.8); border: 1px solid rgba(255, 77, 109, 0.55); border-radius: 4px;
     }
     .hs-icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    /* Tài khoản */
+    .hs-icon-btn.ac-warn { border-color: rgba(255, 170, 80, 0.8); color: #ffd2a0; }
+    .ac-sec { display: flex; flex-direction: column; gap: 12px; }
+    .ac-sec[hidden] { display: none; }
+    .ac-who { font: 700 14px 'Segoe UI', sans-serif; color: #fff; word-break: break-all; }
+    .ac-status { font-size: 13px; color: #8ff0b0; }
+    .ac-status.bad { color: #ffb37a; }
+    .ac-msg { min-height: 16px; font-size: 13px; color: #ff8a97; }
+    .ac-msg.ok { color: #9fdcff; }
+    .btn-ghost.ac-primary { color: #0a0e18; background: #5fe3ff; border-color: #5fe3ff; }
+    .btn-ghost.ac-primary:hover { color: #0a0e18; background: #9af0ff; }
+    #hs-account.busy .ms-actions button { opacity: 0.5; pointer-events: none; }
     .go-reward { display: none; align-items: center; gap: 10px; margin-top: 10px; font: 800 20px 'Segoe UI', sans-serif; color: #ffd6de; }
     .go-reward.show { display: flex; justify-content: center; }
     .go-reward small { font-size: 13px; font-weight: 600; color: #b8a0a8; }
@@ -1641,6 +1653,7 @@
           <span class="ruby-gem"></span><span id="hs-ruby-count">0</span>
         </div>
         <button class="hs-icon-btn" disabled title="Mua skin, tướng... bằng Ruby - sắp có">🛒 Cửa hàng · Sắp có</button>
+        <button id="hs-account-btn" class="hs-icon-btn" title="Tài khoản: đăng nhập để lưu tiến độ lên mạng">👤 <span id="hs-account-label">Đăng nhập</span></button>
         <button id="hs-settings-btn" class="hs-icon-btn" title="Cài đặt">⚙ Cài đặt</button>
       </div>
     </div>
@@ -1803,6 +1816,33 @@
           </div>
         </div>
         <div class="ms-actions"><button id="hs-settings-close" class="btn-ghost">Đóng</button></div>
+      </div>
+    </div>
+
+    <!-- Tài khoản: đăng nhập email + mật khẩu để lưu dữ liệu lên mạng (src/cloudSave.js) -->
+    <div id="hs-account" class="hs-modal">
+      <div class="ms-panel hs-settings-panel">
+        <div class="ms-head">
+          <div class="ms-kicker">Tài khoản</div>
+          <div class="ms-title" id="ac-title">Đăng nhập</div>
+        </div>
+        <div class="ac-sec" id="ac-out">
+          <div class="ms-row"><span class="ms-label">Email</span><input id="ac-email" class="pf-input" type="email" autocomplete="email" placeholder="ban@email.com"></div>
+          <div class="ms-row"><span class="ms-label">Mật khẩu</span><input id="ac-pass" class="pf-input" type="password" autocomplete="current-password" placeholder="Tối thiểu 6 ký tự"></div>
+          <div class="ps-note">Đăng nhập để lưu Ruby, trang phục, hồ sơ và tiến độ sự kiện lên mạng: không mất khi đổi máy hay xoá dữ liệu trình duyệt. Lần đầu đăng nhập, dữ liệu đang có trên máy sẽ được đưa lên tài khoản.</div>
+        </div>
+        <div class="ac-sec" id="ac-in" hidden>
+          <div class="ms-row"><span class="ms-label">Email</span><span class="ac-who" id="ac-who"></span></div>
+          <div class="ms-row"><span class="ms-label">Lưu trữ</span><span class="ac-status" id="ac-status"></span></div>
+          <div class="ps-note">Đăng xuất sẽ xoá dữ liệu trên máy này (bản trên mạng vẫn giữ nguyên, đăng nhập lại là có).</div>
+        </div>
+        <div class="ac-msg" id="ac-msg"></div>
+        <div class="ms-actions">
+          <button id="ac-close" class="btn-ghost">Đóng</button>
+          <button id="ac-signout" class="btn-ghost" hidden>Đăng xuất</button>
+          <button id="ac-signup" class="btn-ghost">Đăng ký</button>
+          <button id="ac-signin" class="btn-ghost ac-primary">Đăng nhập</button>
+        </div>
       </div>
     </div>
   </div>

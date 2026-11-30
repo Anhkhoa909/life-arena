@@ -1,3 +1,6 @@
+// Phải đứng đầu: kéo dữ liệu tài khoản (Supabase) về localStorage trước khi game đọc (top-level await)
+import './cloudSave.js';
+import { initAccountUI } from './accountUI.js';
 import * as THREE from 'three';
 import { LaneMap } from './map.js';
 import { RobloxCharacter } from './character.js';
@@ -1306,6 +1309,7 @@ if (homeScreen && MODE === 'lobby') {
   $('hs-roster-close')?.addEventListener('click', () => $('hs-roster').classList.remove('show'));
   $('hs-settings-btn')?.addEventListener('click', () => $('hs-settings').classList.add('show'));
   $('hs-settings-close')?.addEventListener('click', () => $('hs-settings').classList.remove('show'));
+  initAccountUI();
   $('hs-bot')?.addEventListener('click', openMatchSetup);
   $('hs-online')?.addEventListener('click', openOnlineSetup);
   $('hs-team')?.addEventListener('click', () => openMatchSetup('team'));
@@ -1313,7 +1317,7 @@ if (homeScreen && MODE === 'lobby') {
   $('lb-home-btn')?.addEventListener('click', (e) => { e.stopPropagation(); setHome(true); });
   window.addEventListener('keydown', (e) => {
     if (!isHome() || e.code !== 'Escape') return;
-    for (const id of ['hs-roster', 'hs-settings']) $(id)?.classList.remove('show');
+    for (const id of ['hs-roster', 'hs-settings', 'hs-account']) $(id)?.classList.remove('show');
     if ($('hs-profile-modal')?.classList.contains('show')) closeProfile();
     if ($('hs-prison')?.classList.contains('show')) closePrison();
   });
