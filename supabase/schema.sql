@@ -7,6 +7,10 @@ create table if not exists public.saves (
   updated_at timestamptz not null default now()
 );
 
+-- Người đã đăng nhập được dùng bảng (project mới không tự cấp quyền); người chưa đăng nhập thì không
+grant select, insert, update on public.saves to authenticated;
+revoke all on public.saves from anon;
+
 -- Mỗi người chỉ đọc / ghi được dòng của chính mình
 alter table public.saves enable row level security;
 
