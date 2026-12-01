@@ -678,7 +678,7 @@ const lockBadge = (id) => (ownsChamp(id) ? '' : `<span class="champ-lock">${lock
 const champPicker = $('champ-picker');
 if (champPicker) {
   champPicker.innerHTML = Object.values(CHAMPIONS).map(c => `
-    <button class="champ-card${c.id === CHAMP_ID ? ' selected' : ''}${ownsChamp(c.id) ? '' : ' locked'}" data-champ="${c.id}" style="--champ-color:${c.color}" title="${ownsChamp(c.id) ? '' : `Chưa sở hữu · thử thoải mái ở Đấu tập · ${lockText(c.id)}`}">
+    <button class="champ-card${c.id === CHAMP_ID ? ' selected' : ''}${ownsChamp(c.id) ? '' : ' locked'}" data-champ="${c.id}" style="--champ-color:${c.color}" title="${c.role}${ownsChamp(c.id) ? '' : ` · Chưa sở hữu, thử thoải mái ở Đấu tập · ${lockText(c.id)}`}">
       <span class="cc-name">${c.name}${ownsChamp(c.id) ? '' : ' 🔒'} <small>· ${c.title}</small></span>
       <span class="cc-role">${c.role}</span>
     </button>`).join('');
@@ -1026,7 +1026,7 @@ function refreshChampLocks() {
   champPicker?.querySelectorAll('.champ-card').forEach(btn => {
     if (!ownsChamp(btn.dataset.champ)) return;
     btn.classList.remove('locked');
-    btn.title = '';
+    btn.title = CHAMPIONS[btn.dataset.champ].role;
     const name = btn.querySelector('.cc-name');
     if (name) name.innerHTML = name.innerHTML.replace(' 🔒', '');
   });
