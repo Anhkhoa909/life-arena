@@ -296,5 +296,16 @@
 - Người dùng: tăng thời gian rồng. Rồng **8s** (sim 84%) -> bù bằng phòng thủ: nhận 75% -> **90%** sát thương, hồi khi hoá 15% -> **10%** máu (không đụng tích nộ / chiêu rồng) -> sim ~**76%**.
 - `test_online` chờ hết rồng theo thời gian thật (trước cố định 6s). `test_skills` 804/804, `test_online` 92/92.
 
+### 88. Hắc Giông: dồn sức mạnh sang dạng thường (01/12/2026)
+- Người dùng: cầm con mực múa cả bộ chiêu chưa biến hình chưa tới 1/3 máu địch; sim 69% là ảo vì bot chỉ rút khi mất ~1/3 máu -> đứng ăn đòn tới lúc rồng.
+- Z trồi lên 380 -> **480**, X 200 -> **250**/nhịp, gầm hoá rồng 300 -> **450**, đánh thường 215 / 320. Bù: Long Độn 340, Long Vĩ 400, hồi máu khi lặn 3% -> **2%**, nộ 5 / 12. Sim bot Khó 69% -> 74%. Người dùng chơi thử: ổn.
+
+### 89. Khoá tướng + Cửa hàng tướng (01/12/2026)
+- Người dùng chốt: **miễn phí** Đấu Sĩ, Pháp Sư, Hộ Vệ, Tiễn Nữ · **Ma Quân** tặng khi thắng trận đầu (bất kỳ trận nào) · **Bạo Quân 200 Ruby** (Tân thủ) · Vạn Thú, Hỏa Quyền, Băng Tâm, Ảnh Sát, Hắc Giông **1400 Ruby**. Số liệu: `CHAMP_SHOP` (skillConfig.js).
+- `src/champOwnership.js`: lưu `lifeArena.champs` (tự lên Supabase). Có skin của tướng nào = có tướng đó. **Người chơi cũ** (đã có dữ liệu `lifeArena.*` trước bản này) được mở hết 11 tướng; nhận diện lúc nạp module, trước khi main.js ghi gì.
+- Đấu tập thử được mọi tướng. Đấu Bot / Đồng đội / Thử Thách Vua / Chơi với bạn chỉ chọn tướng đã có (thẻ khoá hiện giá, bấm thì mở cửa hàng; URL `?mode=1v1&champ=<khoá>` tự đổi sang tướng đã có).
+- Nút 🛒 Cửa hàng ở màn hình chính (trước là "Sắp có"): mua, "Thử ở Đấu tập". Màn hình chính hiện 🔒 + giá dưới tên tướng chưa có. Thắng trận đầu: dòng "🎉 Mở khoá tướng mới" ở màn kết quả.
+- Kiểm thử logic 16/16 (Node, localStorage giả), `test_skills` 804/804, `test_online` 92/92, build ổn. Chưa chạy thử giao diện trên trình duyệt.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

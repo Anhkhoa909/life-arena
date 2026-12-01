@@ -1,5 +1,7 @@
 // Phải đứng đầu: kéo dữ liệu tài khoản (Supabase) về localStorage trước khi game đọc (top-level await)
 import './cloudSave.js';
+// Ngay sau cloudSave: nhận ra người chơi cũ trước khi game ghi thêm gì vào localStorage
+import { ownsChamp, firstOwnedChamp, champUnlock, buyChamp, onMatchWin } from './champOwnership.js';
 import { initAccountUI } from './accountUI.js';
 import { initServiceUI } from './serviceUI.js';
 import * as THREE from 'three';
@@ -73,6 +75,8 @@ function saveChamp(id) {
 }
 let CHAMP_ID = params.get('champ') || loadSavedChamp() || 'brawler';
 if (!CHAMPIONS[CHAMP_ID]) CHAMP_ID = 'brawler';
+// Đấu Bot / Đồng đội chỉ mang được tướng đã sở hữu (Đấu tập thì thử mọi tướng)
+if (MODE === 'match' && !ownsChamp(CHAMP_ID)) CHAMP_ID = firstOwnedChamp(CHAMP_ID);
 saveChamp(CHAMP_ID);
 const CHAMP = CHAMPIONS[CHAMP_ID];
 // Skin đang mặc của tướng mình (skins.js). Trận qua mạng: skin của bạn gửi qua ?oskin=
@@ -128,6 +132,7 @@ document.body.classList.toggle('device-mobile', DEVICE === 'mobile');
 // view: 'practice' = vào thẳng sảnh luyện tập (đổi tướng ngay trong sảnh); bỏ trống = màn hình chính
 // mode: 'match' (1v1 với bot) | 'team' (2v2 với bot) | 'lobby'
 function gotoMode(mode, champId = CHAMP_ID, view = null) {
+  if ((mode === 'match' || mode === 'team') && !ownsChamp(champId)) return; // tướng chưa có: chỉ Đấu tập
   const url = new URL(window.location.href);
   if (mode === 'team') { url.searchParams.set('mode', '2v2'); url.searchParams.delete('trial'); mode = 'match'; }
   else if (mode === 'match') url.searchParams.set('mode', '1v1');
@@ -660,12 +665,21 @@ for (const key of ['Z', 'X', 'C']) {
 setText($('name-m1'), CHAMP.basic.name);
 setText($('guide-m1'), CHAMP.basic.desc);
 
-// Bảng chọn tướng ở sảnh
+// Nhãn khoá trên thẻ tướng chưa sở hữu: giá / cách mở
+function lockText(id) {
+  const u = champUnlock(id);
+  if (u.kind === 'firstWin') return '🔒 Thắng 1 trận để mở';
+  if (u.kind === 'buy') return `🔒 ${u.price.toLocaleString('vi-VN')} Ruby${u.starter ? ' · Tân thủ' : ''}`;
+  return '';
+}
+const lockBadge = (id) => (ownsChamp(id) ? '' : `<span class="champ-lock">${lockText(id)}</span>`);
+
+// Bảng chọn tướng ở sảnh (Đấu tập: thử được cả tướng chưa có)
 const champPicker = $('champ-picker');
 if (champPicker) {
   champPicker.innerHTML = Object.values(CHAMPIONS).map(c => `
-    <button class="champ-card${c.id === CHAMP_ID ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">
-      <span class="cc-name">${c.name} <small>· ${c.title}</small></span>
+    <button class="champ-card${c.id === CHAMP_ID ? ' selected' : ''}${ownsChamp(c.id) ? '' : ' locked'}" data-champ="${c.id}" style="--champ-color:${c.color}" title="${ownsChamp(c.id) ? '' : `Chưa sở hữu · thử thoải mái ở Đấu tập · ${lockText(c.id)}`}">
+      <span class="cc-name">${c.name}${ownsChamp(c.id) ? '' : ' 🔒'} <small>· ${c.title}</small></span>
       <span class="cc-role">${c.role}</span>
     </button>`).join('');
   champPicker.querySelectorAll('.champ-card').forEach(btn => {
@@ -699,9 +713,9 @@ function renderMatchChamps() {
   const box = $('ms-champs');
   if (!box) return;
   box.innerHTML = Object.values(CHAMPIONS).map(c => `
-    <button class="ms-card${c.id === matchChamp ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">
+    <button class="ms-card${c.id === matchChamp ? ' selected' : ''}${ownsChamp(c.id) ? '' : ' locked'}" data-champ="${c.id}" style="--champ-color:${c.color}">
       <span class="ms-card-name">${c.name} <small>· ${c.title}</small></span>
-      <span class="ms-card-role">${c.role}</span>
+      <span class="ms-card-role">${c.role}</span>${lockBadge(c.id)}
       <span class="ms-card-skills">
         <span><b>Z</b>${c.skills.Z.name}</span>
         <span><b>X</b>${c.skills.X.name}</span>
@@ -711,6 +725,7 @@ function renderMatchChamps() {
   box.querySelectorAll('.ms-card').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (!ownsChamp(btn.dataset.champ)) { openChampShop(btn.dataset.champ); return; } // chưa có: mở cửa hàng
       matchChamp = btn.dataset.champ;
       renderMatchChamps();
     });
@@ -721,8 +736,8 @@ function renderMatchChamps() {
 let matchSetupMode = 'match';
 function openMatchSetup(mode = 'match') {
   matchSetupMode = mode === 'team' ? 'team' : 'match';
-  if (!matchSetup) return gotoMode(matchSetupMode);
-  matchChamp = CHAMP_ID;
+  if (!matchSetup) return gotoMode(matchSetupMode, firstOwnedChamp(CHAMP_ID));
+  matchChamp = firstOwnedChamp(CHAMP_ID);
   renderMatchChamps();
   const team = matchSetupMode === 'team';
   setText($('ms-kicker'), team ? 'Đồng đội · 2 vs 2' : 'Đấu đơn · 1 vs 1');
@@ -742,7 +757,7 @@ matchSetup?.addEventListener('mousedown', (e) => e.stopPropagation());
 $('ms-cancel')?.addEventListener('click', closeMatchSetup);
 $('ms-start')?.addEventListener('click', () => gotoMode(matchSetupMode, matchChamp));
 window.addEventListener('keydown', (e) => {
-  if (!matchSetup?.classList.contains('show')) return;
+  if (!matchSetup?.classList.contains('show') || champShop?.classList.contains('show')) return;
   if (e.code === 'Escape') closeMatchSetup();
   if (e.code === 'Enter') gotoMode(matchSetupMode, matchChamp);
 });
@@ -750,7 +765,7 @@ window.addEventListener('keydown', (e) => {
 // --- CHƠI VỚI BẠN (ở sảnh): tạo phòng / nhập mã 5 số, chọn tướng, chủ phòng bấm Bắt đầu ---
 const onlineSetup = $('online-setup');
 let netRoom = null;
-let onlineChamp = CHAMP_ID;   // tướng mình mang vào trận
+let onlineChamp = firstOwnedChamp(CHAMP_ID); // tướng mình mang vào trận (chỉ tướng đã sở hữu)
 let friendChamp = null;       // tướng bạn của bạn đã chọn
 let friendSkin = null;        // skin bạn của bạn đang mặc (id)
 let friendName = null;        // tên + danh hiệu bạn của bạn (hồ sơ)
@@ -786,9 +801,10 @@ function renderOnlineLineup() {
   setText($('on-kicker'), ONLINE_FORMATS[onlineFmt].kicker);
   const box = $('on-champs');
   if (box) {
-    box.innerHTML = Object.values(CHAMPIONS).map(c =>
-      `<button class="on-chip${c.id === onlineChamp ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">${c.name}</button>`).join('');
-    box.querySelectorAll('.on-chip').forEach(btn => btn.addEventListener('click', () => {
+    box.innerHTML = Object.values(CHAMPIONS).map(c => ownsChamp(c.id)
+      ? `<button class="on-chip${c.id === onlineChamp ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">${c.name}</button>`
+      : `<button class="on-chip locked" disabled style="--champ-color:${c.color}" title="Chưa sở hữu · ${lockText(c.id)}">${c.name} 🔒</button>`).join('');
+    box.querySelectorAll('.on-chip[data-champ]').forEach(btn => btn.addEventListener('click', () => {
       onlineChamp = btn.dataset.champ;
       netRoom?.send(champMsg());
       renderOnlineLineup();
@@ -938,14 +954,97 @@ function renderHomeChamp() {
   setText($('hs-champ-title'), CHAMP.title);
   setText($('hs-champ-role'), CHAMP.role);
   $('hs-champ-skills').innerHTML = ['Z', 'X', 'C'].map(k => `<span><b>${k}</b>${CHAMP.skills[k].name}</span>`).join('');
+  // Tướng chưa có: hiện cách mở + nút mua / thử ngay dưới tên
+  const lock = $('hs-champ-lock');
+  if (lock) {
+    lock.innerHTML = ownsChamp(CHAMP_ID) ? '' : `<span>${lockText(CHAMP_ID)}</span>
+      <button class="cs-btn" id="hs-lock-shop">🛒 Cửa hàng</button>`;
+    $('hs-lock-shop')?.addEventListener('click', () => openChampShop(CHAMP_ID));
+  }
 }
+
+// --- CỬA HÀNG TƯỚNG ---
+const champShop = $('champ-shop');
+let champShopFocus = null;
+let champShopMsg = { text: '', ok: false };
+function openChampShop(focusId = null) {
+  if (!champShop) return;
+  champShopFocus = focusId;
+  champShopMsg = { text: '', ok: false };
+  renderChampShop();
+  champShop.classList.add('show');
+  input.enabled = false;
+  input.cancelAiming();
+  champShop.querySelector('.cs-card.focus')?.scrollIntoView({ block: 'nearest' });
+}
+function closeChampShop() {
+  champShop?.classList.remove('show');
+  input.enabled = !isHome() && !matchSetup?.classList.contains('show');
+}
+function renderChampShop() {
+  const grid = $('cs-grid');
+  if (!grid) return;
+  const ruby = getRuby();
+  setText($('cs-ruby'), ruby.toLocaleString('vi-VN'));
+  const msg = $('cs-msg');
+  if (msg) { msg.textContent = champShopMsg.text; msg.className = `cs-msg${champShopMsg.ok ? ' ok' : ''}`; }
+  grid.innerHTML = Object.values(CHAMPIONS).map(c => {
+    const u = champUnlock(c.id);
+    const status = u.kind === 'free' ? '<span class="cs-status owned">✓ Miễn phí</span>'
+      : u.kind === 'owned' ? '<span class="cs-status owned">✓ Đã sở hữu</span>'
+      : u.kind === 'firstWin' ? '<span class="cs-status">🔒 Quà thắng trận đầu tiên</span>'
+      : `<span class="cs-status">🔒 Chưa sở hữu</span>`;
+    const buy = u.kind === 'buy'
+      ? `<button class="cs-btn buy" data-buy="${c.id}"${ruby < u.price ? ' disabled' : ''}>Mua · ${u.price.toLocaleString('vi-VN')} Ruby</button>` : '';
+    const tryBtn = u.kind === 'buy' || u.kind === 'firstWin' ? `<button class="cs-btn" data-try="${c.id}">Thử ở Đấu tập</button>` : '';
+    return `<div class="ms-card cs-card${c.id === champShopFocus ? ' focus' : ''}" style="--champ-color:${c.color}">
+      <span class="ms-card-name">${c.name}${u.starter ? '<span class="cs-starter">Tân thủ</span>' : ''} <small>· ${c.title}</small></span>
+      <span class="ms-card-role">${c.role}</span>
+      ${status}
+      <span class="cs-actions">${buy}${tryBtn}</span>
+    </div>`;
+  }).join('');
+  grid.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.buy;
+    const r = buyChamp(id);
+    champShopMsg = r.ok ? { text: `✓ Đã mở khoá ${CHAMPIONS[id].name}! Giờ mang vào trận được rồi.`, ok: true } : { text: r.reason, ok: false };
+    if (r.ok) {
+      soundFX.playStunChime?.();
+      setText($('hs-ruby-count'), getRuby().toLocaleString('vi-VN'));
+      champShopFocus = id;
+      refreshChampLocks();
+    }
+    renderChampShop();
+  }));
+  grid.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', () => gotoMode('lobby', b.dataset.try, 'practice')));
+}
+// Mua xong: vẽ lại mọi chỗ có hiện trạng thái khoá
+function refreshChampLocks() {
+  renderHomeChamp();
+  if ($('hs-roster')?.classList.contains('show')) renderHomeRoster();
+  if (matchSetup?.classList.contains('show')) renderMatchChamps();
+  champPicker?.querySelectorAll('.champ-card').forEach(btn => {
+    if (!ownsChamp(btn.dataset.champ)) return;
+    btn.classList.remove('locked');
+    btn.title = '';
+    const name = btn.querySelector('.cc-name');
+    if (name) name.innerHTML = name.innerHTML.replace(' 🔒', '');
+  });
+}
+champShop?.addEventListener('mousedown', (e) => e.stopPropagation());
+champShop?.addEventListener('pointerdown', (e) => e.stopPropagation());
+$('cs-close')?.addEventListener('click', closeChampShop);
+$('hs-shop-btn')?.addEventListener('click', () => openChampShop());
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && champShop?.classList.contains('show')) { e.stopImmediatePropagation(); closeChampShop(); }
+}, true);
 function renderHomeRoster() {
   const grid = $('hs-roster-grid');
   if (!grid) return;
   grid.innerHTML = Object.values(CHAMPIONS).map(c => `
-    <button class="ms-card${c.id === CHAMP_ID ? ' selected' : ''}" data-champ="${c.id}" style="--champ-color:${c.color}">
+    <button class="ms-card${c.id === CHAMP_ID ? ' selected' : ''}${ownsChamp(c.id) ? '' : ' locked'}" data-champ="${c.id}" style="--champ-color:${c.color}">
       <span class="ms-card-name">${c.name} <small>· ${c.title}</small></span>
-      <span class="ms-card-role">${c.role}</span>
+      <span class="ms-card-role">${c.role}</span>${lockBadge(c.id)}
     </button>`).join('');
   grid.querySelectorAll('.ms-card').forEach(btn => btn.addEventListener('click', () => {
     if (btn.dataset.champ !== CHAMP_ID) gotoMode('lobby', btn.dataset.champ);
@@ -1095,7 +1194,7 @@ function gotoTrial(room) {
   url.searchParams.set('mode', '1v1');
   url.searchParams.set('trial', room);
   url.searchParams.set('diff', 'hard');
-  url.searchParams.set('champ', CHAMP_ID);
+  url.searchParams.set('champ', firstOwnedChamp(CHAMP_ID)); // tướng chưa sở hữu thì đổi sang tướng đã có
   for (const k of ['view', 'tryskin', 'bot']) url.searchParams.delete(k);
   window.location.href = url.toString();
 }
@@ -1469,11 +1568,12 @@ function endMatch() {
   if (hostSync) hostSync.onMatchOver(match.winner);
   const win = match.winner === ME;
   // RUBY: thắng bot Dễ / Thường / Khó 50 / 100 / 150, thắng người chơi 300, thua 10
-  let reward = null, total = getRuby(), ev = null;
+  let reward = null, total = getRuby(), ev = null, newChamp = null;
   if (!matchRewarded) {
     matchRewarded = true;
     reward = rubyReward({ online: VS_PLAYER, diff: DIFF_ID, win });
     addRuby(reward.amount);
+    if (win) newChamp = onMatchWin(); // thắng trận đầu: tặng Ma Quân
     // Sự kiện Ngục Linh Hồn: tiến độ nhiệm vụ + quà (Ruby của phòng giam cộng thẳng vào ví)
     ev = recordMatch({
       win, online: VS_PLAYER, diff: DIFF_ID, champ: CHAMP_ID,
@@ -1490,7 +1590,8 @@ function endMatch() {
     setText($('go-sub'), `Tỉ số ${match.deaths[OPP] || 0} – ${match.deaths[ME] || 0} sau ${formatTime(match.time)}`);
     const rw = $('go-reward');
     if (rw && reward) {
-      rw.innerHTML = `<span class="ruby-gem"></span> +${reward.amount} Ruby <small>· ${reward.label} · tổng ${total}</small>`;
+      rw.innerHTML = `<span class="ruby-gem"></span> +${reward.amount} Ruby <small>· ${reward.label} · tổng ${total}</small>`
+        + (newChamp ? `<div class="go-newchamp">🎉 Mở khoá tướng mới: <b>${CHAMPIONS[newChamp].name}</b> · quà thắng trận đầu tiên!</div>` : '');
       rw.classList.add('show');
     }
     const evBox = $('go-event');

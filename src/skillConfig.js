@@ -95,6 +95,16 @@ export const RUBY = {
   lose: 10
 };
 
+// SỞ HỮU TƯỚNG (người dùng, 01/12/2026): 4 tướng miễn phí, Ma Quân tặng khi thắng trận đầu,
+// Bạo Quân là tướng tân thủ 200 Ruby, còn lại 1400 Ruby. Tướng chưa có vẫn thử được ở Đấu tập.
+// Có skin của tướng nào thì coi như có tướng đó. Người chơi cũ (đã có dữ liệu trước bản này) được mở hết.
+export const CHAMP_SHOP = {
+  free: ['brawler', 'mage', 'golem', 'archer'],
+  firstWin: 'vampire',
+  prices: { tyrant: 200, beast: 1400, flame: 1400, frost: 1400, shadow: 1400, axolotl: 1400 },
+  starter: ['tyrant']     // nhãn "Tân thủ" trong cửa hàng
+};
+
 // Tướng bot được chọn ngẫu nhiên mỗi trận (cả 6 tướng đều có AI)
 export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow', 'axolotl'];
 

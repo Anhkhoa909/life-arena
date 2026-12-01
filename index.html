@@ -319,6 +319,33 @@
       z-index: 95;
     }
     #match-setup.show { display: flex; }
+    /* CỬA HÀNG TƯỚNG (trên cả bảng chọn tướng) */
+    #champ-shop {
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px;
+      background: rgba(4, 7, 14, 0.78); backdrop-filter: blur(3px); z-index: 97;
+    }
+    #champ-shop.show { display: flex; }
+    #cs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; max-height: 58vh; overflow-y: auto; padding: 2px; }
+    .cs-card { cursor: default; }
+    .cs-card:hover { transform: none; }
+    .cs-card.focus { box-shadow: 0 0 0 1px var(--champ-color), 0 0 22px color-mix(in srgb, var(--champ-color) 35%, transparent); }
+    .cs-status { font-size: 12px; font-weight: 700; color: #9aa6bf; margin-top: 4px; }
+    .cs-status.owned { color: #6fe39a; }
+    .cs-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .cs-btn { padding: 6px 10px; font: 800 12px 'Segoe UI', sans-serif; cursor: pointer; color: #fff; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); border-radius: 4px; }
+    .cs-btn.buy { background: linear-gradient(180deg, #ff4d6d, #b8203f); border-color: #ff9aae; }
+    .cs-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .cs-starter { display: inline-block; margin-left: 4px; padding: 1px 6px; font-size: 10px; font-weight: 800; color: #0a0c14; background: #6fe39a; border-radius: 3px; vertical-align: middle; }
+    .cs-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .cs-wallet { font-size: 14px; font-weight: 700; }
+    .cs-msg { font-size: 13px; font-weight: 700; color: #ff8a9a; min-height: 18px; }
+    .cs-msg.ok { color: #6fe39a; }
+    .champ-lock { font-size: 11px; font-weight: 700; color: #ffcf6a; }
+    .ms-card.locked, .champ-card.locked { opacity: 0.72; }
+    .ms-card.locked .ms-card-skills { display: none; }
+    .on-chip.locked { opacity: 0.4; cursor: not-allowed; }
+    .hs-champ-lock { margin: 6px 0 2px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 700; color: #ffcf6a; }
+    .hs-champ-lock:empty { display: none; }
     .ms-panel {
       width: min(920px, 100%);
       display: flex;
@@ -491,7 +518,8 @@
     .sv-text { flex: none; resize: vertical; min-height: 110px; font-weight: 500; line-height: 1.45; font-family: 'Segoe UI', sans-serif; }
     .sv-count { align-self: flex-end; margin-top: -6px; font-size: 11px; color: #7f8aa3; }
     .sv-login { align-items: flex-start; }    .go-reward { display: none; align-items: center; gap: 10px; margin-top: 10px; font: 800 20px 'Segoe UI', sans-serif; color: #ffd6de; }
-    .go-reward.show { display: flex; justify-content: center; }
+    .go-reward.show { display: flex; justify-content: center; flex-wrap: wrap; }
+    .go-newchamp { flex-basis: 100%; text-align: center; font-size: 16px; color: #6fe39a; }
     .go-reward small { font-size: 13px; font-weight: 600; color: #b8a0a8; }
     .go-event {
       display: none; margin: 12px auto 0; max-width: min(560px, 92vw); padding: 10px 16px; text-align: left;
@@ -1658,7 +1686,7 @@
         <div class="hs-ruby" title="Ruby: thắng bot Dễ / Thường / Khó +50 / 100 / 150 · thắng người chơi +300 · thua +10">
           <span class="ruby-gem"></span><span id="hs-ruby-count">0</span>
         </div>
-        <button class="hs-icon-btn" disabled title="Mua skin, tướng... bằng Ruby - sắp có">🛒 Cửa hàng · Sắp có</button>
+        <button id="hs-shop-btn" class="hs-icon-btn" title="Cửa hàng: mua tướng bằng Ruby">🛒<span class="hs-btn-txt"> Cửa hàng</span></button>
         <button id="hs-gift-btn" class="hs-icon-btn" title="Giftcode: nhập mã nhận Ruby, skin">🎁<span class="hs-btn-txt"> Giftcode</span></button>
         <button id="hs-fb-btn" class="hs-icon-btn" title="Góp ý: báo lỗi, đề xuất ý tưởng">💬<span class="hs-btn-txt"> Góp ý</span></button>
         <button id="hs-account-btn" class="hs-icon-btn" title="Tài khoản: đăng nhập để lưu tiến độ lên mạng">👤 <span id="hs-account-label">Đăng nhập</span></button>
@@ -1672,6 +1700,7 @@
       <div class="hs-champ-name" id="hs-champ-name"></div>
       <div class="hs-champ-title" id="hs-champ-title"></div>
       <div class="hs-champ-role" id="hs-champ-role"></div>
+      <div class="hs-champ-lock" id="hs-champ-lock"></div>
       <div class="hs-champ-skills" id="hs-champ-skills"></div>
       <div class="hs-skins-label">Trang phục</div>
       <div class="hs-skins" id="hs-skins"></div>
@@ -1971,6 +2000,23 @@
           <span class="bp-main">Bắt đầu</span>
           <span class="bp-tag" id="on-start-tag">CHỜ BẠN <span class="bp-arrow">›</span></span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CỬA HÀNG TƯỚNG: mua tướng bằng Ruby (mở từ màn hình chính hoặc khi bấm tướng khoá) -->
+  <div id="champ-shop">
+    <div class="ms-panel">
+      <div class="ms-head">
+        <div class="ms-kicker">Cửa hàng</div>
+        <div class="ms-title">Tướng</div>
+      </div>
+      <div id="cs-grid"></div>
+      <div class="cs-msg" id="cs-msg"></div>
+      <div class="cs-foot">
+        <span class="cs-wallet">Bạn có <span class="ruby-gem"></span><b id="cs-ruby">0</b> Ruby</span>
+        <span class="ms-opponent">Tướng chưa có vẫn thử được ở Đấu tập</span>
+        <button id="cs-close" class="btn-ghost">Đóng</button>
       </div>
     </div>
   </div>
