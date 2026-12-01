@@ -80,7 +80,7 @@ export class MoonShadow extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
     super(scene, {
-      name: 'Ảnh Sát',
+      name: 'Selyx',
       ...opts,
       kit: SHADOW_SKILLS,
       stats: SHADOW_STATS,

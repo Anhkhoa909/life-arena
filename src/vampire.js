@@ -67,7 +67,7 @@ export class BloodVampire extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
     super(scene, {
-      name: 'Huyết Dạ',
+      name: 'Noxa',
       ...opts,
       kit: VAMPIRE_SKILLS,
       stats: VAMPIRE_STATS,

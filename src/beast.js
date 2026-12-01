@@ -72,7 +72,7 @@ export class BeastMage extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
     super(scene, {
-      name: 'Vạn Thú',
+      name: 'Fera',
       ...opts,
       kit: BEAST_SKILLS,
       stats: BEAST_STATS,

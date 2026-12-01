@@ -41,7 +41,7 @@ export const KINGS = [
     name: 'Vua Biển Băng', era: 'Thế kỷ IX', lie: 'He will sink the islands.',
     reward: { ruby: 250, seals: 3, skin: 'mage-royal' },
     missions: [
-      { id: 'r3-icewater', text: 'Thắng 1 trận bằng Băng Tâm hoặc Hư Thanh', target: 1, gain: (s) => s.win && (s.champ === 'frost' || s.champ === 'mage') ? 1 : 0 },
+      { id: 'r3-icewater', text: 'Thắng 1 trận bằng Gelia hoặc Albo', target: 1, gain: (s) => s.win && (s.champ === 'frost' || s.champ === 'mage') ? 1 : 0 },
       { id: 'r3-kills', text: 'Hạ 10 tướng địch', target: 10, gain: (s) => s.kills },
       { id: 'r3-hardplay', text: 'Chơi 2 trận với bot Khó', target: 2, gain: (s) => hardBot(s) ? 1 : 0 }
     ]
@@ -78,7 +78,7 @@ export const KINGS = [
     note: 'Vị vua cuối cùng và khó thuyết phục nhất. Ông từng biết Gusest khi Gusest mới 20 tuổi.',
     reward: { skin: 'brawler-gusest', seals: 5 },
     missions: [
-      { id: 'r7-gusest', text: 'Thắng bot Khó bằng Hùng Chấn', target: 1, gain: (s) => s.win && hardBot(s) && s.champ === 'brawler' ? 1 : 0 },
+      { id: 'r7-gusest', text: 'Thắng bot Khó bằng Terro', target: 1, gain: (s) => s.win && hardBot(s) && s.champ === 'brawler' ? 1 : 0 },
       { id: 'r7-streak', text: 'Thắng 3 trận liên tiếp', target: 3, mode: 'max', value: (s, st) => st.streak },
       { id: 'r7-hard3', text: 'Thắng bot Khó 3 lần', target: 3, gain: (s) => s.win && hardBot(s) ? 1 : 0 }
     ]

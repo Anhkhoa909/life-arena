@@ -2856,7 +2856,7 @@ console.log('\n[Tên] Tên riêng · danh hiệu, tên chiêu');
   check('mọi tướng có tên riêng & danh hiệu', all.every(c => c.name && c.title));
   check('mọi chiêu có tên', all.every(c => c.basic.name && ['Z', 'X', 'C'].every(k => c.skills[k].name)));
   check('tên tướng không trùng tên chiêu', all.every(c => !['Z', 'X', 'C'].some(k => c.skills[k].name === c.name)));
-  check('Bạo Quân hiệu Thiên Vương', champLabel(CHAMPIONS.tyrant) === 'Thiên Cung Bạo Quân · Thiên Vương');
+  check('Bạo Quân hiệu Thiên Vương', champLabel(CHAMPIONS.tyrant) === 'Solva · Thiên Vương'); // đổi tên tiếng Anh 01/12/2026
   check('chỉ Bạo Quân mang chữ "Vương" trong danh hiệu', all.filter(c => c.title.includes('Vương')).map(c => c.id).join() === 'tyrant');
   check('chiêu cuối Bạo Quân: thường / đủ Thiên Quang', CHAMPIONS.tyrant.skills.C.name === 'Liệt Nhật Thiên Phạt' && CHAMPIONS.tyrant.skills.C.empoweredName === 'Thiên Vương Phán Quyết');
   check('Hộ Vệ: Z là Bắt Cóc, X lần 2 là Thạch Thủ Quật', CHAMPIONS.golem.skills.Z.name === 'Bắt Cóc' && CHAMPIONS.golem.skills.X.recastName === 'Thạch Thủ Quật');

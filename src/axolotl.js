@@ -82,7 +82,7 @@ export class BlackAxolotl extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
     super(scene, {
-      name: 'Hắc Giông',
+      name: 'Axo',
       ...opts,
       kit: AXOLOTL_SKILLS,
       stats: AXOLOTL_STATS,

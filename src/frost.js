@@ -70,7 +70,7 @@ export class FrostHealer extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
     super(scene, {
-      name: 'Băng Tâm',
+      name: 'Gelia',
       ...opts,
       kit: FROST_SKILLS,
       stats: FROST_STATS,

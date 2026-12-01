@@ -73,7 +73,7 @@ export class SunTyrant extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
     super(scene, {
-      name: 'Thiên Cung Bạo Quân',
+      name: 'Solva',
       ...opts,
       kit: TYRANT_SKILLS,
       stats: TYRANT_STATS,

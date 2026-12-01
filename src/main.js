@@ -1151,8 +1151,8 @@ function renderPrison(breaking = new Set()) {
       <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / d.target) * 100}%"></div></div></div>`;
   }).join('');
   $('pr-final').innerHTML = (allFreed(st)
-    ? `👑 Aris đã được tự do! Bạn đã nhận skin <b>${SKINS['tyrant-aris'].name}</b> cho Thiên Cung Bạo Quân và danh hiệu <b>${COSMETICS['title-liberator'].name}</b>.`
-    : `👑 Đứt đủ 7 xích: skin <b>${SKINS['tyrant-aris'].name}</b> (Thiên Cung Bạo Quân · ${SKINS['tyrant-aris'].tier}) + danh hiệu <b>${COSMETICS['title-liberator'].name}</b>. Ánh sáng tự tìm đến ngài.`)
+    ? `👑 Aris đã được tự do! Bạn đã nhận skin <b>${SKINS['tyrant-aris'].name}</b> cho ${CHAMPIONS.tyrant.name} và danh hiệu <b>${COSMETICS['title-liberator'].name}</b>.`
+    : `👑 Đứt đủ 7 xích: skin <b>${SKINS['tyrant-aris'].name}</b> (${CHAMPIONS.tyrant.name} · ${SKINS['tyrant-aris'].tier}) + danh hiệu <b>${COSMETICS['title-liberator'].name}</b>. Ánh sáng tự tìm đến ngài.`)
     + ` <button class="pr-try" data-try="tyrant-aris">👁 Xem thử</button>`;
   bindTryButtons($('pr-final'));
   renderGiftBox();

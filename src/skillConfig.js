@@ -1144,7 +1144,7 @@ export const BOT_BUILDS = {
 export const CHAMPIONS = {
   brawler: {
     id: 'brawler',
-    name: 'Hùng Chấn',
+    name: 'Terro',
     title: 'Địa Chấn Quyền Sư',
     role: 'Đấu sĩ cận chiến · khống chế diện rộng',
     color: '#00e5ff',
@@ -1158,7 +1158,7 @@ export const CHAMPIONS = {
   },
   mage: {
     id: 'mage',
-    name: 'Hư Thanh',
+    name: 'Albo',
     title: 'Bạch Diệt Pháp Sư',
     role: 'Pháp sư · sát thương bùng nổ từ xa',
     color: '#e9e4ff',
@@ -1172,7 +1172,7 @@ export const CHAMPIONS = {
   },
   tyrant: {
     id: 'tyrant',
-    name: 'Thiên Cung Bạo Quân',
+    name: 'Solva',
     title: 'Thiên Vương',
     role: 'Sát thủ · giáo ánh sáng, cơ động cao',
     color: '#ffd54a',
@@ -1191,7 +1191,7 @@ export const CHAMPIONS = {
   },
   golem: {
     id: 'golem',
-    name: 'Bàn Thạch',
+    name: 'Rokka',
     title: 'Thạch Giáp Hộ Vệ',
     role: 'Đỡ đòn · Hỗ trợ · rất trâu, cõng đồng đội, khống chế diện rộng',
     color: '#c9a27a',
@@ -1205,7 +1205,7 @@ export const CHAMPIONS = {
   },
   archer: {
     id: 'archer',
-    name: 'Phong Linh',
+    name: 'Venya',
     title: 'Thần Tiễn Phong Vân',
     role: 'Xạ thủ · bắn xa, thả diều',
     color: '#7dffa8',
@@ -1219,7 +1219,7 @@ export const CHAMPIONS = {
   },
   vampire: {
     id: 'vampire',
-    name: 'Huyết Dạ',
+    name: 'Noxa',
     title: 'Hấp Huyết Ma Quân',
     role: 'Sát thủ cận chiến · tốc biến, hút máu',
     color: '#ff3d5a',
@@ -1239,7 +1239,7 @@ export const CHAMPIONS = {
   },
   beast: {
     id: 'beast',
-    name: 'Vạn Thú',
+    name: 'Fera',
     title: 'Ngự Linh Pháp Sư',
     role: 'Pháp sư · triệu hồi linh thú, khống chế',
     color: '#b98cff',
@@ -1253,7 +1253,7 @@ export const CHAMPIONS = {
   },
   flame: {
     id: 'flame',
-    name: 'Hỏa Quyền',
+    name: 'Fogo',
     title: 'Viêm Long Quyền Sư',
     role: 'Đấu sĩ · đấm lửa, quá nhiệt',
     color: '#ff7a2e',
@@ -1267,7 +1267,7 @@ export const CHAMPIONS = {
   },
   frost: {
     id: 'frost',
-    name: 'Băng Tâm',
+    name: 'Gelia',
     title: 'Hàn Thủy Y Nữ',
     role: 'Hỗ trợ · băng nước, khống chế diện rộng, hồi máu',
     color: '#8fe3ff',
@@ -1281,7 +1281,7 @@ export const CHAMPIONS = {
   },
   shadow: {
     id: 'shadow',
-    name: 'Ảnh Sát',
+    name: 'Selyx',
     title: 'Nguyệt Ảnh Phi Tiêu',
     role: 'Xạ thủ · phi tiêu, 2 dạng trăng, cơ động',
     color: '#9d8cff',
@@ -1309,7 +1309,7 @@ export const CHAMPIONS = {
   },
   axolotl: {
     id: 'axolotl',
-    name: 'Hắc Giông',
+    name: 'Axo',
     title: 'Mặc Triều Huyết Nhãn',
     role: 'Đấu sĩ · lặn đất, tích nộ hoá rồng',
     color: '#e8304f',

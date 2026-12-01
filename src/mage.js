@@ -52,7 +52,7 @@ export class EraserMage extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
     super(scene, {
-      name: 'Hư Thanh',
+      name: 'Albo',
       ...opts,
       kit: MAGE_SKILLS,
       stats: MAGE_STATS,

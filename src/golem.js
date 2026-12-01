@@ -38,7 +38,7 @@ export class StoneGolem extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
     super(scene, {
-      name: 'Bàn Thạch',
+      name: 'Rokka',
       ...opts,
       kit: GOLEM_SKILLS,
       stats: GOLEM_STATS,

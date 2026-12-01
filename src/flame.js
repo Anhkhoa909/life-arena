@@ -62,7 +62,7 @@ export class FlameFist extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
     super(scene, {
-      name: 'Hỏa Quyền',
+      name: 'Fogo',
       ...opts,
       kit: FLAME_SKILLS,
       stats: FLAME_STATS,

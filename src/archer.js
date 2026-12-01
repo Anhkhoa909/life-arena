@@ -58,7 +58,7 @@ export class WindArcher extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
     super(scene, {
-      name: 'Phong Linh',
+      name: 'Venya',
       ...opts,
       kit: ARCHER_SKILLS,
       stats: ARCHER_STATS,

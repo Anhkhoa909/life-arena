@@ -18,7 +18,7 @@ const PALETTES = {
 };
 
 export class RobloxCharacter {
-  constructor(scene, { team = 'blue', name = 'Hùng Chấn', spawnPoint = null, palette = null, kit = SKILLS, championId = 'brawler', stats = null, skin = null } = {}) {
+  constructor(scene, { team = 'blue', name = 'Terro', spawnPoint = null, palette = null, kit = SKILLS, championId = 'brawler', stats = null, skin = null } = {}) {
     const S = { ...CHAMPION, ...(stats || {}) }; // chỉ số riêng của tướng ghi đè chỉ số chung
     this.scene = scene;
     this.group = new THREE.Group();
