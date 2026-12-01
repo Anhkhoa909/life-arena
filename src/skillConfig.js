@@ -923,7 +923,7 @@ export const AXOLOTL_SKILLS = {
     inkDuration: 3.0,
     inkSlow: 0.3,           // kẻ địch đứng trong mực chậm 30%
     surfaceRadius: 4.0,     // gợn sóng đỏ khi trồi lên
-    surfaceDamage: 380,     // 250 -> 320 -> 380 (người dùng chơi thử: yếu)
+    surfaceDamage: 480,     // 250 -> 320 -> 380 -> 480 (người dùng 01/12: dạng thường múa cả bộ chưa tới 1/3 máu địch)
     surfaceKnockup: 9.0,
     surfaceStun: 0.6        // 0.4 -> 0.6: đủ lâu để nối X / C
   },
@@ -938,7 +938,7 @@ export const AXOLOTL_SKILLS = {
     radius: 5.0,            // vòng xoáy lớn
     spinTime: 1.2,
     ticks: 3,               // số nhịp sát thương trong lúc xoáy
-    damagePerTick: 200,     // 140 -> 180 -> 200 (3 nhịp = 600)
+    damagePerTick: 250,     // 140 -> 180 -> 200 -> 250 (3 nhịp = 750)
     tickSlow: 0.35,         // mỗi nhịp xoáy làm chậm 35% trong 0.5s -> khó chạy khỏi vòng
     tickSlowDuration: 0.5,
     spinSpeedFactor: 0.75   // vừa xoáy vừa đi, tốc chạy x0.75
@@ -954,7 +954,7 @@ export const AXOLOTL_SKILLS = {
     scale: 1.75,            // to gấp ~2
     hitRadius: 1.9,         // to hơn -> dễ bị đánh trúng hơn (công bằng)
     roarRadius: 6.0,
-    roarDamage: 300,
+    roarDamage: 450,        // 300 -> 450: cú gầm hoá rồng là phát dồn sát thương
     roarKnockback: 16.0,
     heal: 0.1,              // hồi 10% máu tối đa khi hoá rồng (25 -> 15 -> 10: bù rồng 8s)
     damageTaken: 0.9,       // dạng rồng nhận 90% sát thương (0.75 -> 0.9: bù rồng 8s)
@@ -964,8 +964,8 @@ export const AXOLOTL_SKILLS = {
   // NỘ (thanh ở góc ô C): đánh nhau tích nộ, đầy thì dùng được C
   RAGE: {
     max: 100,
-    perBasic: 6,            // đánh thường trúng tướng (8 -> 6: hoá rồng quá thường xuyên, sim 76%)
-    perSkillHit: 15,        // chiêu trúng tướng (mỗi lần trúng) (20 -> 15)
+    perBasic: 5,            // đánh thường trúng tướng (8 -> 6 -> 5: dạng thường đã đau hơn, rồng đến muộn hơn chút)
+    perSkillHit: 12,        // chiêu trúng tướng (mỗi lần trúng) (20 -> 15 -> 12)
     perHitTaken: 3,         // bị tướng địch đánh trúng (4 -> 3)
     minionFactor: 0.25,     // đánh lính được 1/4 (hình nhân luyện tập tính như tướng)
     decayDelay: 8.0,        // không đánh nhau bấy lâu thì nộ tụt dần (4 -> 8: người dùng thấy hết nộ nhanh; X hồi 6s > 4s nên chờ chiêu là tụt)
@@ -979,7 +979,7 @@ export const AXOLOTL_SKILLS = {
     distance: 12.0,
     travelTime: 0.35,
     width: 3.2,
-    damage: 380,
+    damage: 340,            // 380 -> 340: bù dạng thường mạnh lên
     knockup: 13.0,
     stun: 0.7
   },
@@ -990,7 +990,7 @@ export const AXOLOTL_SKILLS = {
     manaCost: 25,
     radius: 8.0,
     sweepTime: 0.3,
-    damage: 450,
+    damage: 400,            // 450 -> 400: bù dạng thường mạnh lên
     knockback: 18.0,
     slow: 0.4,
     slowDuration: 1.5
@@ -1008,13 +1008,13 @@ export const AXOLOTL_SKILLS = {
   M1: {
     reach: 4.3,
     interval: 0.5,
-    damage: 200,            // 180 -> 200
-    finisherDamage: 300
+    damage: 215,            // 180 -> 200 -> 215
+    finisherDamage: 320
   },
 
   // NỘI TẠI: TÁI SINH - đang lặn hoặc đứng trên vệt mực của mình thì hồi máu
   PASSIVE: {
-    regenPerSecond: 0.03    // 3% máu tối đa mỗi giây
+    regenPerSecond: 0.02    // 3% -> 2%: sim chết ít nhất game mà sát thương thấp nhất -> bớt trâu, dồn vào sát thương
   }
 };
 
