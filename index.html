@@ -320,26 +320,42 @@
     }
     #match-setup.show { display: flex; }
     /* CỬA HÀNG TƯỚNG (trên cả bảng chọn tướng) */
+    /* Toàn màn hình; mỗi ô: avatar + tên + giá */
     #champ-shop {
-      position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px;
-      background: rgba(4, 7, 14, 0.78); backdrop-filter: blur(3px); z-index: 97;
+      position: absolute; inset: 0; display: none; flex-direction: column; gap: 16px; padding: 22px 32px;
+      background: rgba(4, 7, 14, 0.96); z-index: 97; color: #fff; font-family: 'Segoe UI', sans-serif;
     }
     #champ-shop.show { display: flex; }
-    #cs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; max-height: 58vh; overflow-y: auto; padding: 2px; }
-    .cs-card { cursor: default; }
-    .cs-card:hover { transform: none; }
-    .cs-card.focus { box-shadow: 0 0 0 1px var(--champ-color), 0 0 22px color-mix(in srgb, var(--champ-color) 35%, transparent); }
-    .cs-status { font-size: 12px; font-weight: 700; color: #9aa6bf; margin-top: 4px; }
-    .cs-status.owned { color: #6fe39a; }
-    .cs-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .cs-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .cs-head-right { display: flex; align-items: center; gap: 12px; }
+    #cs-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; align-content: start; grid-auto-rows: max-content; padding: 2px; }
+    .cs-card {
+      display: flex; flex-direction: column; overflow: hidden; border-radius: 10px;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--champ-color) 22%, #121826), #0d121d 70%);
+      border: 1.5px solid color-mix(in srgb, var(--champ-color) 45%, transparent);
+    }
+    .cs-card.focus { box-shadow: 0 0 0 2px var(--champ-color), 0 0 24px color-mix(in srgb, var(--champ-color) 45%, transparent); }
+    .cs-art { aspect-ratio: 176 / 232; display: flex; align-items: flex-end; justify-content: center; }
+    .cs-art img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.3s; }
+    .cs-art img.ready { opacity: 1; }
+    .cs-card.locked .cs-art img.ready { filter: saturate(0.55) brightness(0.8); }
+    .cs-name { padding: 8px 8px 4px; text-align: center; font-size: 16px; font-weight: 900; letter-spacing: 1px; color: var(--champ-color); }
+    .cs-price { margin: 4px 10px 10px; padding: 7px 6px; text-align: center; font: 800 13px 'Segoe UI', sans-serif; border-radius: 6px; color: #9aa6bf; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); }
+    .cs-price.owned { color: #6fe39a; }
+    button.cs-price { cursor: pointer; color: #fff; background: linear-gradient(180deg, #ff4d6d, #b8203f); border-color: #ff9aae; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    button.cs-price:hover:not(:disabled) { filter: brightness(1.15); }
+    button.cs-price:disabled { opacity: 0.45; cursor: not-allowed; }
     .cs-btn { padding: 6px 10px; font: 800 12px 'Segoe UI', sans-serif; cursor: pointer; color: #fff; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); border-radius: 4px; }
-    .cs-btn.buy { background: linear-gradient(180deg, #ff4d6d, #b8203f); border-color: #ff9aae; }
-    .cs-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .cs-starter { display: inline-block; margin-left: 4px; padding: 1px 6px; font-size: 10px; font-weight: 800; color: #0a0c14; background: #6fe39a; border-radius: 3px; vertical-align: middle; }
-    .cs-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .cs-wallet { font-size: 14px; font-weight: 700; }
-    .cs-msg { font-size: 13px; font-weight: 700; color: #ff8a9a; min-height: 18px; }
+    .cs-msg { font-size: 13px; font-weight: 700; color: #ff8a9a; }
     .cs-msg.ok { color: #6fe39a; }
+    @media (max-width: 760px), (max-height: 480px) {
+      #champ-shop { padding: 10px 14px; gap: 8px; }
+      #cs-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+      .cs-art { aspect-ratio: 1 / 1; }
+      .cs-art img { object-position: 50% 15%; }
+      .cs-name { font-size: 13px; padding: 5px 4px 2px; }
+      .cs-price { margin: 3px 6px 6px; padding: 5px 4px; font-size: 11px; }
+    }
     .champ-lock { font-size: 11px; font-weight: 700; color: #ffcf6a; }
     .ms-card.locked, .champ-card.locked { opacity: 0.72; }
     .ms-card.locked .ms-card-skills { display: none; }
@@ -2028,19 +2044,18 @@
 
   <!-- CỬA HÀNG TƯỚNG: mua tướng bằng Ruby (mở từ màn hình chính hoặc khi bấm tướng khoá) -->
   <div id="champ-shop">
-    <div class="ms-panel">
-      <div class="ms-head">
+    <div class="cs-head">
+      <div>
         <div class="ms-kicker">Cửa hàng</div>
         <div class="ms-title">Tướng</div>
       </div>
-      <div id="cs-grid"></div>
-      <div class="cs-msg" id="cs-msg"></div>
-      <div class="cs-foot">
-        <span class="cs-wallet">Bạn có <span class="ruby-gem"></span><b id="cs-ruby">0</b> Ruby</span>
-        <span class="ms-opponent">Tướng chưa có vẫn thử được ở Đấu tập</span>
-        <button id="cs-close" class="btn-ghost">Đóng</button>
+      <div class="cs-head-right">
+        <span class="cs-msg" id="cs-msg"></span>
+        <span class="hs-ruby"><span class="ruby-gem"></span><span id="cs-ruby">0</span></span>
+        <button id="cs-close" class="btn-ghost">✕ Đóng</button>
       </div>
     </div>
+    <div id="cs-grid"></div>
   </div>
 
   <!-- CHỌN TƯỚNG TRƯỚC TRẬN -->

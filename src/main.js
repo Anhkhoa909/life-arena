@@ -988,22 +988,24 @@ function renderChampShop() {
   setText($('cs-ruby'), ruby.toLocaleString('vi-VN'));
   const msg = $('cs-msg');
   if (msg) { msg.textContent = champShopMsg.text; msg.className = `cs-msg${champShopMsg.ok ? ' ok' : ''}`; }
+  // Mỗi ô: avatar (chụp từ mô hình 3D) + tên + giá / trạng thái
   grid.innerHTML = Object.values(CHAMPIONS).map(c => {
     const u = champUnlock(c.id);
-    const status = u.kind === 'free' ? '<span class="cs-status owned">✓ Miễn phí</span>'
-      : u.kind === 'owned' ? '<span class="cs-status owned">✓ Đã sở hữu</span>'
-      : u.kind === 'firstWin' ? '<span class="cs-status">🔒 Quà thắng trận đầu tiên</span>'
-      : `<span class="cs-status">🔒 Chưa sở hữu</span>`;
-    const buy = u.kind === 'buy'
-      ? `<button class="cs-btn buy" data-buy="${c.id}"${ruby < u.price ? ' disabled' : ''}>Mua · ${u.price.toLocaleString('vi-VN')} Ruby</button>` : '';
-    const tryBtn = u.kind === 'buy' || u.kind === 'firstWin' ? `<button class="cs-btn" data-try="${c.id}">Thử ở Đấu tập</button>` : '';
-    return `<div class="ms-card cs-card${c.id === champShopFocus ? ' focus' : ''}" style="--champ-color:${c.color}">
-      <span class="ms-card-name">${c.name}${u.starter ? '<span class="cs-starter">Tân thủ</span>' : ''} <small>· ${c.title}</small></span>
-      <span class="ms-card-role">${c.role}</span>
-      ${status}
-      <span class="cs-actions">${buy}${tryBtn}</span>
+    const price = u.kind === 'free' ? '<span class="cs-price owned">Miễn phí</span>'
+      : u.kind === 'owned' ? '<span class="cs-price owned">✓ Đã có</span>'
+      : u.kind === 'firstWin' ? '<span class="cs-price">🏆 Thắng 1 trận</span>'
+      : `<button class="cs-price" data-buy="${c.id}"${ruby < u.price ? ' disabled' : ''}><span class="ruby-gem"></span>${u.price.toLocaleString('vi-VN')}</button>`;
+    return `<div class="cs-card${c.id === champShopFocus ? ' focus' : ''}${ownsChamp(c.id) ? '' : ' locked'}" style="--champ-color:${c.color}" title="${c.name} · ${c.title} · ${c.role}">
+      <div class="cs-art"><img alt="" data-portrait="${c.id}"></div>
+      <div class="cs-name">${c.name}</div>
+      ${price}
     </div>`;
   }).join('');
+  grid.querySelectorAll('img[data-portrait]').forEach(img => {
+    const id = img.dataset.portrait;
+    skinPortrait(createChampion, id, null, CHAMPIONS[id].color)
+      .then(url => { if (url) { img.src = url; img.classList.add('ready'); } });
+  });
   grid.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.buy;
     const r = buyChamp(id);
@@ -1016,7 +1018,6 @@ function renderChampShop() {
     }
     renderChampShop();
   }));
-  grid.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', () => gotoMode('lobby', b.dataset.try, 'practice')));
 }
 // Mua xong: vẽ lại mọi chỗ có hiện trạng thái khoá
 function refreshChampLocks() {
