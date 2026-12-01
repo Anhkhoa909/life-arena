@@ -57,6 +57,19 @@ export function getAccount() {
 }
 export function onAccountChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
+// Gọi hàm trên Supabase (giftcode, góp ý). Trả về dữ liệu hàm trả, hoặc { ok:false, reason } khi lỗi
+export async function callServer(fn, args) {
+  if (!cloudEnabled) return { ok: false, reason: 'disabled' };
+  if (!session) return { ok: false, reason: 'login' };
+  try {
+    const { data, error } = await supabase.rpc(fn, args);
+    if (error) return { ok: false, reason: 'error', message: viError(error) };
+    return data ?? { ok: false, reason: 'error' };
+  } catch (e) {
+    return { ok: false, reason: 'error', message: viError(e) };
+  }
+}
+
 // --- Đẩy dữ liệu lên ---
 let pushTimer = null;
 let retryTimer = null;

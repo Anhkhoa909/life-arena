@@ -485,8 +485,12 @@
     .ac-msg.ok { color: #9fdcff; }
     .btn-ghost.ac-primary { color: #0a0e18; background: #5fe3ff; border-color: #5fe3ff; }
     .btn-ghost.ac-primary:hover { color: #0a0e18; background: #9af0ff; }
-    #hs-account.busy .ms-actions button { opacity: 0.5; pointer-events: none; }
-    .go-reward { display: none; align-items: center; gap: 10px; margin-top: 10px; font: 800 20px 'Segoe UI', sans-serif; color: #ffd6de; }
+    #hs-account.busy .ms-actions button, #hs-gift.busy .ms-actions button, #hs-fb.busy .ms-actions button { opacity: 0.5; pointer-events: none; }
+    /* Giftcode & góp ý */
+    .sv-code { flex: none; text-transform: uppercase; letter-spacing: 3px; text-align: center; font-size: 16px; }
+    .sv-text { flex: none; resize: vertical; min-height: 110px; font-weight: 500; line-height: 1.45; font-family: 'Segoe UI', sans-serif; }
+    .sv-count { align-self: flex-end; margin-top: -6px; font-size: 11px; color: #7f8aa3; }
+    .sv-login { align-items: flex-start; }    .go-reward { display: none; align-items: center; gap: 10px; margin-top: 10px; font: 800 20px 'Segoe UI', sans-serif; color: #ffd6de; }
     .go-reward.show { display: flex; justify-content: center; }
     .go-reward small { font-size: 13px; font-weight: 600; color: #b8a0a8; }
     .go-event {
@@ -500,6 +504,8 @@
     .go-event .ge-big { color: #ffe9a8; font-weight: 800; }
     @media (max-width: 760px), (max-height: 480px) {
       .hs-top-right .hs-icon-btn[disabled] { display: none; }
+      .hs-btn-txt { display: none; }
+      #hs-gift-btn, #hs-fb-btn { padding: 6px 10px; font-size: 14px; letter-spacing: 0; }
       .hs-ruby { font-size: 13px; padding: 5px 10px; }
     }
 
@@ -1653,6 +1659,8 @@
           <span class="ruby-gem"></span><span id="hs-ruby-count">0</span>
         </div>
         <button class="hs-icon-btn" disabled title="Mua skin, tướng... bằng Ruby - sắp có">🛒 Cửa hàng · Sắp có</button>
+        <button id="hs-gift-btn" class="hs-icon-btn" title="Giftcode: nhập mã nhận Ruby, skin">🎁<span class="hs-btn-txt"> Giftcode</span></button>
+        <button id="hs-fb-btn" class="hs-icon-btn" title="Góp ý: báo lỗi, đề xuất ý tưởng">💬<span class="hs-btn-txt"> Góp ý</span></button>
         <button id="hs-account-btn" class="hs-icon-btn" title="Tài khoản: đăng nhập để lưu tiến độ lên mạng">👤 <span id="hs-account-label">Đăng nhập</span></button>
         <button id="hs-settings-btn" class="hs-icon-btn" title="Cài đặt">⚙ Cài đặt</button>
       </div>
@@ -1842,6 +1850,57 @@
           <button id="ac-signout" class="btn-ghost" hidden>Đăng xuất</button>
           <button id="ac-signup" class="btn-ghost">Đăng ký</button>
           <button id="ac-signin" class="btn-ghost ac-primary">Đăng nhập</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Giftcode: mã tạo trong bảng Supabase gift_codes (src/serviceUI.js) -->
+    <div id="hs-gift" class="hs-modal">
+      <div class="ms-panel hs-settings-panel">
+        <div class="ms-head">
+          <div class="ms-kicker">Quà tặng</div>
+          <div class="ms-title">Giftcode</div>
+        </div>
+        <div class="ac-sec" id="gift-form">
+          <input id="gift-input" class="pf-input sv-code" maxlength="32" placeholder="NHẬP MÃ QUÀ" autocomplete="off" spellcheck="false">
+          <div class="ps-note">Mỗi tài khoản nhận quà của một mã một lần. Mã LIFEQUEST (LQ-…) cũng nhập ở đây.</div>
+        </div>
+        <div class="ac-sec sv-login" id="gift-login" hidden>
+          <div class="ps-note">Đăng nhập để nhận quà từ giftcode (quà được lưu vào tài khoản).</div>
+          <button class="btn-ghost ac-primary">Đăng nhập</button>
+        </div>
+        <div class="ac-msg" id="gift-msg"></div>
+        <div class="ms-actions">
+          <button id="gift-close" class="btn-ghost">Đóng</button>
+          <button id="gift-send" class="btn-ghost ac-primary">Nhận quà</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Góp ý: gửi vào bảng Supabase feedback (src/serviceUI.js) -->
+    <div id="hs-fb" class="hs-modal">
+      <div class="ms-panel hs-settings-panel">
+        <div class="ms-head">
+          <div class="ms-kicker">Góp ý</div>
+          <div class="ms-title">Gửi góp ý</div>
+        </div>
+        <div class="ac-sec" id="fb-form">
+          <div class="hs-seg">
+            <button class="selected" data-fb-kind="bug">🐞 Báo lỗi</button>
+            <button data-fb-kind="idea">💡 Ý tưởng</button>
+            <button data-fb-kind="other">Khác</button>
+          </div>
+          <textarea id="fb-input" class="pf-input sv-text" maxlength="2000" rows="6" placeholder="Bạn gặp lỗi gì / muốn game có thêm gì? Báo lỗi thì ghi rõ đang chơi tướng nào, chế độ nào giúp mình nhé."></textarea>
+          <div class="sv-count" id="fb-count">0/2000</div>
+        </div>
+        <div class="ac-sec sv-login" id="fb-login" hidden>
+          <div class="ps-note">Đăng nhập để gửi góp ý.</div>
+          <button class="btn-ghost ac-primary">Đăng nhập</button>
+        </div>
+        <div class="ac-msg" id="fb-msg"></div>
+        <div class="ms-actions">
+          <button id="fb-close" class="btn-ghost">Đóng</button>
+          <button id="fb-send" class="btn-ghost ac-primary">Gửi</button>
         </div>
       </div>
     </div>

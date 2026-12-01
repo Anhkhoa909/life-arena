@@ -1,6 +1,7 @@
 // Phải đứng đầu: kéo dữ liệu tài khoản (Supabase) về localStorage trước khi game đọc (top-level await)
 import './cloudSave.js';
 import { initAccountUI } from './accountUI.js';
+import { initServiceUI } from './serviceUI.js';
 import * as THREE from 'three';
 import { LaneMap } from './map.js';
 import { RobloxCharacter } from './character.js';
@@ -1310,6 +1311,12 @@ if (homeScreen && MODE === 'lobby') {
   $('hs-settings-btn')?.addEventListener('click', () => $('hs-settings').classList.add('show'));
   $('hs-settings-close')?.addEventListener('click', () => $('hs-settings').classList.remove('show'));
   initAccountUI();
+  initServiceUI({
+    onRewards: ({ ruby, skins }) => {
+      if (ruby) setText($('hs-ruby-count'), getRuby().toLocaleString('vi-VN'));
+      if (skins.some(id => SKINS[id]?.champ === CHAMP_ID)) renderHomeSkins();
+    }
+  });
   $('hs-bot')?.addEventListener('click', openMatchSetup);
   $('hs-online')?.addEventListener('click', openOnlineSetup);
   $('hs-team')?.addEventListener('click', () => openMatchSetup('team'));
