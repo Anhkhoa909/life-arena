@@ -307,5 +307,18 @@
 - Nút 🛒 Cửa hàng ở màn hình chính (trước là "Sắp có"): mua, "Thử ở Đấu tập". Màn hình chính hiện 🔒 + giá dưới tên tướng chưa có. Thắng trận đầu: dòng "🎉 Mở khoá tướng mới" ở màn kết quả.
 - Kiểm thử logic 16/16 (Node, localStorage giả), `test_skills` 804/804, `test_online` 92/92, build ổn. Chưa chạy thử giao diện trên trình duyệt.
 
+### 90. Màn hình chính gọn lại (01/12/2026)
+- Thanh trên chỉ còn Ruby, Cửa hàng, Cài đặt. Tài khoản / Giftcode / Góp ý chuyển vào bảng Cài đặt (dòng "Khác"); nút Cài đặt viền cam khi lưu lên mạng lỗi.
+- Đấu Bot + Đấu tập: 2 hình thang vuông ghép theo đường chéo (`.hs-mode-pair`). Banner Ngục Linh Hồn chuyển lên trên cột chế độ: hết đè hàng nút "Tất cả tướng".
+
+### 91. Đổi tên tướng sang tên ngắn kiểu tiếng Anh (01/12/2026)
+- Terro, Albo, Solva, Rokka, Venya, Noxa, Fera, Fogo, Gelia, Selyx, Axo (từ tự ghép theo gốc Latin / Tây Ban Nha / Bồ Đào Nha, người dùng chọn). Danh hiệu tiếng Việt giữ làm dòng phụ.
+
+### 92. Sảnh luyện tập: danh sách tướng hàng ngang (01/12/2026)
+- Mỗi tướng 1 hàng (tên · danh hiệu), bỏ khung ô; vai trò hiện khi rê chuột.
+
+### 93. Cửa hàng tướng toàn màn hình (01/12/2026)
+- Mỗi ô chỉ avatar (chụp từ mô hình 3D) + tên + giá; bấm ô giá để mua. Kiểm tra bằng ảnh chụp Edge headless (1600x900, 844x390).
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.
