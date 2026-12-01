@@ -1409,6 +1409,10 @@ if (homeScreen && MODE === 'lobby') {
   $('hs-roster-close')?.addEventListener('click', () => $('hs-roster').classList.remove('show'));
   $('hs-settings-btn')?.addEventListener('click', () => $('hs-settings').classList.add('show'));
   $('hs-settings-close')?.addEventListener('click', () => $('hs-settings').classList.remove('show'));
+  // Tài khoản / Giftcode / Góp ý nằm trong Cài đặt: đóng Cài đặt rồi mới mở bảng của nút đó
+  for (const id of ['hs-account-btn', 'hs-gift-btn', 'hs-fb-btn']) {
+    $(id)?.addEventListener('click', () => $('hs-settings').classList.remove('show'));
+  }
   initAccountUI();
   initServiceUI({
     onRewards: ({ ruby, skins }) => {

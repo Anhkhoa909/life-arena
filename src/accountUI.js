@@ -26,6 +26,7 @@ export function initAccountUI() {
     const inside = !!acc.email;
     $('hs-account-label').textContent = inside ? 'Tài khoản' : 'Đăng nhập';
     btn.classList.toggle('ac-warn', acc.status === 'error');
+    $('hs-settings-btn')?.classList.toggle('ac-warn', acc.status === 'error'); // nút Tài khoản nằm trong Cài đặt
     $('ac-title').textContent = inside ? 'Đã đăng nhập' : 'Đăng nhập';
     $('ac-out').hidden = inside;
     $('ac-in').hidden = !inside;
