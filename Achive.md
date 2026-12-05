@@ -320,5 +320,16 @@
 ### 93. Cửa hàng tướng toàn màn hình (01/12/2026)
 - Mỗi ô chỉ avatar (chụp từ mô hình 3D) + tên + giá; bấm ô giá để mua. Kiểm tra bằng ảnh chụp Edge headless (1600x900, 844x390).
 
+### 94. Tướng 12: Campa · Ngân Chung Thánh Nữ - hỗ trợ hồi máu + tăng giáp (05/12/2026)
+- Người dùng: chưa có tướng buff hồi máu / tăng giáp -> chọn hướng #2 (hào quang chuông). `src/bell.js`, số liệu `BELL_SKILLS` / `BELL_STATS`, 1400 Ruby.
+- **Giáp từ buff dùng chung** (character.js): `applyArmorBuff(key, ratio, giây)` - mỗi nguồn 1 giá trị, nguồn khác cộng dồn, trần **40%** (`ARMOR_BUFF.cap`); cộng giáp đồ tối đa **60%** (tính trong `itemHit`). `cleanseCC()`: hết choáng / kéo / chậm / tê liệt / giam (đang bị hất vẫn rơi xuống).
+- **Nội tại Thánh Âm Hộ Thể**: bản thân + đồng đội trong 7m **+8% giáp**. Đánh thường: nốt nhạc tầm 11m, 215 / 320.
+- **Z – Ngân Chuông Chấn** (6s): sóng âm hình cung bay 12m: địch **480** + chậm 30%; bản thân + đồng đội bị sóng đi qua hồi **260**.
+- **X – Hộ Thể Kim Chung** (7s): chuông vàng úp lên đồng đội gần điểm ngắm (không có thì lên bản thân): **+30% giáp 2.5s**, giải khống chế; chuông chạm đất đẩy lùi + **260** + chậm 40% kẻ địch trong 3.5m.
+- **C – Thánh Ca Vạn Hưởng** (8s): vùng 6m trong 4s: chuông mở màn **450**; phe mình +20% giáp, hồi 4% máu/giây; địch chậm 35%, mất 200 máu/giây.
+- Bot: thả diều; X cứu đồng đội đang bị khống chế / yếu máu, hoặc lên bản thân khi bị áp sát; C đặt sao cho cả mình lẫn đối thủ trong vùng; **không đuổi qua trụ địch còn đứng** (bản đầu đuổi vào tận suối địch rồi chết).
+- Sim bot Khó (8 trận/cặp): bản đầu **10%** (ép địch còn ít máu mà không kết liễu được) -> tăng sát thương + chậm ở X -> **40%** (35-30-23; Băng Tâm cùng sim 28%). Vẫn thua nặng Ma Quân / Hắc Giông (cận chiến); thắng Pháp Sư 8-0 (nghi bot Pháp Sư trước).
+- `test_skills` **839/839** (35 test mới), `test_online` **94/94**. Edge headless: sảnh luyện tập Z / X / C + màn hình chính, không lỗi JS.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

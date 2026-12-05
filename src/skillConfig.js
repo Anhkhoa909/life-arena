@@ -101,12 +101,12 @@ export const RUBY = {
 export const CHAMP_SHOP = {
   free: ['brawler', 'mage', 'golem', 'archer'],
   firstWin: 'vampire',
-  prices: { tyrant: 200, beast: 1400, flame: 1400, frost: 1400, shadow: 1400, axolotl: 1400 },
+  prices: { tyrant: 200, beast: 1400, flame: 1400, frost: 1400, shadow: 1400, axolotl: 1400, bell: 1400 },
   starter: ['tyrant']     // nhãn "Tân thủ" trong cửa hàng
 };
 
 // Tướng bot được chọn ngẫu nhiên mỗi trận (cả 6 tướng đều có AI)
-export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow', 'axolotl'];
+export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow', 'axolotl', 'bell'];
 
 // --- BẢN ĐỒ 1 ĐƯỜNG (đường chạy dọc trục Z) ---
 // Phe Xanh (người chơi) ở +Z, phe Đỏ (bot) ở -Z
@@ -1036,6 +1036,89 @@ export const AXOLOTL_STATS = {
 };
 
 // ========================================================
+// TƯỚNG 12: CAMPA · NGÂN CHUNG THÁNH NỮ - hỗ trợ hào quang: hồi máu + tăng giáp (người dùng chọn hướng #2, 05/12/2026)
+// 1v1 không có đồng đội -> mọi buff đều tính cả bản thân; Z / X / C có sát thương / đẩy lùi để đi đường được.
+// Giáp từ buff cộng dồn nhưng có trần (ARMOR_BUFF.cap), cộng cả giáp từ đồ thì tối đa ARMOR_BUFF.totalCap.
+// ========================================================
+export const ARMOR_BUFF = {
+  cap: 0.4,               // tổng giáp từ buff (nội tại + X + C) tối đa 40%
+  totalCap: 0.6           // giáp từ buff + giáp từ đồ tối đa 60%
+};
+
+export const BELL_SKILLS = {
+  // CHIÊU 1: NGÂN CHUÔNG CHẤN - sóng âm hình cung bay thẳng theo hướng ngắm: kẻ địch trúng mất máu + chậm,
+  // đồng đội bị sóng đi qua được hồi máu; bản thân luôn được hồi khi rung chuông
+  Z: {
+    cooldown: 6.0,
+    manaCost: 60,
+    range: 12.0,          // sóng bay xa bao nhiêu
+    speed: 30.0,
+    widthStart: 1.6,      // nửa bề rộng sóng lúc mới phát
+    widthEnd: 3.6,        // nửa bề rộng sóng ở cuối tầm (sóng loe ra)
+    damage: 480,          // 380 -> 480 (sim bản đầu thắng 10%: ép đối thủ còn ít máu mà không kết liễu được)
+    slow: 0.3,
+    slowDuration: 1.5,
+    heal: 260             // hồi cho bản thân + mỗi đồng đội sóng đi qua (220 -> 260)
+  },
+
+  // CHIÊU 2: HỘ THỂ KIM CHUNG - chuông vàng úp xuống bản thân hoặc đồng đội gần điểm ngắm nhất:
+  // +armor giáp trong duration giây, giải khống chế; chuông chạm đất đẩy lùi + sát thương kẻ địch sát cạnh
+  X: {
+    cooldown: 7.0,
+    manaCost: 70,
+    range: 10.0,          // tầm chọn đồng đội (tính từ bản thân)
+    pickRadius: 4.0,      // đồng đội cách điểm ngắm trong khoảng này mới được chọn (không có ai: úp lên bản thân)
+    armor: 0.3,
+    duration: 2.5,
+    ringRadius: 3.5,      // chuông chạm đất: kẻ địch trong bán kính này quanh người được úp chuông
+    ringDamage: 260,      // 200 -> 260
+    knockback: 14.0,
+    ringSlow: 0.4,        // kẻ địch bị chuông đẩy lùi còn bị chậm (cắt đà áp sát của tướng cận chiến)
+    ringSlowDuration: 1.5
+  },
+
+  // CHIÊU CUỐI: THÁNH CA VẠN HƯỞNG - vùng thánh ca tại điểm chọn: phe mình trong vùng hồi máu + tăng giáp,
+  // kẻ địch trong vùng chậm + mất máu theo nhịp; lúc vùng hiện ra nổ 1 tiếng chuông gây sát thương
+  C: {
+    cooldown: 8.0,
+    manaCost: 100,
+    range: 10.0,
+    radius: 6.0,
+    duration: 4.0,
+    burstDamage: 450,     // tiếng chuông lúc vùng hiện ra (300 -> 450)
+    tick: 0.5,            // mỗi nhịp bao nhiêu giây
+    healPerTick: 0.02,    // phe mình: hồi 2% máu tối đa mỗi nhịp (8 nhịp = 16%)
+    damagePerTick: 100,   // kẻ địch: mất máu mỗi nhịp (60 -> 100; 8 nhịp = 800)
+    armor: 0.2,
+    slow: 0.35            // 0.25 -> 0.35: giữ tướng cận chiến trong vùng
+  },
+
+  // ĐÁNH THƯỜNG (M1): bắn nốt nhạc tầm xa, đòn thứ 4 là nốt to đau hơn
+  M1: {
+    range: 11.0,
+    speed: 28.0,
+    hitRadius: 0.8,
+    interval: 0.6,
+    aimAssist: 0.45,
+    damage: 215,          // 200 -> 215
+    finisherDamage: 320
+  },
+
+  // NỘI TẠI: THÁNH ÂM HỘ THỂ - hào quang quanh người: bản thân và đồng đội trong radius m được +armor giáp
+  PASSIVE: {
+    radius: 7.0,
+    armor: 0.08           // 0.06 -> 0.08
+  }
+};
+
+// Chỉ số riêng: hỗ trợ không có chiêu thoát thân -> máu khá (như Băng Tâm), nhiều năng lượng
+export const BELL_STATS = {
+  maxHp: 3000,            // 2900 -> 3000
+  maxMana: 520,
+  manaRegen: 22
+};
+
+// ========================================================
 // VÀNG & TRANG BỊ (người dùng, 26/11/2026): đánh lính / hạ tướng kiếm vàng, mua đồ Ở BẤT CỨ ĐÂU.
 // Không bắt đánh đòn cuối: lính chết gần mình là có vàng; ai ra đòn cuối được thêm một ít.
 // Mua trùng món được (người dùng), tối đa 4 ô. Bán lại được 60% giá.
@@ -1124,7 +1207,8 @@ export const BOT_BUILDS = {
   flame: ['boots', 'blade', 'heart', 'cape'],
   frost: ['tome', 'lotus', 'heart', 'crown'],
   shadow: ['bow', 'phoenix', 'bloodgem', 'windblade'],
-  axolotl: ['boots', 'blade', 'heart', 'cape']
+  axolotl: ['boots', 'blade', 'heart', 'cape'],
+  bell: ['tome', 'lotus', 'heart', 'crown']
 };
 
 // ========================================================
@@ -1335,6 +1419,20 @@ export const CHAMPIONS = {
         desc: `Cần đầy NỘ (đánh nhau tích nộ). Gầm lên ${AXOLOTL_SKILLS.C.roarDamage} sát thương, hất văng quanh ${AXOLOTL_SKILLS.C.roarRadius}m, hoá rồng kỳ giông khổng lồ ${AXOLOTL_SKILLS.C.duration}s: hồi ${Math.round(AXOLOTL_SKILLS.C.heal * 100)}% máu, nhận ít hơn ${Math.round((1 - AXOLOTL_SKILLS.C.damageTaken) * 100)}% sát thương, Z / X thành Long Độn / Long Vĩ (hồi ${AXOLOTL_SKILLS.DRAGON_Z.cooldown}s), vồ cắn xa & đau hơn`,
         indicator: { type: 'circle', radius: AXOLOTL_SKILLS.C.roarRadius }
       }
+    }
+  },
+  bell: {
+    id: 'bell',
+    name: 'Campa',
+    title: 'Ngân Chung Thánh Nữ',
+    role: 'Hỗ trợ · hào quang tăng giáp, hồi máu, giải khống chế',
+    color: '#ffd76a',
+    kit: BELL_SKILLS,
+    basic: { name: 'Ngân Âm', desc: `Bắn nốt nhạc tầm ${BELL_SKILLS.M1.range}m. Nội tại Thánh Âm Hộ Thể: bạn và đồng đội trong ${BELL_SKILLS.PASSIVE.radius}m quanh bạn được +${Math.round(BELL_SKILLS.PASSIVE.armor * 100)}% giáp (giảm sát thương nhận vào). Giáp từ buff tối đa ${Math.round(ARMOR_BUFF.cap * 100)}%` },
+    skills: {
+      Z: { name: 'Ngân Chuông Chấn', desc: `Rung chuông phát sóng âm bay ${BELL_SKILLS.Z.range}m: kẻ địch trúng mất ${BELL_SKILLS.Z.damage} máu, chậm ${Math.round(BELL_SKILLS.Z.slow * 100)}%; bạn và đồng đội bị sóng đi qua hồi ${BELL_SKILLS.Z.heal} máu`, indicator: { type: 'line', length: BELL_SKILLS.Z.range, width: BELL_SKILLS.Z.widthEnd * 2 } },
+      X: { name: 'Hộ Thể Kim Chung', desc: `Úp chuông vàng lên đồng đội gần điểm ngắm (không có thì lên bạn): +${Math.round(BELL_SKILLS.X.armor * 100)}% giáp ${BELL_SKILLS.X.duration}s, giải khống chế. Chuông chạm đất đẩy lùi kẻ địch sát cạnh, ${BELL_SKILLS.X.ringDamage} sát thương, chậm ${Math.round(BELL_SKILLS.X.ringSlow * 100)}%`, indicator: { type: 'point', range: BELL_SKILLS.X.range, radius: BELL_SKILLS.X.pickRadius } },
+      C: { name: 'Thánh Ca Vạn Hưởng', desc: `Vùng thánh ca bán kính ${BELL_SKILLS.C.radius}m trong ${BELL_SKILLS.C.duration}s: tiếng chuông mở màn ${BELL_SKILLS.C.burstDamage} sát thương. Phe mình trong vùng +${Math.round(BELL_SKILLS.C.armor * 100)}% giáp, hồi ${Math.round(BELL_SKILLS.C.healPerTick * 100 / BELL_SKILLS.C.tick)}% máu/giây; kẻ địch chậm ${Math.round(BELL_SKILLS.C.slow * 100)}%, mất ${Math.round(BELL_SKILLS.C.damagePerTick / BELL_SKILLS.C.tick)} máu/giây`, indicator: { type: 'point', range: BELL_SKILLS.C.range, radius: BELL_SKILLS.C.radius } }
     }
   }
 };

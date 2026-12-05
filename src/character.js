@@ -7,7 +7,7 @@ import { horizontalDistance } from './world.js';
 import { box, stdMat, addFace, addBoots } from './modelParts.js';
 import { circleHazard } from './hazards.js';
 import { itemBonus, itemHit, EMPTY_BONUS, planPurchase } from './economy.js';
-import { GOLD, ITEM_BY_ID } from './skillConfig.js';
+import { GOLD, ITEM_BY_ID, ARMOR_BUFF } from './skillConfig.js';
 import { applySkinExtras } from './skins.js';
 
 // Bảng màu theo phe
@@ -41,6 +41,7 @@ export class RobloxCharacter {
     this.paralyzeTimer = 0;           // > 0: tê liệt - vẫn đi lại / lướt, không đánh thường & không dùng chiêu
     this.paralyzeFx = null;
     this.carriedBy = null;            // đang được tướng đồng đội cõng trên lưng (Cõng Chạy)
+    this.armorBuffs = {};             // giáp từ buff theo nguồn: { key: { ratio, timer } } (Campa: hào quang / chuông / thánh ca)
     this.world = null;
     this.bushIndex = -1;
     this.revealTimer = 0;
@@ -379,6 +380,45 @@ export class RobloxCharacter {
     return this.slowTimer > 0 ? 1 - this.slowRatio : 1;
   }
 
+  // --- GIÁP TỪ BUFF (hỗ trợ của đồng đội): mỗi nguồn (key) giữ 1 giá trị, nguồn khác nhau cộng dồn,
+  // tổng có trần ARMOR_BUFF.cap. Cùng nguồn: lấy giá trị lớn hơn, thời gian dài hơn. Tính trong itemHit().
+  applyArmorBuff(key, ratio, duration) {
+    if (this.isDead || this.isPuppet) return;
+    const b = this.armorBuffs[key];
+    if (b && b.timer > 0) {
+      b.ratio = Math.max(b.ratio, ratio);
+      b.timer = Math.max(b.timer, duration);
+    } else {
+      this.armorBuffs[key] = { ratio, timer: duration };
+    }
+  }
+
+  get buffArmor() {
+    let sum = 0;
+    for (const k in this.armorBuffs) {
+      const b = this.armorBuffs[k];
+      if (b.timer > 0) sum += b.ratio;
+    }
+    return Math.min(ARMOR_BUFF.cap, sum);
+  }
+
+  hasArmorBuff(key) {
+    return (this.armorBuffs[key]?.timer ?? 0) > 0;
+  }
+
+  // --- GIẢI KHỐNG CHẾ: hết choáng / bị kéo / chậm / tê liệt / bị giam. Đang bay vì bị hất thì vẫn rơi xuống
+  // (không treo lơ lửng) nhưng hết choáng ngay khi chạm đất.
+  cleanseCC() {
+    if (this.isDead || this.isPuppet) return;
+    const s = this.status;
+    s.stunTimer = 0;
+    s.pull.active = false;
+    if (s.stunEffect) { s.stunEffect.destroy(); s.stunEffect = null; }
+    this.slowTimer = 0;
+    this.paralyzeTimer = 0;
+    this.mobilityLockTimer = 0;
+  }
+
   // Hệ số sát thương gây ra (lớp con ghi đè khi có hiệu ứng tăng sát thương)
   get damageMultiplier() {
     return 1;
@@ -499,6 +539,7 @@ export class RobloxCharacter {
     this.status.clear();
     this.slowTimer = 0;
     this.paralyzeTimer = 0;
+    this.armorBuffs = {};
     this.updateParalyzeFx(0);
 
     // Hủy mọi trạng thái đang dở
@@ -937,6 +978,10 @@ export class RobloxCharacter {
     if (this.mobilityLockTimer > 0) this.mobilityLockTimer = Math.max(0, this.mobilityLockTimer - dt);
     if (this.slowTimer > 0) this.slowTimer = Math.max(0, this.slowTimer - dt);
     if (this.paralyzeTimer > 0) this.paralyzeTimer = Math.max(0, this.paralyzeTimer - dt);
+    for (const k in this.armorBuffs) {
+      const b = this.armorBuffs[k];
+      if (b.timer > 0) b.timer = Math.max(0, b.timer - dt);
+    }
     this.updateParalyzeFx(dt);
     if (this.cdZ > 0) this.cdZ = Math.max(0, this.cdZ - dt);
     if (this.cdX > 0) this.cdX = Math.max(0, this.cdX - dt);

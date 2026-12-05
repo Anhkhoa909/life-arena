@@ -3831,5 +3831,185 @@ console.log('\n[Trận] Bot Hắc Giông');
   check('bot không chọn được mục tiêu đang lặn', bot.pickTarget() !== ax);
 }
 
+console.log('\n[Campa] Ngân Chung Thánh Nữ: hào quang giáp, sóng âm hồi máu, chuông vàng, thánh ca');
+const { BellPriestess } = await import('./src/bell.js');
+const { BELL_SKILLS: BL, BELL_STATS: BLS, ARMOR_BUFF, CHAMP_SHOP, BOT_CHAMPION_POOL: POOL12, CHAMPIONS: CH12 } = await import('./src/skillConfig.js');
+{
+  const setup = () => {
+    const scene = new THREE.Scene();
+    const world = new World();
+    const bl = world.add(new BellPriestess(scene, { team: 'blue' }));
+    const ally = world.add(new RobloxCharacter(scene, { team: 'blue' }));
+    const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    bl.position.set(0, 0, 0);
+    bl.facingAngle = Math.PI; // nhìn về -Z
+    ally.position.set(40, 0, 40);
+    foe.position.set(-40, 0, -40);
+    return { scene, world, bl, ally, foe };
+  };
+  const run = (world, units, seconds) => {
+    const dt = 1 / 60;
+    for (let t = 0; t < seconds; t += dt) { for (const u of units) u.update(dt, null, world, null); world.update(dt); }
+  };
+  const ready = (b) => { b.cdZ = b.cdX = b.cdC = 0; b.mana.current = b.mana.max; b.castPoseTimer = 0; };
+  // Sát thương thật nhận vào khi bị đánh `amount` (không cho chết)
+  const hitFor = (u, amount) => { const h0 = u.health.current; u.takeDamage(amount, 'skill', null); const got = h0 - u.health.current; u.health.current = h0; return got; };
+
+  {
+    const { bl } = setup();
+    check(`máu ${BLS.maxHp}, đánh thường tầm ${BL.M1.range}m`, bl.health.max === BLS.maxHp && bl.kit.M1.range === BL.M1.range);
+    check('mọi chiêu hồi ≤ 8s', ['Z', 'X', 'C'].every(k => BL[k].cooldown <= 8));
+    check('có trong danh sách tướng bot + cửa hàng (1400 Ruby)', POOL12.includes('bell') && CHAMP_SHOP.prices.bell === 1400 && !!CH12.bell);
+  }
+  // Nội tại: hào quang giáp cho bản thân + đồng đội ở gần; kẻ địch / đồng đội xa không có
+  {
+    const { world, bl, ally, foe } = setup();
+    ally.position.set(BL.PASSIVE.radius - 1, 0, 0);
+    const farAlly = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'blue' }));
+    farAlly.position.set(BL.PASSIVE.radius + 5, 0, 0);
+    foe.position.set(-2, 0, 0);
+    run(world, [bl, ally, foe, farAlly], 0.1);
+    const exp = 1000 * (1 - BL.PASSIVE.armor);
+    check(`nội tại: bản thân +${BL.PASSIVE.armor * 100}% giáp (1000 -> ${exp})`, Math.abs(hitFor(bl, 1000) - exp) < 0.5, `(nhận ${hitFor(bl, 1000)})`);
+    check('nội tại: đồng đội trong hào quang cũng có giáp', Math.abs(hitFor(ally, 1000) - exp) < 0.5);
+    check('nội tại: đồng đội ngoài hào quang không có', hitFor(farAlly, 1000) === 1000);
+    check('nội tại: kẻ địch đứng gần không có', hitFor(foe, 1000) === 1000);
+    ally.position.set(30, 0, 0);
+    run(world, [bl, ally, foe], 0.4);
+    check('nội tại: ra khỏi hào quang là hết giáp', hitFor(ally, 1000) === 1000);
+  }
+  // Trần giáp: buff cộng dồn tối đa ARMOR_BUFF.cap; cộng giáp đồ tối đa totalCap
+  {
+    const { bl } = setup();
+    const u = new RobloxCharacter(new THREE.Scene(), { team: 'blue' });
+    u.applyArmorBuff('a', 0.3, 5); u.applyArmorBuff('b', 0.2, 5); u.applyArmorBuff('c', 0.06, 5);
+    check(`giáp buff cộng dồn có trần ${ARMOR_BUFF.cap * 100}%`, Math.abs(u.buffArmor - ARMOR_BUFF.cap) < 1e-9 && Math.abs(hitFor(u, 1000) - 1000 * (1 - ARMOR_BUFF.cap)) < 0.5);
+    u.items = ['dragon', 'dragon', 'dragon']; u.applyItems();
+    check(`giáp đồ + buff tối đa ${ARMOR_BUFF.totalCap * 100}%`, Math.abs(hitFor(u, 1000) - 1000 * (1 - ARMOR_BUFF.totalCap)) < 0.5, `(nhận ${hitFor(u, 1000)})`);
+    u.applyArmorBuff('a', 0.1, 1);
+    check('cùng nguồn: giữ giá trị lớn hơn, không cộng 2 lần', u.armorBuffs.a.ratio === 0.3 && Object.keys(u.armorBuffs).length === 3);
+    u.die();
+    check('chết thì mất hết buff giáp', u.buffArmor === 0);
+    void bl;
+  }
+  // Z: sóng âm - kẻ địch trong dải sóng mất máu + chậm, đồng đội bị sóng đi qua hồi máu, bản thân hồi ngay
+  {
+    const { world, bl, ally, foe } = setup();
+    ready(bl);
+    bl.health.current = 1500;
+    ally.health.current = 1000;
+    foe.position.set(0, 0, -8);
+    ally.position.set(1.5, 0, -5);
+    const side = world.add(new RobloxCharacter(new THREE.Scene(), { team: 'red' }));
+    side.position.set(BL.Z.widthEnd + 4, 0, -8);
+    const hp0 = bl.health.current;
+    check('Z tung được', bl.castSkill('Z', new THREE.Vector3(0, 0, -10), null, world, null));
+    check(`Z: bản thân hồi ${BL.Z.heal} máu ngay`, bl.health.current - hp0 >= BL.Z.heal - 1);
+    run(world, [bl, ally, foe, side], BL.Z.range / BL.Z.speed + 0.1);
+    check(`Z: kẻ địch trúng sóng mất ${BL.Z.damage} máu + chậm`, Math.abs(foe.health.max - foe.health.current - BL.Z.damage) < 3 && foe.isSlowed, `(mất ${foe.health.max - foe.health.current})`);
+    check(`Z: đồng đội bị sóng đi qua hồi ${BL.Z.heal} máu`, ally.health.current - 1000 >= BL.Z.heal - 1, `(hồi ${Math.round(ally.health.current - 1000)})`);
+    check('Z: kẻ địch ngoài dải sóng không trúng', side.health.current === side.health.max && !side.isSlowed);
+    check('Z: sóng bay hết tầm thì biến mất', bl.waves.length === 0);
+  }
+  // X: úp chuông lên đồng đội gần điểm ngắm - giáp + giải choáng, kẻ địch sát cạnh bị đẩy lùi + mất máu
+  {
+    const { world, bl, ally, foe } = setup();
+    ready(bl);
+    ally.position.set(0, 0, -8);
+    foe.position.set(0, 0, -10);
+    ally.applyStun(3);
+    check('X tung được', bl.castSkill('X', new THREE.Vector3(0.5, 0, -8.5), null, world, null));
+    check('X: đồng đội hết choáng ngay', !ally.isControlled);
+    check(`X: đồng đội +${BL.X.armor * 100}% giáp`, ally.hasArmorBuff('bellWard') && Math.abs(hitFor(ally, 1000) - 1000 * (1 - BL.X.armor)) < 0.5);
+    run(world, [bl, ally, foe], 0.3);
+    check(`X: chuông chạm đất - kẻ địch sát cạnh mất ${BL.X.ringDamage} máu + bị đẩy lùi`, Math.abs(foe.health.max - foe.health.current - BL.X.ringDamage) < 3 && foe.position.z < -10.5, `(mất ${foe.health.max - foe.health.current}, z ${foe.position.z.toFixed(2)})`);
+    run(world, [bl, ally, foe], BL.X.duration);
+    check('X: hết thời gian thì hết giáp, chuông tan', !ally.hasArmorBuff('bellWard') && bl.wards.length === 0);
+  }
+  {
+    const { world, bl, ally } = setup();
+    ready(bl);
+    ally.position.set(30, 0, 0); // ngoài tầm
+    bl.castSkill('X', new THREE.Vector3(30, 0, 0), null, world, null);
+    check('X: không có đồng đội gần điểm ngắm (trong tầm) thì úp lên bản thân', bl.hasArmorBuff('bellWard') && !ally.hasArmorBuff('bellWard'));
+    bl.applySlow(0.5, 3);
+    ready(bl);
+    bl.castSkill('X', bl.position.clone(), null, world, null);
+    check('X: lên bản thân giải được chậm', !bl.isSlowed);
+  }
+  // C: thánh ca - tiếng chuông mở màn + mất máu theo nhịp cho kẻ địch; phe mình hồi máu + giáp
+  {
+    const { world, bl, ally, foe } = setup();
+    ready(bl);
+    const center = new THREE.Vector3(0, 0, -6);
+    foe.position.set(1, 0, -7);
+    foe.health.max = foe.health.current = 99999;
+    ally.position.set(-1, 0, -5);
+    ally.health.current = 1000;
+    check('C tung được', bl.castSkill('C', center, null, world, null));
+    check(`C: tiếng chuông mở màn ${BL.C.burstDamage} sát thương`, Math.abs(foe.health.max - foe.health.current - BL.C.burstDamage) < 1);
+    run(world, [bl, ally, foe], 0.3);
+    check('C: kẻ địch trong vùng bị chậm', foe.isSlowed);
+    check(`C: đồng đội trong vùng +${BL.C.armor * 100}% giáp`, ally.hasArmorBuff('bellHymn'));
+    run(world, [bl, ally, foe], BL.C.duration);
+    const ticks = Math.floor(BL.C.duration / BL.C.tick);
+    const lost = foe.health.max - foe.health.current;
+    const expLost = BL.C.burstDamage + ticks * BL.C.damagePerTick;
+    check(`C: kẻ địch mất ~${expLost} máu cả chiêu`, Math.abs(lost - expLost) <= BL.C.damagePerTick + 5, `(mất ${Math.round(lost)})`);
+    const healed = ally.health.current - 1000;
+    check(`C: đồng đội hồi ~${Math.round(ticks * BL.C.healPerTick * ally.health.max)} máu`, healed >= (ticks - 1) * BL.C.healPerTick * ally.health.max, `(hồi ${Math.round(healed)})`);
+    check('C: hết thời gian thì vùng tan, hết chậm / giáp', bl.hymns.length === 0 && !foe.isSlowed && !ally.hasArmorBuff('bellHymn'));
+  }
+  // Máy khách chơi qua mạng: chỉ vẽ - không trừ máu, không buff
+  {
+    const { world, bl, ally, foe } = setup();
+    world.puppet = true;
+    ready(bl);
+    foe.position.set(0, 0, -6);
+    ally.position.set(0, 0, -4);
+    bl.replaying = true;
+    bl.castSkill('C', new THREE.Vector3(0, 0, -5), null, world, null);
+    bl.castSkill('X', new THREE.Vector3(0, 0, -4), null, world, null);
+    bl.replaying = false;
+    run(world, [bl, ally, foe], 1);
+    check('máy khách: không trừ máu, không buff giáp (chỉ vẽ)', foe.health.current === foe.health.max && ally.buffArmor === 0 && bl.hymns.length === 1 && bl.wards.length === 1);
+  }
+  // Bot: đánh nhau dùng đủ Z / X / C
+  {
+    const { scene, world, blue } = arena();
+    const red = world.add(new BellPriestess(scene, { team: 'red' }));
+    const bot = new BotController(red, world, 'hard');
+    blue.position.set(0, 0, 0);
+    red.position.set(0, 0, -10);
+    blue.health.max = blue.health.current = 99999;
+    const p = new ProjectileManager(new THREE.Scene());
+    const used = { Z: false, X: false, C: false };
+    tick(world, [blue, red], p, 20, (dt) => {
+      bot.update(dt, null);
+      if (red.waves.length) used.Z = true;
+      if (red.wards.length) used.X = true;
+      if (red.hymns.length) used.C = true;
+      if (blue.position.distanceTo(red.position) > 2.5) blue.position.lerp(red.position, 0.03); // áp sát để bot phải dùng X
+    });
+    check('bot dùng Z, X, C', used.Z && used.X && used.C, JSON.stringify(used));
+  }
+  // Bot 2v2: đồng đội bị choáng gần địch -> úp chuông cứu
+  {
+    const { scene, world, blue, red } = arena();
+    const bl = world.add(new BellPriestess(scene, { team: 'blue' }));
+    bl.position.set(0, 0, 0);
+    blue.position.set(0, 0, -6);
+    red.position.set(0, 0, -9);
+    red.health.max = red.health.current = 99999;
+    blue.applyStun(3);
+    const bot = new BotController(bl, world, 'hard');
+    bot.reactTimer = 0; bot.engaged = true;
+    const p = new ProjectileManager(new THREE.Scene());
+    let saved = false;
+    tick(world, [bl, blue, red], p, 1.5, (dt) => { bot.update(dt, null); if (bl.wards.some(w => w.target === blue)) saved = true; });
+    check('bot 2v2: úp chuông cứu đồng đội đang bị choáng', saved);
+  }
+}
+
 console.log(`\nKết quả: ${passed} đạt, ${failed} lỗi`);
 process.exit(failed ? 1 : 0);

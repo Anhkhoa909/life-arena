@@ -1,4 +1,4 @@
-import { GOLD, ITEM_BY_ID } from './skillConfig.js';
+import { GOLD, ITEM_BY_ID, ARMOR_BUFF } from './skillConfig.js';
 
 // ========================================================
 // VÀNG & TRANG BỊ
@@ -65,7 +65,10 @@ export function itemHit(amount, kind, source, target) {
       kind = 'crit';
     }
   }
-  const armor = (t?.armor || 0) * (1 - (s?.pen || 0));
+  // Giáp từ đồ + giáp từ buff của đồng đội (Campa), tổng có trần
+  const buff = target?.buffArmor || 0;
+  const raw = buff > 0 ? Math.min(ARMOR_BUFF.totalCap, (t?.armor || 0) + buff) : (t?.armor || 0);
+  const armor = raw * (1 - (s?.pen || 0));
   m *= 1 - armor;
   return [m === 1 ? amount : amount * m, kind];
 }

@@ -13,7 +13,7 @@ import { makeGiftCode, parseGiftCode } from './giftCode.js';
 // Tiến độ lưu trên máy (localStorage).
 // ========================================================
 
-const RANGED = new Set(['mage', 'archer', 'beast', 'frost', 'shadow']);
+const RANGED = new Set(['mage', 'archer', 'beast', 'frost', 'shadow', 'bell']);
 const hardBot = (s) => !s.online && s.diff === 'hard';
 
 // Mỗi nhiệm vụ: target + gain(s, m) = lượng cộng thêm sau 1 trận (s = số liệu trận, m = trạng thái nhiệm vụ).

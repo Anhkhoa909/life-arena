@@ -24,6 +24,7 @@ const { FlameFist } = await import('./src/flame.js');
 const { FrostHealer } = await import('./src/frost.js');
 const { MoonShadow } = await import('./src/shadow.js');
 const { BlackAxolotl } = await import('./src/axolotl.js');
+const { BellPriestess } = await import('./src/bell.js');
 const { World, Match } = await import('./src/world.js');
 const { CrystalTower } = await import('./src/tower.js');
 const { MinionSpawner } = await import('./src/minion.js');
@@ -41,7 +42,7 @@ function check(name, cond, detail = '') {
   else { failed++; console.log(`  ❌ ${name} ${detail}`); }
 }
 
-const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow', 'axolotl'];
+const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow', 'axolotl', 'bell'];
 function create(scene, id, opts) {
   if (id === 'mage') return new EraserMage(scene, opts);
   if (id === 'tyrant') return new SunTyrant(scene, opts);
@@ -53,6 +54,7 @@ function create(scene, id, opts) {
   if (id === 'frost') return new FrostHealer(scene, opts);
   if (id === 'shadow') return new MoonShadow(scene, opts);
   if (id === 'axolotl') return new BlackAxolotl(scene, opts);
+  if (id === 'bell') return new BellPriestess(scene, opts);
   return new RobloxCharacter(scene, opts);
 }
 
@@ -218,7 +220,8 @@ function visuals(c) {
     rush: !!c.rush, dragons: c.dragons?.length || 0,
     fields: c.fields?.length || 0, lotuses: c.lotuses?.length || 0, tides: c.tides?.length || 0,
     form: c.form ?? null,
-    submerged: !!c.isSubmerged, spin: !!c.xDash || (c.spinTimer || 0) > 0, dragon: !!c.isDragon
+    submerged: !!c.isSubmerged, spin: !!c.xDash || (c.spinTimer || 0) > 0, dragon: !!c.isDragon,
+    waves: c.waves?.length || 0, wards: c.wards?.length || 0, hymns: c.hymns?.length || 0
   };
 }
 // Chiêu -> dấu hiệu phải thấy trên con rối phía khách (v: lúc sau, b: ngay trước khi tung)
@@ -240,7 +243,9 @@ const EXPECT = {
   // Ảnh Sát: tốc biến + quạt / vòng phi tiêu (hiệu ứng), đổi dạng trăng
   shadow: { Z: (v, b) => v.effects > b.effects, X: (v, b) => v.effects > b.effects, C: (v, b) => v.form !== b.form },
   // Hắc Giông: lặn xuống đất, lao lên xoáy, xoáy Huyết Triều
-  axolotl: { Z: v => v.submerged, X: v => v.spin, C: v => v.dragon }
+  axolotl: { Z: v => v.submerged, X: v => v.spin, C: v => v.dragon },
+  // Campa: sóng âm, chuông vàng úp xuống, vùng thánh ca
+  bell: { Z: v => v.waves > 0, X: v => v.wards > 0, C: v => v.hymns > 0 }
 };
 // Bước từng khung hình, đạt nếu thấy dấu hiệu ở bất kỳ khung nào trong `frames` khung
 function seen(L, c, test, before, frames = 12) {
