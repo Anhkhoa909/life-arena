@@ -12,6 +12,48 @@ import { getRuby, addRuby } from './wallet.js';
 
 const GOLD = 0xffc83d;
 
+// ---------- BẬC & NHÃN SKIN (người dùng, 10/12/2026: thay Thần Thoại / Sử Thi / Hiếm) ----------
+// Bậc = mức đầu tư (mỗi skin đúng 1 bậc, Bậc 1 cao nhất; SS là bậc riêng trên Bậc 1):
+//   SS : độc bản, chỉ nhận qua thành tựu khó nhất, không bao giờ bán; đủ mọi thứ của Bậc 1
+//   1  : mô hình mới + hiệu ứng chiêu riêng + hào quang + hoạt cảnh riêng trên bệ (~3000 Ruby)
+//   2  : mô hình mới + hiệu ứng chiêu đổi màu / biến tấu + hào quang (~1500 Ruby)
+//   3  : chỉ đổi ngoại hình (~800 Ruby)
+// Nhãn = cách có được (gắn thêm, nhiều nhãn được): tags: ['event', 'collab', 'limited'];
+//   'limited' cần until: 'YYYY-MM-DD' (hết hạn thì thôi bán); 'new' tự gắn 7 ngày sau added: 'YYYY-MM-DD'
+export const TIERS = {
+  SS: { name: 'Bậc SS', short: 'SS', cls: 'ss' },
+  1: { name: 'Bậc 1', short: '1', cls: 't1' },
+  2: { name: 'Bậc 2', short: '2', cls: 't2' },
+  3: { name: 'Bậc 3', short: '3', cls: 't3' }
+};
+export const TAGS = {
+  limited: { icon: '🕒', name: 'Giới hạn' },
+  event: { icon: '🎖', name: 'Sự kiện' },
+  collab: { icon: '🤝', name: 'Hợp tác' },
+  new: { icon: '✨', name: 'Mới' }
+};
+const DAY = 86400000;
+const dateMs = (d) => new Date(`${d}T23:59:59`).getTime();
+export const tierName = (s) => TIERS[s?.tier]?.name ?? '';
+export const tierClass = (s) => `tier-${s ? TIERS[s.tier]?.cls ?? 't3' : 'base'}`;
+// Còn bán không (skin giới hạn quá hạn thì thôi)
+export const onSale = (s) => !!s?.price && !(s.until && Date.now() > dateMs(s.until));
+// Số ngày còn bán của skin giới hạn (null: không giới hạn)
+export const daysLeft = (s) => (s?.until ? Math.max(0, Math.ceil((dateMs(s.until) - Date.now()) / DAY)) : null);
+// Nhãn đang hiện của skin (thêm 'new' trong 7 ngày đầu, bỏ 'limited' khi hết hạn)
+export function skinTags(s) {
+  if (!s) return [];
+  const t = (s.tags ?? []).filter(k => k !== 'limited' || onSale(s));
+  if (s.added && Date.now() - dateMs(s.added) < 7 * DAY) t.unshift('new');
+  return t;
+}
+// Chip bậc + biểu tượng nhãn (HTML) để gắn lên góc thẻ
+export function tierBadges(s) {
+  if (!s) return '';
+  const tags = skinTags(s).map(k => `<span class="tag-chip" title="${TAGS[k].name}">${TAGS[k].icon}</span>`).join('');
+  return `<span class="skin-badges"><span class="tier-chip ${TIERS[s.tier]?.cls ?? 't3'}">${TIERS[s.tier]?.short ?? ''}</span>${tags}</span>`;
+}
+
 // Áo choàng sau lưng (lắc theo nhịp chạy: character.updateAnimations gọi skinFx.update)
 function addCape(champ, color, trim) {
   const capeMat = stdMat(champ, color, { roughness: 0.75, side: THREE.DoubleSide });
@@ -273,7 +315,7 @@ export const SKINS = {
   // Giờ: áo trắng ngọc + quần xanh hoàng gia, áo choàng hoàng gia dài chấm đất, vương miện vàng nạm ngọc,
   // vầng hào quang sau đầu, giáp vai vàng, tóc bạch kim, giáo vàng có cánh; bỏ quả cầu cam trên đầu.
   'tyrant-aris': {
-    id: 'tyrant-aris', champ: 'tyrant', name: 'Shine Emperor Aris', tier: 'Thần Thoại',
+    id: 'tyrant-aris', champ: 'tyrant', name: 'Shine Emperor Aris', tier: 'SS', tags: ['event', 'collab'],
     desc: 'Hoàng đế Oriaris Aris, thuật gia mạnh nhất lịch sử. Ánh sáng tự tìm đến ngài.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng đủ 7 vị vua',
     palette: { torso: 0xf6f3ff, legs: 0x1d2a66, accent: 0xffcf4a, accentEmissive: 0x7a5200 },
@@ -410,7 +452,7 @@ export const SKINS = {
   // Phòng 7: Oriaris Gusest năm 20 tuổi - lãnh chúa trẻ, tổng chỉ huy kỵ sĩ: giáp bạc toàn thân, áo khoác đỏ
   // huy hiệu tháp vàng, tóc nâu vuốt gọn, vòng trán bạc nạm hồng ngọc, kiếm dài đeo hông, áo choàng đỏ.
   'brawler-gusest': {
-    id: 'brawler-gusest', champ: 'brawler', name: 'Oriaris Gusest · Kỵ Sĩ 20 Tuổi', tier: 'Sử Thi',
+    id: 'brawler-gusest', champ: 'brawler', name: 'Oriaris Gusest · Kỵ Sĩ 20 Tuổi', tier: 3, tags: ['event', 'collab'],
     desc: 'Lãnh chúa trẻ, tổng chỉ huy đội kỵ sĩ Oriaris 70 năm trước. Giáp bạc, áo khoác đỏ huy hiệu tháp vàng.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 7',
     palette: { torso: 0x8e1b22, legs: 0x3a2a20, skin: 0xf0c49a, accent: GOLD, accentEmissive: 0x6a4a00 },
@@ -488,7 +530,7 @@ export const SKINS = {
   // đầu là tháp canh mái ngói nhọn, mắt là 2 khe bắn tên sáng vàng, miệng là cổng gỗ; 2 vai là pháo đài có lỗ châu mai,
   // nắm đấm là khối đá đai sắt, 2 ngọn đuốc cháy trên ngực, dây thường xuân, cờ nhỏ trên mái tháp.
   'golem-wall': {
-    id: 'golem-wall', champ: 'golem', name: 'Tường Đá Oriaris', tier: 'Hiếm',
+    id: 'golem-wall', champ: 'golem', name: 'Tường Đá Oriaris', tier: 3, tags: ['event'],
     desc: 'Bức tường đá cổ đã đứng che Old Oriaris suốt bao thế kỷ, nay tự đứng dậy. Tháp canh làm đầu, pháo đài làm vai.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 1',
     palette: { torso: 0x9a8670, legs: 0x7d6c58, skin: 0x9a8670, accent: 0xffc83d, accentEmissive: 0x7a5200 },
@@ -571,7 +613,7 @@ export const SKINS = {
   // Bỏ hẳn mũ phù thuỷ & áo choàng dài: tóc bạc cắt ngắn, kính một mắt dây vàng, áo đuôi tôm, cầu vai vàng,
   // găng trắng, quần trắng sọc vàng, ủng xanh đen; sách phép mở trang bay cạnh tay trái, vòng phù văn quanh cầu phép.
   'mage-royal': {
-    id: 'mage-royal', champ: 'mage', name: 'Thuật Gia Hoàng Gia', tier: 'Sử Thi',
+    id: 'mage-royal', champ: 'mage', name: 'Thuật Gia Hoàng Gia', tier: 3, tags: ['event'],
     desc: 'Đồng phục trắng viền vàng của trường chuyên thuật gia Oriaris, phù hiệu 3 chấm. Sách phép luôn mở bên tay.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 3',
     palette: { torso: 0xfbfbff, legs: 0xf2f2f6, skin: 0xf6dcc6, accent: 0xffcf4a, accentEmissive: 0x7a5200 },
@@ -674,7 +716,7 @@ export const SKINS = {
   // Phòng 5: nữ kỵ sĩ mang cờ Oriaris: tóc vàng tết dài, vòng trán vàng cài lông vũ trắng, giáp ngực vàng,
   // giáp vai trái, váy giáp nhiều mảnh, ủng da cao; cung vàng ngọc đỏ, ống tên mới, cờ Oriaris sau lưng, tên gắn cờ.
   'archer-banner': {
-    id: 'archer-banner', champ: 'archer', name: 'Người Mang Cờ Quyết Thắng', tier: 'Sử Thi',
+    id: 'archer-banner', champ: 'archer', name: 'Người Mang Cờ Quyết Thắng', tier: 3, tags: ['event'],
     desc: 'Nữ kỵ sĩ giữ cờ của Oriaris. Lá cờ chưa từng rơi xuống đất, mỗi mũi tên đều mang theo một lá cờ nhỏ.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 5',
     palette: { torso: 0x6e3f1e, legs: 0x3e2a18, skin: 0xf8d6b8, accent: GOLD, accentEmissive: 0x6a4a00 },
@@ -808,7 +850,7 @@ export const SKINS = {
   // biểu tượng quân vua phát sáng tím trên ngực, móng pha lê tím, áo choàng rách tả tơi;
   // 7 QUÂN HẬU ĐEN (7 vị vua bị lừa) bay vòng quanh người; xích lủng lẳng cổ tay; khí quỷ toả ra.
   'vampire-vocalt': {
-    id: 'vampire-vocalt', champ: 'vampire', name: 'Vua Đen Vocalt', tier: 'Sử Thi',
+    id: 'vampire-vocalt', champ: 'vampire', name: 'Vua Đen Vocalt', tier: 2, tags: ['event'],
     desc: '"The emperor will come…" Vua đen trong giấc mơ bàn cờ. 7 quân hậu đen - 7 vị vua bị lừa - xoay quanh hắn.',
     source: 'Cửa hàng Ngục: 40 Linh Hồn Ấn',
     palette: { torso: 0x140c1c, legs: 0x0b0710, accent: 0xa64dff, accentEmissive: 0x3a0a66, lining: 0x2c1048, skin: 0xe4dcec },
@@ -963,7 +1005,7 @@ export const SKINS = {
   // áo khoác dài đen viền đỏ, khăn đỏ dài bay, ổ khoá to & chùm chìa khoá ở thắt lưng, xích chéo người.
   // Phi tiêu = 2 mắt xích lồng nhau, Ảnh Ấn thành ổ khoá đỏ. Trăng Tròn: áo đổi tím nhạt.
   'shadow-envoy': {
-    id: 'shadow-envoy', champ: 'shadow', name: 'Sứ Giả Vocalt', tier: 'Sử Thi',
+    id: 'shadow-envoy', champ: 'shadow', name: 'Sứ Giả Vocalt', tier: 3, tags: ['event'],
     desc: 'Kẻ mang xiềng xích của quỷ đi khắp thế gian, mặt nạ sứ có lỗ khoá. Ai trúng đủ 3 ổ khoá sẽ bị xích siết lại.',
     source: 'Cửa hàng Ngục: 30 Linh Hồn Ấn',
     palette: { torso: 0x1d1426, legs: 0x0f0a14, hood: 0x150e1c, skin: 0x1a1220, accent: 0xd02a4a, accentEmissive: 0x4a0612 }, // skin: găng đen
@@ -1084,7 +1126,7 @@ export const SKINS = {
   // Hoá rồng: giáp nứt toác, lộ dung nham bên trong. Hiệu ứng chiêu: than hồng + sắt, mực -> mảnh giáp vụn, tia lửa.
   // Giữ nguyên dáng kỳ giông (đầu bè, mang, đuôi) để nhìn vẫn biết là Hắc Giông.
   'axolotl-ironblood': {
-    id: 'axolotl-ironblood', champ: 'axolotl', name: 'Huyết Giáp Cuồng Long', tier: 'Sử Thi',
+    id: 'axolotl-ironblood', champ: 'axolotl', name: 'Huyết Giáp Cuồng Long', tier: 2, added: '2026-12-10',
     desc: 'Lớp giáp rèn từ sắt đen dưới đáy hồ máu. Khi cơn cuồng nộ trỗi dậy, giáp nứt toác và dung nham trào ra.',
     source: 'Mua bằng 1500 Ruby',
     price: 1500,
@@ -1263,6 +1305,7 @@ export function grantSkin(id) {
 export function buySkin(id) {
   const s = SKINS[id];
   if (!s?.price) return { ok: false, reason: 'Skin này không bán bằng Ruby' };
+  if (!onSale(s)) return { ok: false, reason: 'Skin giới hạn này đã hết thời gian bán' };
   if (ownsSkin(id)) return { ok: false, reason: 'Bạn đã có skin này' };
   if (getRuby() < s.price) return { ok: false, reason: `Cần ${s.price} Ruby` };
   addRuby(-s.price);

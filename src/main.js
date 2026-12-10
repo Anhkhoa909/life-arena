@@ -34,7 +34,7 @@ import { BlackAxolotl } from './axolotl.js';
 import { BellPriestess } from './bell.js';
 import { HomeStage } from './homeStage.js';
 import { getRuby, addRuby, rubyReward } from './wallet.js';
-import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin, buySkin } from './skins.js';
+import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin, buySkin, tierName, tierClass, tierBadges, onSale, daysLeft } from './skins.js';
 import { skinPortrait } from './skinPortrait.js';
 import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen, PRISON_SHOP, RUBY_PER_SEAL, shopOwned as prisonOwned, buyShopItem, exchangeRuby, completeTrial, trialOpen, redeemGiftCode, lifequestCode } from './prisonEvent.js';
 import { COSMETICS, loadProfile, equipCosmetic, setPlayerName, profileLabel } from './profile.js';
@@ -1009,13 +1009,15 @@ function renderChampShop() {
     </div>`;
   }).join('');
   // Mục Trang phục: mọi skin bán bằng Ruby (skin có price) - mua thẳng hoặc xem thử trên bệ
-  const skinCards = Object.values(SKINS).filter(s => s.price).map(s => {
+  // Viền thẻ theo bậc (tier-ss / t1 / t2 / t3), chip bậc + nhãn ở góc; skin giới hạn hiện số ngày còn bán
+  const skinCards = Object.values(SKINS).filter(s => onSale(s) || (s.price && ownsSkin(s.id))).map(s => {
     const c = CHAMPIONS[s.champ];
     const owned = ownsSkin(s.id);
-    return `<div class="cs-card cs-skin${owned ? '' : ' locked'}" style="--champ-color:${c.color}" title="${s.name} · ${s.tier} · ${c.name}\n${s.desc}">
+    const left = daysLeft(s);
+    return `<div class="cs-card cs-skin ${tierClass(s)}${owned ? '' : ' locked'}" style="--champ-color:${c.color}" title="${s.name} · ${tierName(s)} · ${c.name}\n${s.desc}">
       <div class="cs-in">
-        <div class="cs-art"><img alt="" data-portrait="${s.champ}" data-skin="${s.id}"></div>
-        <div class="cs-info"><div class="cs-name">${s.name}</div><div class="cs-title">${s.tier} · ${c.name}</div></div>
+        <div class="cs-art"><img alt="" data-portrait="${s.champ}" data-skin="${s.id}">${tierBadges(s)}${left !== null && !owned ? `<span class="cs-left">Còn ${left} ngày</span>` : ''}</div>
+        <div class="cs-info"><div class="cs-name">${s.name}</div><div class="cs-title">${tierName(s)} · ${c.name}</div></div>
         <div class="cs-row">${owned ? '<span class="cs-price owned">✓ Đã có</span>'
           : `<button class="cs-price" data-buyskin="${s.id}"${ruby < s.price ? ' disabled' : ''}><span class="ruby-gem"></span>${s.price.toLocaleString('vi-VN')}</button>`}
           <button class="cs-try" data-tryskin="${s.id}" title="Xem thử trên bệ">👁</button></div>
@@ -1103,7 +1105,6 @@ function openHomeDetail() {
   $('hs-detail')?.classList.add('show');
 }
 // --- TRANG PHỤC: Gốc + skin của tướng (đã có thì mặc được, chưa có thì hiện cách nhận) ---
-const SKIN_TIER = { 'Thần Thoại': 'mythic', 'Sử Thi': 'epic', 'Hiếm': 'rare' };
 function renderHomeSkins() {
   const box = $('hs-skins');
   if (!box) return;
@@ -1111,13 +1112,13 @@ function renderHomeSkins() {
   const cur = MY_SKIN?.id ?? null;
   // Skin đã có: bấm để mặc. Skin chưa có: bấm để XEM THỬ trên bệ (không mặc được vào trận)
   // Thẻ có avatar chụp từ mô hình 3D (skinPortrait.js), viền theo độ hiếm
-  const card = (s, attr, extra, title) => `<button class="hs-skin-card tier-${SKIN_TIER[s?.tier] ?? 'base'}${extra}" ${attr} title="${title}">
-      <span class="hsc-art"><img alt="" data-portrait="${s?.id ?? ''}"></span>
+  const card = (s, attr, extra, title) => `<button class="hs-skin-card ${tierClass(s)}${extra}" ${attr} title="${title}">
+      <span class="hsc-art"><img alt="" data-portrait="${s?.id ?? ''}">${tierBadges(s)}</span>
       <span class="hsc-name">${s ? s.name : 'Gốc'}</span>${extra.includes('locked') ? '<span class="hsc-lock">🔒</span>' : ''}
     </button>`;
   box.innerHTML = [card(null, 'data-skin=""', !cur ? ' on' : '', 'Trang phục gốc'),
     ...list.map(s => ownsSkin(s.id)
-      ? card(s, `data-skin="${s.id}"`, cur === s.id ? ' on' : '', `${s.tier} · ${s.desc}`)
+      ? card(s, `data-skin="${s.id}"`, cur === s.id ? ' on' : '', `${tierName(s)} · ${s.desc}`)
       : card(s, `data-try="${s.id}"`, ` locked${cur === s.id ? ' on' : ''}`, `Chưa có · bấm để xem thử · ${s.source}`))
   ].join('');
   box.querySelectorAll('img[data-portrait]').forEach(img => {
@@ -1147,10 +1148,10 @@ function renderTryBar() {
   if (!bar) return;
   if (!TRY_SKIN) { bar.classList.remove('show'); return; }
   const owned = ownsSkin(TRY_SKIN.id);
-  bar.innerHTML = `<span class="tb-eye">👁</span><span><b>Đang xem thử:</b> ${TRY_SKIN.name} <small>· ${TRY_SKIN.tier}${owned ? '' : ` · chưa sở hữu · ${TRY_SKIN.source}`}</small></span>
+  bar.innerHTML = `<span class="tb-eye">👁</span><span><b>Đang xem thử:</b> ${TRY_SKIN.name} <small>· ${tierName(TRY_SKIN)}${owned ? '' : ` · chưa sở hữu · ${TRY_SKIN.source}`}</small></span>
     <button class="tb-btn" id="tb-practice">${isHome() ? 'Thử trong Đấu tập' : 'Về màn hình chính'}</button>
     ${owned ? '<button class="tb-btn tb-gold" id="tb-equip">Mặc skin này</button>'
-      : TRY_SKIN.price ? `<button class="tb-btn tb-gold" id="tb-buy"${getRuby() < TRY_SKIN.price ? ' disabled' : ''} title="Bạn có ${getRuby().toLocaleString('vi-VN')} Ruby">Mua · ${TRY_SKIN.price.toLocaleString('vi-VN')} Ruby</button>` : ''}
+      : onSale(TRY_SKIN) ? `<button class="tb-btn tb-gold" id="tb-buy"${getRuby() < TRY_SKIN.price ? ' disabled' : ''} title="Bạn có ${getRuby().toLocaleString('vi-VN')} Ruby">Mua · ${TRY_SKIN.price.toLocaleString('vi-VN')} Ruby</button>` : ''}
     <button class="tb-btn tb-ghost" id="tb-stop">Bỏ xem thử</button>`;
   bar.classList.add('show');
   $('tb-practice').onclick = () => isHome() ? setHome(false) : setHome(true);
@@ -1211,7 +1212,7 @@ function renderPrison(breaking = new Set()) {
   }).join('');
   $('pr-final').innerHTML = (allFreed(st)
     ? `👑 Aris đã được tự do! Bạn đã nhận skin <b>${SKINS['tyrant-aris'].name}</b> cho ${CHAMPIONS.tyrant.name} và danh hiệu <b>${COSMETICS['title-liberator'].name}</b>.`
-    : `👑 Đứt đủ 7 xích: skin <b>${SKINS['tyrant-aris'].name}</b> (${CHAMPIONS.tyrant.name} · ${SKINS['tyrant-aris'].tier}) + danh hiệu <b>${COSMETICS['title-liberator'].name}</b>. Ánh sáng tự tìm đến ngài.`)
+    : `👑 Đứt đủ 7 xích: skin <b>${SKINS['tyrant-aris'].name}</b> (${CHAMPIONS.tyrant.name} · ${tierName(SKINS['tyrant-aris'])}) + danh hiệu <b>${COSMETICS['title-liberator'].name}</b>. Ánh sáng tự tìm đến ngài.`)
     + ` <button class="pr-try" data-try="tyrant-aris">👁 Xem thử</button>`;
   bindTryButtons($('pr-final'));
   renderGiftBox();
@@ -1395,7 +1396,7 @@ function renderShop() {
     let kind, name, desc, extra = '';
     if (item.type === 'skin') {
       const sk = SKINS[item.id];
-      kind = `Skin ${sk.tier} · ${CHAMPIONS[sk.champ].name}`;
+      kind = `Skin ${tierName(sk)} · ${CHAMPIONS[sk.champ].name}`;
       name = sk.name;
       desc = sk.desc;
       extra = `<button class="pr-try" data-try="${sk.id}">👁 Xem thử</button>`;
