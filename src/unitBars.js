@@ -35,7 +35,11 @@ export class UnitBars {
     const color = this.colorClass(unit, viewer);
 
     let html = '';
-    if (kind === 'champion') {
+    // Vũ Hội Mặt Nạ (sự kiện Đại Tiệc): đối thủ đeo mặt nạ -> không tên, không thanh máu
+    if (unit.masked && unit !== viewer) {
+      root.classList.add('ov-masked');
+      html = '<span class="ov-name">🎭 ? ? ?</span>';
+    } else if (kind === 'champion') {
       html = `
         <span class="ov-name">${unit.name || ''}</span>
         <div class="ov-level">1</div>
@@ -128,6 +132,7 @@ export class UnitBars {
       const sx = (this.tmp.x * 0.5 + 0.5) * w;
       const sy = (-this.tmp.y * 0.5 + 0.5) * h;
       entry.root.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+      if (!entry.fill) continue; // đeo mặt nạ: không có thanh máu
 
       const fw = this.pct(unit.health.ratio);
       if (fw !== entry.lastW) { entry.fill.style.width = fw; entry.lastW = fw; }

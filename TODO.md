@@ -11,8 +11,11 @@
 - [ ] Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.
 
 ## Sự kiện Đại Tiệc Năm Thiên Tài (thiết kế: [docs/su-kien-dai-tiec-nam-thien-tai.md](docs/su-kien-dai-tiec-nam-thien-tai.md))
-- [ ] Code sự kiện: khung dùng chung với Ngục → Hồi 1 → Hồi 2–4 → trận cuối Vocalt → phần kết "Hai Mươi Năm Sau".
-- [ ] Tướng mới **Kirra · Liệp Quỷ Sư** (roi xích + báo đen Sable), quà thắng Vocalt. Chưa chốt: Giật Mặt Nạ xoá hẳn hay chỉ chặn hiệu ứng có lợi.
+- [ ] Hồi 2–4: tăng `OPEN_HALLS` trong `galaEvent.js` + luật Giao Kèo / Đấu Danh Dự / Đêm Săn (Hồi 1 xong 10/12).
+- [ ] Skin quà sảnh: Ca Sĩ Leonidas (Venya, id `archer-leonidas`), Vệ Sĩ Sòng Bài (Fogo, `flame-abihinho`), Cận Vệ Oriaris (Terro, `brawler-oriaris`), Vệ Sĩ Báo Đen (Axo, `axolotl-venkai`). Thêm vào skins.js là người đã qua sảnh tự nhận bù.
+- [ ] Trận cuối Vocalt (luật Ấn Ký Tím) → phần kết "Hai Mươi Năm Sau" (chọn 1 trong 3 skin thiên tài) → Phiên Đấu Giá.
+- [ ] Tướng mới **Kirra · Liệp Quỷ Sư** (roi xích + báo đen Sable), quà thắng Vocalt. Giật Mặt Nạ: chặn hiệu ứng có lợi mới trong 1.5s (không xoá cái đang có).
+- [ ] Chơi thử Thử Thách Vũ Hội Mặt Nạ: bot Khó +20% máu +10% sát thương có quá khó cho hồi đầu không.
 - [ ] Skin Bậc 1 "Venkai Morra · Nữ Chúa Dạ Tiệc" cho Kirra: ra sau (sự kiện / bán riêng).
 
 ## Tướng để sau

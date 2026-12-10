@@ -120,5 +120,12 @@
 - **Hoạt ảnh**: chạy đổ người + nhún theo bước, nghiêng khi rẽ, đứng thở, tiếp đất khuỵu gối, dừng chạy ngả nhẹ, trúng đòn giật người + chớp trắng (dựa vào máu tụt -> chơi qua mạng cũng thấy; chỉ chớp vật liệu không phát sáng).
 - `test_skills` 848/848, `test_online` 94/94. Edge headless: so trước / sau trong trận & màn hình chính.
 
+### 97. Sự kiện Đại Tiệc Năm Thiên Tài: khung + Hồi 1 (10/12/2026)
+- Thiết kế: [docs/su-kien-dai-tiec-nam-thien-tai.md](docs/su-kien-dai-tiec-nam-thien-tai.md). Code: `src/galaEvent.js` (4 sảnh, nhiệm vụ, Thiệp Mời ✉, hằng ngày, Giờ Khiêu Vũ 20h–22h x2). `OPEN_HALLS = 1`: hồi 2–4 hiện "Sắp mở".
+- Banner màn hình chính đổi sang Đại Tiệc; Ngục Linh Hồn mở qua nút trong màn hình sự kiện, vẫn tính tiến độ song song.
+- Thử Thách Gia Tộc `?mode=1v1&gala=0`: bot Khó +20% máu +10% sát thương, 5 mạng; **Vũ Hội Mặt Nạ** ẩn tên + thanh máu đối thủ (`unit.masked`, unitBars.js). Thua +1 ✉, thắng qua hồi ngay.
+- Skin quà sảnh chưa làm: phát bù khi thêm vào skins.js (`syncGalaRewards`).
+- `test_skills` **859/859** (11 test mới), `test_online` 94/94. Edge headless 1600 / 844: ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

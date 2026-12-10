@@ -859,6 +859,41 @@
     .pr-intro-card { max-width: 560px; text-align: center; line-height: 1.55; color: #dcd2ea; }
     .pr-intro-quote { font-size: 22px; font-style: italic; font-weight: 800; color: #d0a8ff; margin-bottom: 14px; text-shadow: 0 0 20px rgba(160, 90, 255, 0.6); }
     .pr-intro-card .btn-primary { margin: 16px auto 0; min-width: 220px; }
+    /* ===== SỰ KIỆN ĐẠI TIỆC NĂM THIÊN TÀI: đỏ nhung + vàng, sảnh gia tộc quanh chiếc nôi ===== */
+    .hs-event-gala { background: linear-gradient(100deg, rgba(90, 14, 30, 0.95), rgba(26, 8, 14, 0.95)); border-color: rgba(255, 215, 120, 0.6); box-shadow: 0 0 24px rgba(255, 80, 110, 0.25); }
+    .hs-event-gala .hs-event-kicker { color: #ffb8c6; }
+    .gala-panel { background: radial-gradient(ellipse at 35% 50%, rgba(92, 18, 34, 0.97), rgba(16, 6, 10, 0.98) 72%); border-color: rgba(255, 215, 120, 0.45); }
+    .gala-panel .pr-m-fill { background: linear-gradient(90deg, #c2304e, #ffd76a); }
+    .gala-panel .pr-d-lie { color: #ffb8c6; }
+    .gl-invites { color: #ffe9a8; border-color: rgba(255, 215, 120, 0.5); background: rgba(70, 20, 25, 0.8); }
+    .gl-old { font-size: 12px; padding: 6px 10px; }
+    .gl-dance { margin-left: 6px; letter-spacing: 0; text-transform: none; color: #ff9ab0; font-weight: 700; }
+    .gl-thread { stroke: #6e4a52; stroke-width: 4; stroke-dasharray: 2 10; stroke-linecap: round; transition: stroke 0.6s; }
+    .gl-thread.current { stroke: #ffd76a; filter: drop-shadow(0 0 5px rgba(255, 215, 120, 0.8)); }
+    .gl-thread.done { stroke: var(--c); stroke-dasharray: none; filter: drop-shadow(0 0 6px var(--c)); }
+    .gl-cradle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30%; aspect-ratio: 1; border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden;
+      background: conic-gradient(from -45deg, var(--h0, #3a2228) 0 25%, var(--h1, #3a2228) 0 50%, var(--h2, #3a2228) 0 75%, var(--h3, #3a2228) 0);
+      border: 2px solid rgba(255, 215, 120, 0.7); box-shadow: 0 0 30px rgba(255, 200, 120, 0.25); }
+    .gl-cradle::before { content: ''; position: absolute; inset: 7%; border-radius: 50%; background: radial-gradient(circle, rgba(60, 20, 30, 0.95), rgba(25, 8, 14, 0.96)); }
+    .gl-cradle > * { position: relative; }
+    /* Ấn ký tím của quỷ: đậm dần theo từng hồi */
+    .gl-cradle-mark { position: absolute; inset: 7%; border-radius: 50%; pointer-events: none; opacity: var(--mark, 0.05);
+      background: radial-gradient(circle, rgba(170, 70, 255, 0.85), transparent 60%); animation: glMark 3s ease-in-out infinite; }
+    @keyframes glMark { 50% { transform: scale(1.12); } }
+    .gl-cradle-icon { font-size: clamp(26px, 3.6vw, 48px); line-height: 1; color: #ffe9a8; text-shadow: 0 0 18px rgba(255, 220, 120, 0.8); }
+    .gl-map .pr-cell { width: 25%; border-top: 3px solid var(--c); }
+    .gl-map .pr-cell .h { display: block; font-size: clamp(16px, 2vw, 24px); line-height: 1.1; }
+    .gl-map .pr-cell.freed { background: rgba(70, 40, 20, 0.92); }
+    .gl-map .pr-cell.soon { opacity: 0.5; }
+    .gl-map .pr-cell.soon .s { color: #c8a8b0; }
+    .gl-story { font-size: 13px; line-height: 1.5; color: #e8d6dc; margin: 6px 0 8px; }
+    .gl-quote { color: #ffb8c6; text-shadow: 0 0 20px rgba(255, 90, 130, 0.5); }
+    #trial-banner.gala b { color: #ffb8c6; }
+    .ge-title.ge-gala { color: #ffb8c6; }
+    /* Vũ Hội Mặt Nạ: đối thủ chỉ còn cái tên ẩn */
+    .overhead-bars.ov-masked .ov-name { color: #e0b0ff; text-shadow: 0 0 6px rgba(160, 80, 255, 0.8); }
+
     @media (max-width: 760px), (max-height: 480px) {
       .hs-event { padding: 7px 10px; }
       .hs-mode-pair { --slant: 18px; }
@@ -903,6 +938,7 @@
       .pr-map { max-height: 72vh; }
       .pr-cell { padding: 3px 2px; }
       .pr-cell .n, .pr-cell .s { display: none; }
+      .gl-old, .gl-invites { padding: 4px 6px; font-size: 11px; }
     }
 
     /* ===== HỒ SƠ NGƯỜI CHƠI (tên + khung tên + danh hiệu) ===== */
@@ -1872,9 +1908,9 @@
     <!-- Các chế độ chơi -->
     <div class="hs-modes">
       <!-- Banner sự kiện (nhiệm vụ) nằm trên các ô chế độ -->
-      <button id="hs-event" class="hs-event">
-        <span class="hs-event-kicker">Sự kiện hợp tác · LIFEQUEST × Life Arena</span>
-        <span class="hs-event-name">⛓ Ngục Linh Hồn Các Vị Vua</span>
+      <button id="hs-event" class="hs-event hs-event-gala">
+        <span class="hs-event-kicker">Sự kiện mới · Thế kỷ XX</span>
+        <span class="hs-event-name">🎭 Đại Tiệc Năm Thiên Tài</span>
         <span class="hs-event-sub" id="hs-event-sub"></span>
         <span class="hs-event-dot" id="hs-event-dot"></span>
       </button>
@@ -1904,6 +1940,53 @@
     </div>
 
 
+
+    <!-- Màn hình sự kiện Đại Tiệc Năm Thiên Tài: 4 sảnh gia tộc quanh chiếc nôi -->
+    <div id="hs-gala" class="hs-modal">
+      <div class="pr-panel gala-panel">
+        <div class="pr-head">
+          <div>
+            <div class="ms-kicker">Sự kiện · Thế kỷ XX</div>
+            <div class="pr-title">Đại Tiệc Năm Thiên Tài</div>
+          </div>
+          <div class="pr-head-right">
+            <button id="gl-old" class="btn-ghost gl-old" title="Sự kiện cũ, vẫn chơi tiếp được">⛓ Ngục Linh Hồn</button>
+            <div class="pr-seals gl-invites" title="Thiệp Mời Vàng: nhận từ nhiệm vụ hằng ngày & quà sảnh, tiêu ở Phiên Đấu Giá (sắp mở)">✉ <span id="gl-invites">0</span> Thiệp Mời</div>
+            <button id="gl-close" class="btn-ghost">Đóng</button>
+          </div>
+        </div>
+        <div class="pr-body">
+          <div class="pr-map gl-map" id="gl-map">
+            <svg class="pr-chains" id="gl-threads" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid meet"></svg>
+            <div class="gl-cradle" id="gl-cradle">
+              <div class="gl-cradle-mark"></div>
+              <div class="gl-cradle-icon">♛</div>
+              <div class="pr-aris-name">Những chiếc nôi</div>
+              <div class="pr-aris-sub" id="gl-cradle-sub"></div>
+            </div>
+            <div id="gl-cells"></div>
+          </div>
+          <div class="pr-side">
+            <div class="pr-detail" id="gl-detail"></div>
+            <div class="pr-box">
+              <div class="pr-box-title">Nhiệm vụ hằng ngày <span class="gl-dance" id="gl-dance"></span></div>
+              <div id="gl-daily"></div>
+            </div>
+            <div class="pr-box pr-final" id="gl-final"></div>
+          </div>
+        </div>
+        <!-- Lời mở đầu (lần đầu vào sự kiện) -->
+        <div class="pr-intro" id="gl-intro">
+          <div class="pr-intro-card">
+            <div class="pr-intro-quote gl-quote">"Tonight, everyone is someone else."</div>
+            <p><b>Thế kỷ XX.</b> Năm ấy, bốn gia tộc lớn nhất thế giới, <b>Leonidas, Abihinho, Oriaris</b> và <b>Venkai</b>, cùng đón những đứa trẻ thiên tài chào đời.</p>
+            <p>Nhà Leonidas mở <b>Đại Tiệc Năm Thiên Tài</b>: bốn đêm dạ tiệc mặt nạ, mỗi đêm ở sảnh của một gia tộc. Các nhà thi đấu với nhau để giành vinh dự.</p>
+            <p>Nhưng trong bóng tối của những chiếc mặt nạ, có một vị khách <b>không ai mời</b>.</p>
+            <button id="gl-intro-go" class="btn-primary"><span class="bp-main">Bước vào dạ tiệc</span><span class="bp-arrow">›</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Màn hình sự kiện: bản đồ ngục 7 phòng -->
     <div id="hs-prison" class="hs-modal">

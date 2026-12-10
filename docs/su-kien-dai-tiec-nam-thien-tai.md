@@ -97,7 +97,6 @@ Dựng trên khung của sự kiện Ngục: phòng, nhiệm vụ, thử thách,
 - **Quà khi thắng:**
   - **Tướng mới Kirra · Liệp Quỷ Sư** (xem mục 3b).
   - Danh hiệu **"Khách Quý Năm Thiên Tài"**.
-  - Thêm 1 lượt chọn skin ở phần kết.
 
 ### 3b. Tướng mới: KIRRA · Liệp Quỷ Sư
 Đấu sĩ săn đuổi, dùng roi xích ngọc lục bảo, có **báo đen Sable** luôn đi cạnh (khác Fera, thú của Fera chỉ hiện lúc tung chiêu).
@@ -107,14 +106,14 @@ Dựng trên khung của sự kiện Ngục: phòng, nhiệm vụ, thử thách,
 | Nội tại | **Dấu Săn** | Đòn trúng tướng địch để lại 1 dấu. Đủ 3 dấu thì Sable tự vồ (sát thương + làm chậm). Kẻ mang dấu bị lộ vị trí, kể cả trong bụi | — |
 | M1 | **Roi Xích** | Quất roi tầm trung ~7m | — |
 | Z | **Vồ Mồi** | Sable lao theo hướng ngắm, trúng thì ghìm chân 1s. Bấm lại thì Kirra quăng roi kéo mình tới mục tiêu | 6s |
-| X | **Giật Mặt Nạ** | Quất roi hình quạt, kẻ trúng mất hiệu ứng có lợi (miễn khống chế, bất tử, tăng tốc). *Chưa chốt: xoá hẳn hay chỉ chặn 1.5s* | 7s |
+| X | **Giật Mặt Nạ** | Quất roi hình quạt: trong 1.5s kẻ trúng **không nhận được hiệu ứng có lợi mới** (miễn khống chế, bất tử, tăng tốc). Hiệu ứng đang có thì giữ nguyên | 7s |
 | C | **Cuộc Săn Đêm** | Vòng săn 12m trong 4s: địch bị lộ, Kirra + Sable nhanh hơn 30%, mỗi đòn để 2 dấu. Hết giờ Sable gầm, choáng 0.75s kẻ mang ≥ 3 dấu | 8s |
 
 - Chỉ số: máu 2800, năng lượng 450, tốc chạy thường. Gây thêm 15% sát thương lên Noxa (thân xác của Vocalt).
 - Skin Bậc 1 **"Venkai Morra · Nữ Chúa Dạ Tiệc"** cho Kirra (váy lông thú, Sable đeo vương miện, hoạt cảnh giật mặt nạ trên bệ): **ra sau**, ở sự kiện khác hoặc bán riêng.
 
 ### 3c. Phần kết: Hai Mươi Năm Sau
-Bốn đứa trẻ đã lớn. Người chơi **chọn 2 trong 3 skin Bậc 2**: xong cả 4 hồi thì chọn 1, thắng Vocalt thì chọn thêm 1. Skin không chọn sau này bán lại bằng Ruby trong mục Trang phục.
+Bốn đứa trẻ đã lớn. Người chơi **chọn 1 trong 3 skin Bậc 2** (mở khi xong cả 4 hồi). Skin không chọn sau này bán lại bằng Ruby trong mục Trang phục.
 
 | Skin | Tướng |
 |---|---|

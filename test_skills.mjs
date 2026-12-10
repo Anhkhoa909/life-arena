@@ -4063,5 +4063,38 @@ const { BELL_SKILLS: BL, BELL_STATS: BLS, ARMOR_BUFF, CHAMP_SHOP, BOT_CHAMPION_P
   }
 }
 
+console.log('\n[Sự kiện] Đại Tiệc Năm Thiên Tài: sảnh, nhiệm vụ, Thử Thách Gia Tộc, Thiệp Mời');
+{
+  const store = new Map();
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  const G = await import('./src/galaEvent.js');
+  const { getRuby } = await import('./src/wallet.js');
+  const base = { win: false, online: false, diff: 'normal', champ: 'mage', kills: 0, deaths: 8, champDamage: 0, towers: 0, items: 0 };
+  const play = (o) => G.recordGalaMatch({ ...base, ...o });
+  check('4 sảnh gia tộc, mỗi sảnh 3 nhiệm vụ + 1 Thử Thách', G.HALLS.length === 4 && G.HALLS.every(h => h.missions.length === 3) && G.GALA_TRIALS.length === 4);
+  check('chỉ sảnh đã ra mắt mới đấu Thử Thách được', G.galaTrialOpen(G.loadGala(), 0) && !G.galaTrialOpen(G.loadGala(), G.OPEN_HALLS));
+  play({ win: true, kills: 3 });
+  let st = G.loadGala();
+  check('hồi 1: chơi 1/3, hạ 3/5, thắng 1/1', st.progress['h1-play'] === 1 && st.progress['h1-kills'] === 3 && st.progress['h1-win'] === 1 && st.done === 0);
+  check('hằng ngày: thắng 1 trận +3 (hoặc +6 Giờ Khiêu Vũ) Thiệp Mời', st.invites === (G.isDanceHour() ? 6 : 3));
+  const ruby0 = getRuby(), inv0 = st.invites;
+  play({ kills: 2 });
+  const r = play({});
+  st = G.loadGala();
+  check('đủ 3 nhiệm vụ: qua hồi 1, +150 Ruby, +3 Thiệp Mời (và hằng ngày)', st.done === 1 && getRuby() - ruby0 === 150 && st.invites >= inv0 + 3 && r.rewards.some(x => x.type === 'hall' && x.hall === 0));
+  check('skin quà sảnh chưa có trong game thì báo "sắp ra"', r.rewards.find(x => x.type === 'hall').skinSoon === 'Ca Sĩ Nhà Leonidas');
+  check('hồi 2 chưa ra mắt: không tính tiến độ', (play({ champDamage: 5000, items: 4 }), !G.loadGala().progress['h2-dmg']));
+  // Thử Thách: thua +1 Thiệp Mời, thắng thì qua hồi ngay
+  store.delete('lifeArena.event.gala');
+  const lose = G.completeGalaTrial(0, false);
+  check('thua Thử Thách: vẫn +1 Thiệp Mời', lose[0]?.win === false && G.loadGala().invites === 1);
+  const win = G.completeGalaTrial(0, true);
+  check('thắng Thử Thách Vũ Hội Mặt Nạ: qua hồi 1 ngay', G.loadGala().done === 1 && win.some(x => x.type === 'hall'));
+  check('Thử Thách sảnh chưa ra mắt không tính', G.completeGalaTrial(1, true).length === 0);
+  check('xem hồi vừa xong 1 lần', (() => { const a = G.takeNewHalls(), b = G.takeNewHalls(); return a.from === 0 && a.to === 1 && b.from === 1; })());
+  globalThis.localStorage = prevLS;
+}
+
 console.log(`\nKết quả: ${passed} đạt, ${failed} lỗi`);
 process.exit(failed ? 1 : 0);

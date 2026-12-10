@@ -39,6 +39,7 @@ import { skinPortrait } from './skinPortrait.js';
 import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen, PRISON_SHOP, RUBY_PER_SEAL, shopOwned as prisonOwned, buyShopItem, exchangeRuby, completeTrial, trialOpen, redeemGiftCode, lifequestCode } from './prisonEvent.js';
 import { COSMETICS, loadProfile, equipCosmetic, setPlayerName, profileLabel } from './profile.js';
 import { TrialRules, TRIALS, TRIAL } from './kingTrial.js';
+import { HALLS, GALA_TRIAL, GALA_TRIALS, GALA_DAILY, DANCE_HOUR, isDanceHour, loadGala, galaMissionProgress, hallState, currentHall, recordGalaMatch, checkInGala, completeGalaTrial, galaTrialOpen, takeNewHalls, markGalaIntroSeen } from './galaEvent.js';
 import { ChainBursts } from './chainBurst.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
@@ -98,6 +99,10 @@ const TRIAL_ROOM = MODE === 'match' && !IS_2V2 && params.has('trial') && TRIALS[
   ? Number(params.get('trial')) : null;
 if (TRIAL_ROOM !== null) DIFF_ID = 'hard';
 let trialRules = null;
+// THỬ THÁCH GIA TỘC (sự kiện Đại Tiệc Năm Thiên Tài): ?mode=1v1&gala=<sảnh 0..3>
+const GALA_HALL = MODE === 'match' && !IS_2V2 && TRIAL_ROOM === null && params.has('gala') && galaTrialOpen(loadGala(), Number(params.get('gala')))
+  ? Number(params.get('gala')) : null;
+if (GALA_HALL !== null) DIFF_ID = 'hard';
 // Thoát HTML cho chữ người chơi tự đặt (tên hiện cho đối thủ)
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 if (!BOT_DIFFICULTY[DIFF_ID]) DIFF_ID = DEFAULT_BOT_DIFFICULTY;
@@ -210,7 +215,7 @@ container.appendChild(renderer.domElement);
 
 // --- Thế giới ---
 const world = new World();
-const match = new Match(TRIAL_ROOM !== null ? TRIAL.deathsToLose : IS_TEAM ? MATCH.teamDeathsToLose : MATCH.deathsToLose);
+const match = new Match(TRIAL_ROOM !== null ? TRIAL.deathsToLose : GALA_HALL !== null ? GALA_TRIAL.deathsToLose : IS_TEAM ? MATCH.teamDeathsToLose : MATCH.deathsToLose);
 const vfx = new VFXManager(scene);
 const projectiles = new ProjectileManager(scene);
 
@@ -337,7 +342,9 @@ if (IS_ONLINE) {
     : BOT_CHAMPION_POOL[Math.floor(Math.random() * BOT_CHAMPION_POOL.length)];
   enemy = world.add(createChampion(BOT_CHAMP, {
     team: 'red',
-    name: TRIAL_ROOM !== null ? `Linh hồn ${KINGS[TRIAL_ROOM].name} · ${CHAMPIONS[BOT_CHAMP].name}` : `${CHAMPIONS[BOT_CHAMP].name} (Bot ${BOT_DIFFICULTY[DIFF_ID].label})`,
+    name: TRIAL_ROOM !== null ? `Linh hồn ${KINGS[TRIAL_ROOM].name} · ${CHAMPIONS[BOT_CHAMP].name}`
+      : GALA_HALL !== null ? `Khách nhà ${HALLS[GALA_HALL].house} · ${CHAMPIONS[BOT_CHAMP].name}`
+      : `${CHAMPIONS[BOT_CHAMP].name} (Bot ${BOT_DIFFICULTY[DIFF_ID].label})`,
     spawnPoint: new THREE.Vector3(0, 0, -MAP.spawnZ)
   }));
   bot = new BotController(enemy, world, DIFF_ID);
@@ -388,6 +395,20 @@ if (TRIAL_ROOM !== null) {
   const tb = document.getElementById('trial-banner');
   if (tb) { tb.innerHTML = `<b>⚔ Thử Thách Vua · Phòng ${TRIAL_ROOM + 1}</b> ${T.icon} ${T.name}<small>${T.desc} · Linh hồn vua: +${Math.round((TRIAL.botHp - 1) * 100)}% máu, +${Math.round((TRIAL.botDamage - 1) * 100)}% sát thương · ${TRIAL.deathsToLose} mạng</small>`; tb.classList.add('show'); }
   trialNight?.classList.toggle('show', T.rule === 'night');
+}
+if (GALA_HALL !== null && enemy) {
+  // Khách dự tiệc = bot Khó tăng sức
+  enemy.powerMult = GALA_TRIAL.botDamage;
+  enemy.baseMaxHp = Math.round(enemy.baseMaxHp * GALA_TRIAL.botHp);
+  enemy.applyItems?.();
+  enemy.health.current = enemy.health.max;
+  const G = GALA_TRIALS[GALA_HALL];
+  if (G.rule === 'masquerade') enemy.masked = true; // Vũ Hội Mặt Nạ: ẩn tên + thanh máu đối thủ
+  const tb = document.getElementById('trial-banner');
+  if (tb) {
+    tb.innerHTML = `<b>${G.icon} Thử Thách Gia Tộc · Sảnh ${HALLS[GALA_HALL].house}</b> ${G.name}<small>${G.desc} · Khách dự tiệc: +${Math.round((GALA_TRIAL.botHp - 1) * 100)}% máu, +${Math.round((GALA_TRIAL.botDamage - 1) * 100)}% sát thương · ${GALA_TRIAL.deathsToLose} mạng</small>`;
+    tb.classList.add('show', 'gala');
+  }
 }
 window.__trial = trialRules;
 
@@ -1166,14 +1187,135 @@ function renderTryBar() {
   };
 }
 
-// --- SỰ KIỆN NGỤC LINH HỒN: banner + bản đồ ngục 7 phòng ---
-let prisonSel = 0;
+// --- SỰ KIỆN ĐẠI TIỆC NĂM THIÊN TÀI: banner + 4 sảnh gia tộc quanh chiếc nôi ---
 function renderEventBanner() {
-  const st = loadEvent();
-  setText($('hs-event-sub'), allFreed(st) ? 'Hoàng đế đã được tự do! 👑' : `${st.freed}/7 xiềng xích đã đứt · phòng ${st.freed + 1}: ${KINGS[st.freed].name}`);
-  // Chấm đỏ: có xích mới đứt chưa xem, hoặc chưa xem lời mở đầu
-  $('hs-event-dot')?.classList.toggle('show', !st.introSeen || (st.seenBreaks ?? 0) < st.freed);
+  const st = loadGala();
+  const cur = currentHall(st);
+  setText($('hs-event-sub'), cur >= 0
+    ? `Hồi ${cur + 1}/${HALLS.length} · sảnh ${HALLS[cur].house}: ${HALLS[cur].name}${isDanceHour() ? ' · 💃 Giờ Khiêu Vũ' : ''}`
+    : st.done >= HALLS.length ? 'Đại tiệc đã khép lại 🥂' : `Đã xong ${st.done} hồi · hồi ${st.done + 1} sắp mở`);
+  // Chấm đỏ: chưa xem lời mở đầu, hoặc có hồi mới xong chưa xem
+  $('hs-event-dot')?.classList.toggle('show', !st.introSeen || (st.seenDone ?? 0) < st.done);
 }
+let galaSel = 0;
+const hallPos = (i) => {
+  const a = -Math.PI / 2 + (i / HALLS.length) * Math.PI * 2; // trên, phải, dưới, trái
+  return { x: 50 + Math.cos(a) * 36, y: 50 + Math.sin(a) * 36 };
+};
+function renderGala(fresh = new Set()) {
+  const st = loadGala();
+  setText($('gl-invites'), st.invites);
+  // Chiếc nôi: mỗi hồi xong thì sáng 1 góc màu gia tộc; ấn ký tím đậm dần
+  const cradle = $('gl-cradle');
+  HALLS.forEach((h, i) => cradle.style.setProperty(`--h${i}`, i < st.done && !fresh.has(i) ? h.color : '#3a2228'));
+  cradle.style.setProperty('--mark', (0.06 + 0.22 * Math.min(st.done, HALLS.length)).toFixed(2));
+  setText($('gl-cradle-sub'), st.done >= HALLS.length ? 'Ấn ký tím vẫn còn đó...' : `${st.done}/${HALLS.length} đêm tiệc`);
+  $('gl-threads').innerHTML = HALLS.map((h, i) => {
+    const p = hallPos(i);
+    const cls = i < st.done && !fresh.has(i) ? 'done' : hallState(st, i) === 'current' ? 'current' : '';
+    return `<line class="gl-thread ${cls}" data-i="${i}" style="--c:${h.color}" x1="${p.x * 6}" y1="${p.y * 6}" x2="300" y2="300"/>`;
+  }).join('');
+  const LABEL = { done: '✓ Đã qua', current: '🥂 Đang diễn ra', locked: '🔒 Chưa mở', soon: '⏳ Sắp mở' };
+  $('gl-cells').innerHTML = HALLS.map((h, i) => {
+    const p = hallPos(i);
+    const state = hallState(st, i);
+    return `<button class="pr-cell ${state === 'done' ? 'freed' : state}${i === galaSel ? ' sel' : ''}" data-i="${i}" style="left:${p.x}%;top:${p.y}%;--c:${h.color}">
+      <span class="h">${h.icon}</span><span class="n">HỒI ${i + 1} · ${h.house.toUpperCase()}</span><span class="k">${h.name}</span><span class="s">${LABEL[state]}</span></button>`;
+  }).join('');
+  $('gl-cells').querySelectorAll('.pr-cell').forEach(b => b.addEventListener('click', () => { galaSel = Number(b.dataset.i); renderGala(); }));
+  renderGalaDetail(st);
+  const dance = isDanceHour();
+  setText($('gl-dance'), dance ? '💃 Giờ Khiêu Vũ: x2 Thiệp Mời!' : `· ${DANCE_HOUR.from}h–${DANCE_HOUR.to}h nhân đôi`);
+  $('gl-daily').innerHTML = GALA_DAILY.map(d => {
+    const n = Math.min(d.target, st.daily.counts[d.id] ?? 0);
+    const done = st.daily.done.includes(d.id);
+    return `<div class="pr-m${done ? ' done' : ''}"><div class="pr-m-top"><span>${done ? '✓ ' : ''}${d.text}</span><span>${n}/${d.target} · +${d.invites * (dance && !done ? 2 : 1)} ✉</span></div>
+      <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / d.target) * 100}%"></div></div></div>`;
+  }).join('');
+  $('gl-final').innerHTML = `🎭 <b>Trận cuối: Vị Khách Không Mời</b> mở khi xong cả ${HALLS.length} hồi. Thắng sẽ nhận <b>tướng mới Kirra · Liệp Quỷ Sư</b> và danh hiệu <b>Khách Quý Năm Thiên Tài</b>.
+    <div class="pr-d-note" style="margin:6px 0 0">Sau đại tiệc: <b>Hai Mươi Năm Sau</b>, chọn 1 skin thiên tài đã lớn (Ivra · Mirou · Kaelo). Phiên Đấu Giá tiêu Thiệp Mời sẽ mở ở đợt sau.</div>`;
+}
+function renderGalaDetail(st) {
+  const i = galaSel, h = HALLS[i];
+  const state = hallState(st, i);
+  const fmt = (n) => Number(n).toLocaleString('vi-VN');
+  const missions = h.missions.map(m => {
+    const n = state === 'done' ? m.target : state === 'current' ? galaMissionProgress(st, m) : 0;
+    return `<div class="pr-m${n >= m.target ? ' done' : ''}"><div class="pr-m-top"><span>${n >= m.target ? '✓ ' : ''}${m.text}</span><span>${fmt(n)}/${fmt(m.target)}</span></div>
+      <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / m.target) * 100}%"></div></div></div>`;
+  }).join('');
+  const r = h.reward;
+  const sk = SKINS[r.skin];
+  const skinTxt = sk ? `skin ${sk.name} (${CHAMPIONS[sk.champ].name})` : `skin ${r.skinLabel} (${CHAMPIONS[r.skinChamp].name}) · sắp ra, tự nhận khi ra mắt`;
+  const reward = [`${r.ruby} Ruby`, `${r.invites} Thiệp Mời`, skinTxt].join(' · ');
+  const note = state === 'soon' ? '<div class="pr-d-note">⏳ Hồi này mở ở đợt sau của sự kiện.</div>'
+    : state === 'locked' ? '<div class="pr-d-note">🔒 Qua các hồi trước để mở hồi này.</div>' : '';
+  $('gl-detail').innerHTML = `<div class="pr-d-era">Hồi ${i + 1} · Sảnh ${h.house}</div><div class="pr-d-name">${h.icon} ${h.name}</div>
+    <div class="pr-d-lie">"${h.quote}"</div>${state === 'soon' ? '' : `<div class="gl-story">${h.story}</div>`}
+    ${note}${missions}
+    <div class="pr-reward">${state === 'done' ? '✓ Đã nhận' : 'Quà'}: ${reward}${sk ? ` <button class="pr-try" data-try="${sk.id}">👁 Xem thử</button>` : ''}</div>
+    ${galaTrialBox(i, state, st)}`;
+  bindTryButtons($('gl-detail'));
+  $('gl-detail').querySelector('.pr-trial-go')?.addEventListener('click', () => gotoGalaTrial(i));
+}
+function galaTrialBox(i, state, st) {
+  const T = GALA_TRIALS[i];
+  const won = (st.trialsWon ?? []).includes(i);
+  const body = `<div class="pr-trial-name">${T.icon} ${T.name}${won ? ' <span class="pr-trial-won">✓ Đã thắng</span>' : ''}</div><div class="pr-trial-desc">${T.desc}</div>`;
+  if (state === 'soon' || state === 'locked') return `<div class="pr-trial locked"><div class="pr-box-title">🎭 Thử Thách Gia Tộc</div>${body}</div>`;
+  const note = state === 'current'
+    ? `Thắng: qua hồi ngay (xong cả 3 nhiệm vụ). Thua: vẫn +${GALA_TRIAL.loseInvites} Thiệp Mời.`
+    : 'Đấu lại cho vui (hồi đã qua).';
+  return `<div class="pr-trial"><div class="pr-box-title">🎭 Thử Thách Gia Tộc</div>${body}
+    <div class="pr-d-note">Khách dự tiệc = bot Khó +${Math.round((GALA_TRIAL.botHp - 1) * 100)}% máu, +${Math.round((GALA_TRIAL.botDamage - 1) * 100)}% sát thương · ${GALA_TRIAL.deathsToLose} mạng. ${note}</div>
+    <button class="btn-primary pr-trial-go"><span class="bp-main">Vào dạ tiệc · ${CHAMP.name}</span><span class="bp-arrow">›</span></button></div>`;
+}
+function gotoGalaTrial(hall) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('mode', '1v1');
+  url.searchParams.set('gala', hall);
+  url.searchParams.set('diff', 'hard');
+  url.searchParams.set('champ', firstOwnedChamp(CHAMP_ID));
+  for (const k of ['view', 'tryskin', 'bot', 'trial']) url.searchParams.delete(k);
+  window.location.href = url.toString();
+}
+// Hồi vừa xong mà chưa xem: sợi chỉ sáng lên + góc nôi đổi màu
+function playHallReveals() {
+  const { from, to } = takeNewHalls();
+  if (to <= from) return;
+  const fresh = new Set();
+  for (let i = from; i < to; i++) fresh.add(i);
+  renderGala(fresh);
+  [...fresh].forEach((i, n) => setTimeout(() => {
+    fresh.delete(i);
+    renderGala(fresh);
+    const p = hallPos(i);
+    const spark = document.createElement('div');
+    spark.className = 'pr-spark';
+    spark.style.left = `${(p.x + 50) / 2}%`;
+    spark.style.top = `${(p.y + 50) / 2}%`;
+    $('gl-map').appendChild(spark);
+    setTimeout(() => spark.remove(), 1000);
+    soundFX.playStunChime?.();
+  }, 500 + n * 700));
+  setTimeout(renderEventBanner, 500 + fresh.size * 700 + 200);
+}
+function openGala() {
+  const st = loadGala();
+  const cur = currentHall(st);
+  galaSel = cur >= 0 ? cur : Math.min(st.done, HALLS.length - 1);
+  renderGala(new Set(Array.from({ length: st.done - (st.seenDone ?? 0) }, (_, k) => (st.seenDone ?? 0) + k)));
+  $('hs-gala').classList.add('show');
+  if (!st.introSeen) $('gl-intro').classList.add('show');
+  else playHallReveals();
+}
+function closeGala() {
+  $('hs-gala').classList.remove('show');
+  renderEventBanner();
+}
+
+// --- SỰ KIỆN NGỤC LINH HỒN (sự kiện cũ, mở từ màn hình Đại Tiệc): bản đồ ngục 7 phòng ---
+let prisonSel = 0;
 function cellPos(i) {
   const a = -Math.PI / 2 + (i / KINGS.length) * Math.PI * 2;
   return { x: 50 + Math.cos(a) * 38, y: 50 + Math.sin(a) * 38 };
@@ -1448,10 +1590,14 @@ if (homeScreen && MODE === 'lobby') {
   const ids = Object.keys(CHAMPIONS);
   const step = (d) => switchHomeChamp(ids[(ids.indexOf(CHAMP_ID) + d + ids.length) % ids.length]);
   checkInDaily(); // nhiệm vụ hằng ngày "Vào game" (+ nhận bù skin quà phòng của đợt 2)
+  checkInGala(); // Đại Tiệc: "Vào game" hằng ngày (+ phát bù skin quà sảnh vừa ra mắt)
   renderHomeChamp();
   renderHomeSkins();
   renderEventBanner();
-  $('hs-event')?.addEventListener('click', openPrison);
+  $('hs-event')?.addEventListener('click', openGala);
+  $('gl-close')?.addEventListener('click', closeGala);
+  $('gl-old')?.addEventListener('click', () => { closeGala(); openPrison(); });
+  $('gl-intro-go')?.addEventListener('click', () => { markGalaIntroSeen(); $('gl-intro').classList.remove('show'); playHallReveals(); });
   $('pr-close')?.addEventListener('click', closePrison);
   $('pr-tabs')?.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setPrisonTab(b.dataset.tab)));
   renderProfile();
@@ -1494,6 +1640,7 @@ if (homeScreen && MODE === 'lobby') {
     for (const id of ['hs-detail', 'hs-settings', 'hs-account']) $(id)?.classList.remove('show');
     if ($('hs-profile-modal')?.classList.contains('show')) closeProfile();
     if ($('hs-prison')?.classList.contains('show')) closePrison();
+    if ($('hs-gala')?.classList.contains('show')) closeGala();
   });
   setHome(params.get('view') !== 'practice');
 }
@@ -1636,7 +1783,7 @@ function endMatch() {
   if (hostSync) hostSync.onMatchOver(match.winner);
   const win = match.winner === ME;
   // RUBY: thắng bot Dễ / Thường / Khó 50 / 100 / 150, thắng người chơi 300, thua 10
-  let reward = null, total = getRuby(), ev = null, newChamp = null;
+  let reward = null, total = getRuby(), ev = null, gala = null, newChamp = null;
   if (!matchRewarded) {
     matchRewarded = true;
     reward = rubyReward({ online: VS_PLAYER, diff: DIFF_ID, win });
@@ -1649,6 +1796,13 @@ function endMatch() {
       champDamage: Math.round(matchStats.champDamage), towers: matchStats.towers, items: character.items?.length ?? 0
     });
     if (TRIAL_ROOM !== null) ev.rewards.unshift(...completeTrial(TRIAL_ROOM, win)); // Thử Thách Vua
+    // Sự kiện Đại Tiệc Năm Thiên Tài (chạy song song với Ngục Linh Hồn)
+    gala = recordGalaMatch({
+      win, online: VS_PLAYER, diff: DIFF_ID, champ: CHAMP_ID,
+      kills: match.deaths[OPP] || 0, deaths: match.deaths[ME] || 0,
+      champDamage: Math.round(matchStats.champDamage), towers: matchStats.towers, items: character.items?.length ?? 0
+    });
+    if (GALA_HALL !== null) gala.rewards.unshift(...completeGalaTrial(GALA_HALL, win));
     total = getRuby();
   }
   setTimeout(() => {
@@ -1663,8 +1817,21 @@ function endMatch() {
       rw.classList.add('show');
     }
     const evBox = $('go-event');
+    const fmt = (n) => Number(n).toLocaleString('vi-VN');
+    let galaHtml = '';
+    if (gala && (gala.progressed.length || gala.rewards.length)) {
+      const gl = gala.progressed.map(p => `<div class="ge-line">🎭 ${p.text} <b>${fmt(p.after)}/${fmt(p.target)}</b>${p.after >= p.target ? ' ✓' : ''}</div>`);
+      for (const r of gala.rewards) {
+        if (r.type === 'gala-daily') gl.push(`<div class="ge-line">📅 Hằng ngày: ${r.text} <b>+${r.invites} Thiệp Mời</b>${r.dance ? ' 💃 Giờ Khiêu Vũ x2' : ''}</div>`);
+        if (r.type === 'hall') gl.push(`<div class="ge-line ge-big">🥂 Xong hồi "${r.name}" (sảnh ${r.house})! ${[r.ruby ? `+${r.ruby} Ruby` : '', r.invites ? `+${r.invites} Thiệp Mời` : '', r.skinName ? `skin <b>${r.skinName}</b>` : '', r.skinSoon ? `skin <b>${r.skinSoon}</b> (tự nhận khi ra mắt)` : ''].filter(Boolean).join(' · ')}</div>`);
+        if (r.type === 'gala-trial') gl.push(r.win
+          ? `<div class="ge-line ge-big">🎭 Thắng Thử Thách Gia Tộc "${r.trial}"!</div>`
+          : `<div class="ge-line">🎭 Thử Thách Gia Tộc chưa thành · an ủi <b>+${r.invites} Thiệp Mời</b></div>`);
+      }
+      galaHtml = `<div class="ge-title ge-gala">Sự kiện · Đại Tiệc Năm Thiên Tài</div>${gl.join('')}`;
+    }
+    if (evBox && galaHtml) { evBox.innerHTML = galaHtml; evBox.classList.add('show'); }
     if (evBox && ev && (ev.progressed.length || ev.rewards.length)) {
-      const fmt = (n) => Number(n).toLocaleString('vi-VN');
       const lines = ev.progressed.map(p => `<div class="ge-line">⛓️ ${p.text} <b>${fmt(p.after)}/${fmt(p.target)}</b>${p.after >= p.target ? ' ✓' : ''}</div>`);
       for (const r of ev.rewards) {
         if (r.type === 'daily') lines.push(`<div class="ge-line">📅 Hằng ngày: ${r.text} <b>+${r.seals} Linh Hồn Ấn</b></div>`);
@@ -1675,7 +1842,7 @@ function endMatch() {
         if (r.type === 'cosmetic') lines.push(`<div class="ge-line ge-big">✨ Nhận ${r.name}! (chọn dùng trong Hồ sơ)</div>`);
         if (r.type === 'final') lines.push(`<div class="ge-line ge-big">👑 Hoàng đế được tự do! Nhận skin <b>${r.skinName}</b> và danh hiệu <b>${r.title}</b></div>`);
       }
-      evBox.innerHTML = `<div class="ge-title">Sự kiện · Ngục Linh Hồn</div>${lines.join('')}`;
+      evBox.innerHTML = `${galaHtml}<div class="ge-title">Sự kiện · Ngục Linh Hồn</div>${lines.join('')}`;
       evBox.classList.add('show');
     }
     gameoverOverlay.classList.add('show');
