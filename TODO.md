@@ -54,6 +54,7 @@ Người dùng chọn 2v2 thay vì 3v3 (thực tế chỉ 2-4 người chơi). *
 
 ## Giữ `Achive.md` gọn (tránh quá tải)
 28/11/2026: đã tách 23–26/11 sang `archive/2026-11-23_26.md` → `Achive.md` còn ~44 KB / 233 dòng.
+10/12/2026: tách 27/11 (mục 53–77) sang `archive/2026-11-27.md` → `Achive.md` còn 112 dòng.
 - [ ] Mỗi mục trong `Achive.md` tối đa ~5-8 dòng: **làm gì · số liệu chốt · kết quả test**. Bỏ quá trình thử-sai, chi tiết code đã nằm trong git.
 - [ ] Không chép lại danh sách việc cần làm vào `Achive.md` – chỉ để ở file này.
 - [x] Tách nhật ký cũ ra thư mục `archive/` theo đợt; `Achive.md` giữ phần gần nhất + mục lục trỏ sang file cũ.
