@@ -21,8 +21,9 @@ import { shapeHazard } from './hazards.js';
 
 // Phe Xanh: áo trắng xanh băng, viền lam; phe Đỏ: áo trắng hồng, viền hồng đậm
 const FROST_PALETTES = {
-  blue: { torso: 0xe3f4ff, legs: 0x6fb6e0, accent: 0x2f9dff, accentEmissive: 0x0a3f66, skin: 0xf5cd30, hair: 0xa9cdec },
-  red: { torso: 0xfff0f4, legs: 0xe08aa3, accent: 0xff5c86, accentEmissive: 0x661028, skin: 0xf5cd30, hair: 0xa9cdec }
+  // Da trắng ánh băng + tóc bạch kim (10/12/2026: da vàng ấm không ra chất "hàn băng")
+  blue: { torso: 0xe3f4ff, legs: 0x6fb6e0, accent: 0x2f9dff, accentEmissive: 0x0a3f66, skin: 0xe9f1f8, hair: 0x8fcbff },
+  red: { torso: 0xfff0f4, legs: 0xe08aa3, accent: 0xff5c86, accentEmissive: 0x661028, skin: 0xe9f1f8, hair: 0x8fcbff }
 };
 
 const ICE = 0xbfeeff;
@@ -91,13 +92,13 @@ export class FrostHealer extends RobloxCharacter {
   buildModel() {
     super.buildModel();
     const P = this.palette;
-    const hairMat = stdMat(this, P.hair, { roughness: 0.55 });
+    const hairMat = stdMat(this, P.hair, { emissive: 0x123e66, roughness: 0.35, metalness: 0.2 });
     const robeMat = stdMat(this, P.torso, { roughness: 0.7 });
     const skirtMat = stdMat(this, P.legs, { roughness: 0.7 });
     const accentMat = stdMat(this, P.accent, { emissive: P.accentEmissive, roughness: 0.35 });
     const iceMat = stdMat(this, ICE, { emissive: 0x2a6f8f, roughness: 0.15, metalness: 0.2 });
 
-    addFace(this, this.head, { eye: 0x1d4f73, brow: 0x9fb9d0, mood: 'calm', blush: 0xffb3c0 });
+    addFace(this, this.head, { eyeGlow: 0x3fc4ff, brow: 0x5a8fc0, mouth: 0x6a8fb0, mood: 'calm' });
 
     // Tóc: đỉnh đầu + mái + 2 lọn mai + phần sau gáy dài xuống lưng
     box(this.head, hairMat, 1.38, 0.34, 1.38, 0, 0.72, 0);

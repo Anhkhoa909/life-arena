@@ -3,7 +3,7 @@ import { RobloxCharacter } from './character.js';
 import { FLAME_SKILLS, FLAME_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
-import { box, stdMat, addFace, addBoots } from './modelParts.js';
+import { box, stdMat, addFace } from './modelParts.js';
 import { lineHazard } from './hazards.js';
 
 // ========================================================
@@ -17,8 +17,10 @@ import { lineHazard } from './hazards.js';
 // ========================================================
 
 const FLAME_PALETTES = {
-  blue: { torso: 0x2d3e66, legs: 0x1c2438, accent: 0xff8a2e, accentEmissive: 0x6e2a00, skin: 0xf5cd30, band: 0x3fa9ff },
-  red: { torso: 0x6a1f1f, legs: 0x2a1212, accent: 0xff8a2e, accentEmissive: 0x6e2a00, skin: 0xf5cd30, band: 0xff3b3b }
+  // 10/12/2026 làm lại (áo xanh than + mảng cam trông như vest cà vạt): áo võ đỏ sẫm cho cả 2 phe,
+  // màu phe nằm ở đai lưng (band)
+  blue: { torso: 0x6e1a12, legs: 0x1c1618, accent: 0xff8a2e, accentEmissive: 0x6e2a00, skin: 0xf5cd30, band: 0x2f8fff },
+  red: { torso: 0x6e1a12, legs: 0x1c1618, accent: 0xff8a2e, accentEmissive: 0x6e2a00, skin: 0xf5cd30, band: 0xff3b3b }
 };
 
 const FIRE = 0xff7a1a;
@@ -82,52 +84,111 @@ export class FlameFist extends RobloxCharacter {
     this.lastPunchTarget = null;
   }
 
-  // ---------- MÔ HÌNH: tóc dựng đỏ cam, băng đô, áo võ hở ngực, nắm đấm quấn băng bốc lửa ----------
+  // ---------- MÔ HÌNH (làm lại 10/12/2026): tóc lửa vuốt ngược đỏ -> vàng, băng đô đen, áo võ không tay đỏ sẫm
+  // viền cam hở ngực, đai màu phe thắt nút, tay trần quấn băng, nắm đấm bốc lửa theo nhiệt, sẹo trên mặt ----------
   buildModel() {
     super.buildModel();
     const P = this.palette;
-    const hairMat = stdMat(this, 0xd2451e, { roughness: 0.6 });
+    const hairMat = stdMat(this, 0xb8260f, { roughness: 0.55 });
+    const hairMid = stdMat(this, 0xff5a14, { emissive: 0x5a1400, roughness: 0.5 });
+    const hairTip = stdMat(this, 0xffc23a, { emissive: 0x7a4200, roughness: 0.45 });
+    const headbandMat = stdMat(this, 0x17110f, { roughness: 0.7 });
     const bandMat = stdMat(this, P.band, { roughness: 0.6 });
-    const wrapMat = stdMat(this, 0xf2e6d0, { roughness: 0.9 });
-    const beltMat = stdMat(this, 0x1a1410, { roughness: 0.7 });
-    const giMat = stdMat(this, P.torso, { roughness: 0.8 });
+    const wrapMat = stdMat(this, 0xf0e2c8, { roughness: 0.9 });
+    const wrapRed = stdMat(this, 0xb3261a, { roughness: 0.8 });
+    const darkMat = stdMat(this, 0x17110f, { roughness: 0.8 });
+    const giMat = stdMat(this, P.torso, { roughness: 0.85 });
+    const trimMat = stdMat(this, 0xff9a2e, { emissive: 0x5a2400, roughness: 0.5 });
+    const skinMat = stdMat(this, P.skin, { roughness: 0.4 });
 
-    addFace(this, this.head, { eye: 0x2a1408, brow: 0x7a1e08, mood: 'fierce' });
-    // Tóc dựng nhọn như ngọn lửa
-    box(this.head, hairMat, 1.36, 0.25, 1.36, 0, 0.7, 0);
-    for (let i = 0; i < 5; i++) {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.75, 4), hairMat);
-      spike.position.set(-0.5 + i * 0.25, 1.05, -0.1 + (i % 2) * 0.15);
-      spike.rotation.z = (i - 2) * -0.25;
-      this.head.add(spike);
-    }
-    box(this.head, hairMat, 1.36, 0.8, 0.25, 0, 0.3, -0.58);
-    // Băng đô + 2 đuôi băng bay sau gáy
-    box(this.head, bandMat, 1.4, 0.18, 1.4, 0, 0.45, 0);
+    // Bỏ huy hiệu ngực mặc định (mảng cam giữa ngực trông như cà vạt)
+    const crest = this.torso.children.find(c => c.geometry?.parameters?.width === 0.8 && c.geometry.parameters.depth === 0.08);
+    if (crest) crest.visible = false;
+
+    addFace(this, this.head, { eye: 0x1a0a04, brow: 0x2a0a04, mouth: 0x5a1a10, mood: 'fierce' });
+    const scarMat = new THREE.MeshBasicMaterial({ color: 0xa8682a });
+    this.materials.push(scarMat);
+    const scar = box(this.head, scarMat, 0.06, 0.42, 0.03, 0.42, 0.02, 0.648); // vết sẹo chéo qua mắt phải
+    scar.rotation.z = 0.45;
+
+    // Tóc lửa: chỏm tóc + gáy, rồi 3 hàng gai vuốt ngược ra sau, mỗi gai đỏ -> thân cam -> đầu vàng
+    box(this.head, hairMat, 1.36, 0.2, 1.36, 0, 0.7, 0);
+    box(this.head, hairMat, 1.36, 0.95, 0.24, 0, 0.25, -0.58);
+    for (const s of [-1, 1]) box(this.head, hairMat, 0.14, 0.5, 0.9, s * 0.64, 0.42, -0.15); // tóc mai
+    const rows = [{ z: 0.42, h: 0.85, n: 4, r: 0.3 }, { z: 0.02, h: 1.15, n: 4, r: 0.32 }, { z: -0.4, h: 1.3, n: 3, r: 0.34 }];
+    rows.forEach((r, ri) => {
+      for (let i = 0; i < r.n; i++) {
+        const x = (i - (r.n - 1) / 2) * 0.38;
+        const spike = new THREE.Group();
+        spike.position.set(x, 0.72, r.z);
+        spike.rotation.set(-0.4 - ri * 0.12, 0, -x * 0.5);
+        const h = r.h * (0.85 + ((i + ri) % 2) * 0.25);
+        const base = new THREE.Mesh(new THREE.ConeGeometry(r.r, h, 4), hairMat);
+        base.position.y = h / 2;
+        const mid = new THREE.Mesh(new THREE.ConeGeometry(r.r * 0.6, h * 0.55, 4), hairMid);
+        mid.position.y = h * 0.64;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(r.r * 0.3, h * 0.3, 4), hairTip);
+        tip.position.y = h * 0.93;
+        spike.add(base, mid, tip);
+        this.head.add(spike);
+      }
+    });
+    // Băng đô đen + 2 đuôi băng bay sau gáy
+    box(this.head, headbandMat, 1.4, 0.2, 1.4, 0, 0.42, 0);
     for (const s of [-1, 1]) {
-      const tail = box(this.head, bandMat, 0.14, 0.6, 0.06, s * 0.18, 0.2, -0.75);
-      tail.rotation.x = 0.5;
-      tail.rotation.z = s * 0.25;
+      const tail = box(this.head, headbandMat, 0.16, 0.7, 0.06, s * 0.2, 0.15, -0.78);
+      tail.rotation.x = 0.55;
+      tail.rotation.z = s * 0.3;
     }
 
-    // Áo võ hở cổ chữ V, đai đen
+    // Áo võ không tay hở ngực: khoảng ngực trần hình chữ V + 2 viền cam chạy chéo
+    // (cổ áo mở rộng từ vai, viền ngắn chụm lại trên đai - tránh trông như 2 dây đeo quần)
+    box(this.torso, skinMat, 1.05, 0.5, 0.04, 0, 0.72, 0.51);
+    box(this.torso, skinMat, 0.7, 0.4, 0.04, 0, 0.3, 0.51);
+    box(this.torso, skinMat, 0.36, 0.3, 0.04, 0, -0.02, 0.51);
     for (const s of [-1, 1]) {
-      const lapel = box(this.torso, giMat, 0.55, 1.6, 0.08, s * 0.45, 0.15, 0.53);
-      lapel.rotation.z = s * 0.18;
+      const trim = box(this.torso, trimMat, 0.2, 1.3, 0.06, s * 0.4, 0.42, 0.53);
+      trim.rotation.z = s * 0.5;
     }
-    box(this.torso, beltMat, 2.06, 0.3, 1.06, 0, -0.75, 0);
-    box(this.torso, beltMat, 0.25, 0.7, 0.06, 0.35, -1.1, 0.54);
-    addBoots(this, beltMat);
+    // Đai màu phe to bản, nút thắt trước bụng + 2 đuôi đai buông xuống
+    box(this.torso, bandMat, 2.08, 0.36, 1.08, 0, -0.75, 0);
+    box(this.torso, bandMat, 0.36, 0.3, 0.12, 0.3, -0.75, 0.56);
+    for (const s of [-1, 1]) {
+      const end = box(this.torso, bandMat, 0.16, 0.7, 0.06, 0.3 + s * 0.1, -1.2, 0.58);
+      end.rotation.z = s * 0.2;
+    }
 
-    // Nắm đấm quấn băng + lớp lửa phát sáng (sáng theo nhiệt)
+    // Tay trần (áo không tay): bắp tay da, vai áo ngắn, cẳng tay quấn băng có vạch đỏ
+    for (const arm of [this.leftArm, this.rightArm]) {
+      box(arm, giMat, 1.06, 0.4, 1.06, 0, 0.8, 0);
+      box(arm, skinMat, 1.02, 1.05, 1.02, 0, 0.08, 0);
+      box(arm, wrapMat, 1.06, 0.5, 1.06, 0, -0.68, 0);
+      box(arm, wrapRed, 1.08, 0.1, 1.08, 0, -0.5, 0);
+    }
+    // Ống quần quấn băng + dép đen
+    for (const shin of [this.leftShin, this.rightShin]) {
+      box(shin, wrapMat, 1.06, 0.3, 1.06, 0, -0.08, 0);
+      box(shin, darkMat, 1.06, 0.24, 1.06, 0, -0.38, 0);
+      box(shin, darkMat, 1.02, 0.2, 0.4, 0, -0.42, 0.62);
+    }
+
+    // Nắm đấm quấn băng + ngọn lửa nhỏ quanh đốt tay (to & sáng theo nhiệt - xem update)
     this.fistGlows = [];
     for (const arm of [this.leftArm, this.rightArm]) {
-      box(arm, wrapMat, 1.08, 0.6, 1.08, 0, -1.25, 0);
-      const glow = new THREE.Mesh(sphereGeo, solidMat(0xff6a10, 0.2));
-      glow.scale.setScalar(0.75);
-      glow.position.y = -1.35;
-      arm.add(glow);
-      this.fistGlows.push(glow);
+      box(arm, wrapMat, 1.1, 0.55, 1.1, 0, -1.22, 0);
+      box(arm, wrapRed, 1.12, 0.08, 1.12, 0, -1.02, 0);
+      const flames = new THREE.Group();
+      flames.position.y = -1.25;
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const f = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 5), glowMat(i % 2 ? FIRE : FIRE_HOT, 0.1));
+        f.geometry.translate(0, 0.35, 0); // gốc lửa ở đốt tay, lửa vươn ra ngoài
+        f.position.set(Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5);
+        f.rotation.set(Math.cos(a) * 0.9, 0, -Math.sin(a) * 0.9);
+        flames.add(f);
+      }
+      arm.add(flames);
+      this.fistGlows.push(flames);
     }
 
     // Quầng lửa bao quanh người khi quá nhiệt
@@ -561,8 +622,11 @@ export class FlameFist extends RobloxCharacter {
     // Nắm đấm sáng theo nhiệt; quá nhiệt: quầng lửa + tàn lửa bốc lên
     const heatK = this.isOverheated ? 1 : this.heat / P.maxHeat;
     for (const g of this.fistGlows || []) {
-      g.material.opacity = 0.12 + 0.4 * heatK + (this.isOverheated ? 0.1 * Math.sin(this.animTime * 20) : 0);
-      g.scale.setScalar(0.65 + 0.35 * heatK);
+      g.children.forEach((f, i) => {
+        const flick = 1 + 0.25 * Math.sin(this.animTime * 18 + i * 1.9);
+        f.material.opacity = 0.08 + 0.62 * heatK;
+        f.scale.set(0.6 + 0.4 * heatK, (0.35 + 0.85 * heatK) * flick, 0.6 + 0.4 * heatK);
+      });
     }
     if (this.aura) {
       const on = this.isOverheated;

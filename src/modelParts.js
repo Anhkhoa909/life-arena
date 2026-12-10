@@ -97,7 +97,8 @@ export function addFace(owner, head, {
     box(head, eyeMat, 0.17, 0.24, 0.04, s * 0.28, 0.04, z);
     if (!eyeGlow) box(head, shineMat, 0.06, 0.07, 0.02, s * 0.28 + 0.04, 0.1, z + 0.02);
     const b = box(head, browMat, 0.3, 0.07, 0.04, s * 0.28, 0.26, z);
-    if (mood === 'fierce') b.rotation.z = s * -0.35;  // nhíu mày giận dữ
+    // Nhíu mày giận dữ: đầu trong cụp xuống (10/12/2026 sửa: trước xoay ngược dấu -> đầu trong nhếch lên, trông lo lắng)
+    if (mood === 'fierce') { b.rotation.z = s * 0.35; b.position.y = 0.24; }
     if (mood === 'proud') { b.rotation.z = s * 0.15; b.position.y = 0.29; }
   }
   const m = box(head, mouthMat, mood === 'fierce' ? 0.34 : 0.26, 0.06, 0.04, 0, -0.27, z);

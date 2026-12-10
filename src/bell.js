@@ -157,10 +157,14 @@ export class BellPriestess extends RobloxCharacter {
     addBoots(this, skirtMat);
 
     // Chuông vàng cầm ở tay phải (rung khi niệm chiêu)
-    this.handBell = buildBell(goldMat, stdMat(this, GOLD_DEEP, { emissive: 0x5a3000, roughness: 0.3, metalness: 0.5 }));
-    this.handBell.scale.setScalar(0.42);
-    this.handBell.rotation.x = Math.PI; // miệng chuông chúc xuống dưới tay
-    this.handBell.position.set(0, -1.15, 0.2);
+    // Chuông cầm tay: tay nắm quai ở trên, thân chuông treo dưới nắm tay, miệng chúc xuống
+    // (buildBell vốn dựng quai ở trên - đừng lật). handBell là điểm treo ở nắm tay: lắc chuông quanh quai.
+    const bell = buildBell(goldMat, stdMat(this, GOLD_DEEP, { emissive: 0x5a3000, roughness: 0.3, metalness: 0.5 }));
+    bell.scale.setScalar(0.42);
+    bell.position.y = -1.85 * 0.42; // quai (y = 1.85) đúng ngay điểm treo
+    this.handBell = new THREE.Group();
+    this.handBell.position.set(0, -0.95, 0.1);
+    this.handBell.add(bell);
     this.rightArm.add(this.handBell);
 
     // Vòng hào quang dưới chân (nội tại) - mờ, nhịp theo tiếng chuông
