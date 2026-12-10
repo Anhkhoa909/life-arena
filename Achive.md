@@ -113,5 +113,12 @@
 - Mua: nút "Mua · 1500 Ruby" trên thanh Đang xem thử (`buySkin`), mua xong mặc luôn. Thanh xem thử xuống 2 dòng trên màn nhỏ.
 - `test_skills` **848/848** (9 test mới: sát thương y hệt, dọn sạch hiệu ứng, mua Ruby), `test_online` 94/94. Edge headless 1600 / 1280 / 844: hiển thị ổn.
 
+### 96. Làm đẹp phong cách khối không tốn máy: bóng giả, viền khối, hoạt ảnh (10/12/2026)
+- Người dùng thử xem mô hình người 3D (X Bot + đồ gắn xương) -> "nhìn hơi ngố" -> giữ khối, làm đẹp mà không bật bóng đổ (lag).
+- **Bóng giả** (`makeBlobShadow`, modelParts.js): vệt tròn mờ dưới tướng / lính / trụ; tướng nhảy thì nhỏ + mờ đi, chết / lặn thì ẩn.
+- **Viền tối mép khối**: vá shader MeshStandardMaterial dùng chung; chỉ hộp đã `markEdges()` (uv dời +2) mới tối mép -> bản đồ, cầu, nón không đổi.
+- **Hoạt ảnh**: chạy đổ người + nhún theo bước, nghiêng khi rẽ, đứng thở, tiếp đất khuỵu gối, dừng chạy ngả nhẹ, trúng đòn giật người + chớp trắng (dựa vào máu tụt -> chơi qua mạng cũng thấy; chỉ chớp vật liệu không phát sáng).
+- `test_skills` 848/848, `test_online` 94/94. Edge headless: so trước / sau trong trận & màn hình chính.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

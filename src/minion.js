@@ -4,6 +4,7 @@ import { MINION, MAP } from './skillConfig.js';
 import { Vital } from './vitals.js';
 import { UnitStatus } from './status.js';
 import { horizontalDistance } from './world.js';
+import { markEdges, makeBlobShadow } from './modelParts.js';
 
 const TEAM_COLORS = {
   blue: { body: 0x2f6bff, trim: 0x8fd3ff, glow: 0x66ccff },
@@ -66,18 +67,19 @@ export class Minion {
 
     const big = this.type === 'melee';
     const bodyW = big ? 1.3 : 1.05;
+    this.group.add(makeBlobShadow(big ? 2.4 : 2.0, 0.4)); // bóng giả dưới chân
 
-    this.body = new THREE.Mesh(new THREE.BoxGeometry(bodyW, 1.2, 0.8), bodyMat);
+    this.body = new THREE.Mesh(markEdges(new THREE.BoxGeometry(bodyW, 1.2, 0.8)), bodyMat);
     this.body.position.y = 1.5;
     this.body.castShadow = true;
     this.root.add(this.body);
 
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.75, 0.75), trimMat);
+    const head = new THREE.Mesh(markEdges(new THREE.BoxGeometry(0.8, 0.75, 0.75)), trimMat);
     head.position.y = 2.5;
     head.castShadow = true;
     this.root.add(head);
 
-    this.legL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.9, 0.45), darkMat);
+    this.legL = new THREE.Mesh(markEdges(new THREE.BoxGeometry(0.42, 0.9, 0.45)), darkMat);
     this.legL.position.set(-0.3, 0.45, 0);
     this.root.add(this.legL);
     this.legR = this.legL.clone();
@@ -89,11 +91,11 @@ export class Minion {
     this.arm.position.set(bodyW / 2 + 0.25, 1.9, 0);
     this.root.add(this.arm);
     if (big) {
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.6), trimMat);
+      const blade = new THREE.Mesh(markEdges(new THREE.BoxGeometry(0.16, 0.16, 1.6)), trimMat);
       blade.position.set(0, -0.3, 0.7);
       this.arm.add(blade);
     } else {
-      const staff = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 0.12), darkMat);
+      const staff = new THREE.Mesh(markEdges(new THREE.BoxGeometry(0.12, 1.6, 0.12)), darkMat);
       staff.position.set(0, -0.2, 0.2);
       this.arm.add(staff);
       const orbMat = new THREE.MeshBasicMaterial({ color: C.glow });

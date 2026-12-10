@@ -1,4 +1,5 @@
 import { itemHit } from './economy.js';
+import { makeBlobShadow } from './modelParts.js';
 import * as THREE from 'three';
 import { TOWER } from './skillConfig.js';
 import { Vital } from './vitals.js';
@@ -41,6 +42,7 @@ export class CrystalTower {
 
   buildModel() {
     const C = TEAM_COLORS[this.team];
+    this.group.add(makeBlobShadow(8, 0.38)); // bóng giả quanh chân trụ
 
     // Bệ đá
     const baseMat = new THREE.MeshStandardMaterial({ color: 0x2a2f40, roughness: 0.6, metalness: 0.3 });

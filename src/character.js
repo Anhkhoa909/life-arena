@@ -4,7 +4,7 @@ import { SKILLS, CHAMPION } from './skillConfig.js';
 import { Vital } from './vitals.js';
 import { UnitStatus } from './status.js';
 import { horizontalDistance } from './world.js';
-import { box, stdMat, addFace, addBoots } from './modelParts.js';
+import { box, stdMat, addFace, addBoots, markEdges, makeBlobShadow } from './modelParts.js';
 import { circleHazard } from './hazards.js';
 import { itemBonus, itemHit, EMPTY_BONUS, planPurchase } from './economy.js';
 import { GOLD, ITEM_BY_ID, ARMOR_BUFF } from './skillConfig.js';
@@ -535,6 +535,7 @@ export class RobloxCharacter {
 
   die(killer = null) {
     this.isDead = true;
+    this.endHitFlash();
     this.respawnTimer = CHAMPION.respawnTime;
     this.status.clear();
     this.slowTimer = 0;
@@ -612,22 +613,25 @@ export class RobloxCharacter {
 
     this.root = new THREE.Group();
     this.group.add(this.root);
+    // Bóng giả dưới chân (nằm ngoài root: không chìm / xoay theo người; updateAnimations giữ nó sát đất)
+    this.blobShadow = makeBlobShadow(4.4, 0.62);
+    this.group.add(this.blobShadow);
 
     // Torso (2 x 2 x 1)
-    const torsoGeo = new THREE.BoxGeometry(2.0, 2.0, 1.0);
+    const torsoGeo = markEdges(new THREE.BoxGeometry(2.0, 2.0, 1.0));
     this.torso = new THREE.Mesh(torsoGeo, torsoMat);
     this.torso.position.y = 3.0;
     this.torso.castShadow = true;
     this.torso.receiveShadow = true;
     this.root.add(this.torso);
 
-    const crestGeo = new THREE.BoxGeometry(0.8, 0.8, 0.08);
+    const crestGeo = markEdges(new THREE.BoxGeometry(0.8, 0.8, 0.08));
     const crest = new THREE.Mesh(crestGeo, accentMat);
     crest.position.set(0, 0.2, 0.51);
     this.torso.add(crest);
 
     // Head
-    const headGeo = new THREE.BoxGeometry(1.25, 1.25, 1.25);
+    const headGeo = markEdges(new THREE.BoxGeometry(1.25, 1.25, 1.25));
     this.head = new THREE.Mesh(headGeo, headMat);
     this.head.position.set(0, 1.625, 0);
     this.head.castShadow = true;
@@ -638,13 +642,13 @@ export class RobloxCharacter {
     this.leftShoulder.position.set(-1.5, 0.8, 0);
     this.torso.add(this.leftShoulder);
 
-    const armGeo = new THREE.BoxGeometry(1.0, 2.0, 1.0);
+    const armGeo = markEdges(new THREE.BoxGeometry(1.0, 2.0, 1.0));
     this.leftArm = new THREE.Mesh(armGeo, torsoMat);
     this.leftArm.position.y = -1.0;
     this.leftArm.castShadow = true;
     this.leftShoulder.add(this.leftArm);
 
-    const handGeo = new THREE.BoxGeometry(1.02, 0.45, 1.02);
+    const handGeo = markEdges(new THREE.BoxGeometry(1.02, 0.45, 1.02));
     const leftHand = new THREE.Mesh(handGeo, skinMat);
     leftHand.position.y = -0.8;
     this.leftArm.add(leftHand);
@@ -664,8 +668,8 @@ export class RobloxCharacter {
     this.rightArm.add(rightHand);
 
     // Legs (Khúc 1 & Khúc 2)
-    const thighGeo = new THREE.BoxGeometry(1.0, 1.0, 1.0);
-    const shinGeo = new THREE.BoxGeometry(1.0, 1.0, 1.0);
+    const thighGeo = markEdges(new THREE.BoxGeometry(1.0, 1.0, 1.0));
+    const shinGeo = markEdges(new THREE.BoxGeometry(1.0, 1.0, 1.0));
 
     // Left Leg
     this.leftHip = new THREE.Group();
@@ -1188,6 +1192,7 @@ export class RobloxCharacter {
 
   updateAnimations(dt) {
     const t = this.animTime;
+    const A = this.trackAnimEvents(dt);
 
     let targetTorsoY = 3.0;
     let targetTorsoPitch = 0.08;
@@ -1299,16 +1304,40 @@ export class RobloxCharacter {
         targetRightKnee = 0.05;
       }
 
-      targetTorsoY = 3.0;
-      targetTorsoRoll = Math.sin(this.runCycle) * 0.04;
+      // Chạy: đổ người về trước, nhún lên xuống theo bước (cao nhất khi 2 chân lướt qua nhau), nghiêng khi rẽ
+      targetTorsoPitch = this.isSprinting ? 0.26 : 0.17;
+      targetTorsoY = 3.0 + (1 - Math.abs(stride)) * (this.isSprinting ? 0.16 : 0.11);
+      targetTorsoRoll = Math.sin(this.runCycle) * 0.04 + A.lean;
     } else {
+      // Đứng yên: thở nhẹ (ngực phập phồng, tay đung đưa)
       targetLeftArm = Math.sin(t * 2) * 0.04;
       targetRightArm = -Math.sin(t * 2) * 0.04;
+      targetLeftArmZ = -0.04 - Math.sin(t * 2.2) * 0.025;
+      targetRightArmZ = 0.04 + Math.sin(t * 2.2) * 0.025;
       targetLeftThigh = 0;
       targetRightThigh = 0;
       targetLeftKnee = 0;
       targetRightKnee = 0;
-      targetTorsoY = 3.0;
+      targetTorsoY = 3.0 + Math.sin(t * 2.2) * 0.035;
+    }
+
+    // Tiếp đất sau khi nhảy / rơi: khuỵu gối, người nhún xuống
+    if (A.land > 0 && this.isGrounded && !this.isLeaping) {
+      const k = A.land / 0.2;
+      targetTorsoY -= 0.32 * k;
+      targetLeftKnee += 0.7 * k; targetRightKnee += 0.7 * k;
+      targetLeftThigh -= 0.35 * k; targetRightThigh -= 0.35 * k;
+      targetTorsoPitch += 0.15 * k;
+    }
+    // Vừa dừng chạy: người hơi ngả ra sau rồi đứng lại
+    if (A.settle > 0) targetTorsoPitch -= 0.14 * Math.sin((A.settle / 0.22) * Math.PI);
+    // Trúng đòn: giật người ra sau, đầu ngửa, tay bật ra
+    if (A.hit > 0) {
+      const k = A.hit / 0.18;
+      targetTorsoPitch -= 0.3 * k;
+      targetHeadPitch -= 0.25 * k;
+      targetLeftArmZ -= 0.25 * k;
+      targetRightArmZ += 0.25 * k;
     }
 
     if (this.isPunching && !this.isLeaping) {
@@ -1361,5 +1390,66 @@ export class RobloxCharacter {
     for (const s of this.skinSpin ?? []) s.obj.rotation.z += dt * s.speed; // vòng hào quang xoay
     this.skinFx?.update(dt);
     for (const f of this.skinTicks ?? []) f(dt, t); // hoạt ảnh riêng của skin (cờ bay, xích lắc...)
+    this.updateBlobShadow();
+  }
+
+  // ---------- SỰ KIỆN CHO HOẠT ẢNH (10/12/2026) ----------
+  // Theo dõi tiếp đất / dừng chạy / bị đánh / rẽ gấp qua từng khung hình. Dựa vào máu tụt (không phải takeDamage)
+  // để tướng của máy kia (chơi qua mạng) cũng giật người & chớp trắng.
+  trackAnimEvents(dt) {
+    const A = this.animFx ??= { grounded: true, moving: false, land: 0, settle: 0, hit: 0, flash: 0, hp: this.health.current, yaw: this.currentYaw, lean: 0, flashMats: null };
+    A.land = Math.max(0, A.land - dt);
+    A.settle = Math.max(0, A.settle - dt);
+    A.hit = Math.max(0, A.hit - dt);
+    if (this.isGrounded && !A.grounded && !this.isDead) A.land = 0.2;
+    A.grounded = this.isGrounded;
+    if (!this.isMoving && A.moving && this.isGrounded) A.settle = 0.22;
+    A.moving = this.isMoving;
+    const hp = this.health.current;
+    if (hp < A.hp - 25 && !this.isDead) { A.hit = 0.18; this.startHitFlash(); }
+    A.hp = hp;
+    let dy = this.currentYaw - A.yaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    A.yaw = this.currentYaw;
+    const turn = THREE.MathUtils.clamp((dy / Math.max(dt, 1e-3)) * 0.03, -0.18, 0.18);
+    A.lean = THREE.MathUtils.lerp(A.lean, this.isMoving ? turn : 0, Math.min(1, 10 * dt));
+    // Chớp trắng mờ dần
+    if (A.flash > 0) {
+      A.flash = Math.max(0, A.flash - dt);
+      const k = A.flash / 0.12;
+      for (const { m } of A.flashMats) m.emissive.setRGB(0.7 * k, 0.7 * k, 0.7 * k);
+      if (A.flash <= 0) this.endHitFlash();
+    }
+    return A;
+  }
+
+  // Chớp trắng khi trúng đòn: chỉ dùng vật liệu đang không phát sáng (emissive đen) -> không phá màu chiêu / skin
+  startHitFlash() {
+    const A = this.animFx;
+    if (!A || A.flash > 0) { if (A) A.flash = 0.12; return; }
+    A.flashMats = this.materials.filter(m => m.emissive && m.emissive.getHex() === 0).map(m => ({ m, i: m.emissiveIntensity }));
+    for (const f of A.flashMats) f.m.emissiveIntensity = 1;
+    A.flash = 0.12;
+  }
+
+  endHitFlash() {
+    const A = this.animFx;
+    if (!A?.flashMats) return;
+    for (const f of A.flashMats) { f.m.emissive.setHex(0); f.m.emissiveIntensity = f.i; }
+    A.flashMats = null;
+    A.flash = 0;
+  }
+
+  // Bóng giả bám sát đất: nhỏ & mờ đi khi bay lên cao, ẩn khi chết / chìm xuống đất (lặn)
+  updateBlobShadow() {
+    const sh = this.blobShadow;
+    if (!sh) return;
+    const h = Math.max(0, this.position.y);
+    sh.visible = !this.isDead && this.root.position.y > -0.8;
+    sh.position.y = 0.06 - h;
+    const k = Math.max(0.3, 1 - h / 10);
+    const sz = sh.userData.size * (this.root.scale.x || 1) * (0.75 + 0.25 * k);
+    sh.scale.set(sz, 1, sz);
+    sh.material.opacity = sh.userData.baseOpacity * k * this.opacity;
   }
 }

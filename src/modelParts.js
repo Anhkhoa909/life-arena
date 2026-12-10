@@ -6,7 +6,62 @@ import * as THREE from 'three';
 // Mọi vật liệu tạo ra được đưa vào owner.materials để mờ đi khi núp trong bụi cỏ.
 // ========================================================
 
-const unitBox = new THREE.BoxGeometry(1, 1, 1);
+// ---------- VIỀN TỐI MÉP KHỐI (10/12/2026) ----------
+// Mỗi mặt hộp tối dần về 4 mép -> khối có chiều sâu mà không cần bóng đổ (gần như không tốn GPU).
+// Cách làm: vá shader MeshStandardMaterial dùng chung; chỉ hộp đã markEdges() (uv dời +2) mới bị làm tối,
+// mọi hình khác (cầu, nón, bản đồ...) có uv trong [0, 1] -> không đổi.
+const EDGE_VS = THREE.ShaderLib.standard.vertexShader;
+if (!EDGE_VS.includes('vEdgeUv')) {
+  THREE.ShaderLib.standard.vertexShader = 'varying vec2 vEdgeUv;\n' +
+    EDGE_VS.replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvEdgeUv = uv;');
+  THREE.ShaderLib.standard.fragmentShader = 'varying vec2 vEdgeUv;\n' +
+    THREE.ShaderLib.standard.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+	if ( vEdgeUv.x > 1.5 ) {
+		vec2 eu = vEdgeUv - 2.0;
+		float ed = min( min( eu.x, 1.0 - eu.x ), min( eu.y, 1.0 - eu.y ) );
+		diffuseColor.rgb *= mix( 0.5, 1.0, smoothstep( 0.0, 0.2, ed ) );
+	}`);
+}
+
+// Đánh dấu hộp được làm tối mép (dời uv sang [2, 3]). Trả lại chính geometry.
+export function markEdges(geo) {
+  const uv = geo.attributes.uv;
+  if (!uv || geo.userData.edged) return geo;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + 2, uv.getY(i) + 2);
+  uv.needsUpdate = true;
+  geo.userData.edged = true;
+  return geo;
+}
+
+const unitBox = markEdges(new THREE.BoxGeometry(1, 1, 1));
+
+// ---------- BÓNG GIẢ DƯỚI CHÂN (10/12/2026) ----------
+// Vệt tròn tối mờ dần ra mép (thay bóng đổ thật - rẻ, chạy cả máy yếu). Texture tạo bằng mảng điểm ảnh
+// (không cần canvas -> chạy được cả trong test Node).
+let blobTex = null;
+function blobTexture() {
+  if (blobTex) return blobTex;
+  const N = 64, data = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const d = Math.hypot(x - N / 2 + 0.5, y - N / 2 + 0.5) / (N / 2);
+    const a = d >= 1 ? 0 : Math.pow(1 - d, 1.4);
+    data.set([0, 0, 0, Math.round(a * 255)], (y * N + x) * 4);
+  }
+  blobTex = new THREE.DataTexture(data, N, N);
+  blobTex.needsUpdate = true;
+  return blobTex;
+}
+const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+// Bóng tròn đường kính size, nằm sát đất (y = 0.06). Gắn vào group của đơn vị.
+export function makeBlobShadow(size, opacity = 0.45) {
+  const m = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity, depthWrite: false }));
+  m.scale.set(size, 1, size);
+  m.position.y = 0.06;
+  m.renderOrder = -1;
+  m.userData.baseOpacity = opacity;
+  m.userData.size = size;
+  return m;
+}
 
 // Hộp kích thước (w, h, d) tại (x, y, z) gắn vào parent
 export function box(parent, mat, w, h, d, x = 0, y = 0, z = 0, shadow = false) {
