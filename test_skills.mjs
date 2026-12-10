@@ -3339,6 +3339,58 @@ console.log('\n[Skin Vua Đen Vocalt] Chiêu hiệu ứng riêng: chỉ đẹp h
   check('mặt mới: mắt mặt nạ sáng theo Huyết Khát (eyeMat là mắt của skin)', voc.vp.eyeMat.color.getHex() === 0xf0d0ff);
 }
 
+console.log('\n[Skin Huyết Giáp Cuồng Long] Hắc Giông: màu than hồng + sắt, sát thương y hệt, dọn sạch hiệu ứng, mua bằng Ruby');
+{
+  const SK = await import('./src/skins.js');
+  const { BlackAxolotl } = await import('./src/axolotl.js');
+  const skin = SK.SKINS['axolotl-ironblood'];
+  const run = (sk) => {
+    const scene = new THREE.Scene();
+    const world = new World();
+    const ax = world.add(new BlackAxolotl(scene, { team: 'blue', skin: sk }));
+    const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    foe.health.max = foe.health.current = 999999;
+    foe.hpRegen = 0;
+    foe.position.set(0, 0, -3);
+    const dt = 1 / 60;
+    const step = (sec) => { for (let t = 0; t < sec; t += dt) { ax.update(dt, null, world, null); foe.update(dt, null, world, null); world.update(dt); } };
+    const base = scene.children.length;
+    const ready = () => { ax.cdZ = ax.cdX = ax.cdC = 0; ax.mana.current = ax.mana.max; ax.castPoseTimer = 0; };
+    let mid = 0;
+    const peek = () => { mid = Math.max(mid, scene.children.length); };
+    ready(); ax.castSkill('Z', null, null, world, null); step(0.3); peek(); step(3);
+    ready(); ax.castSkill('X', foe.position.clone(), null, world, null); step(0.4); peek(); step(1.5);
+    foe.position.set(0, 0, -3);
+    ready(); ax.rage = 999; ax.castSkill('C', null, null, world, null); step(0.2); peek();
+    const dragonLook = ax.dragonParts.filter(p => p.visible).length;
+    foe.position.set(0, 0, -4);
+    ready(); ax.castSkill('Z', foe.position.clone(), null, world, null); step(1);
+    ready(); ax.castSkill('X', null, null, world, null); step(1);
+    step(14);
+    return { lost: foe.health.max - foe.health.current, extra: scene.children.length - base, mid, ax, dragonLook };
+  };
+  const plain = run(null);
+  const iron = run(skin);
+  check('skin đổi màu hiệu ứng (đỏ -> than hồng, có tia lửa & mảnh giáp), bản gốc thì không', iron.ax.fxBlood === 0xff5a1f && plain.ax.fxBlood !== iron.ax.fxBlood && iron.ax.fxShards && iron.ax.fxSpark && !plain.ax.fxSpark);
+  check('sát thương y hệt bản gốc', plain.lost > 0 && Math.abs(plain.lost - iron.lost) <= 2, `(gốc ${plain.lost}, Huyết Giáp ${iron.lost})`);
+  check('trong lúc tung chiêu có nhiều hiệu ứng hơn (tia lửa)', iron.mid > plain.mid, `(gốc ${plain.mid}, Huyết Giáp ${iron.mid})`);
+  check('xong chiêu: dọn sạch hiệu ứng như bản gốc', iron.extra === plain.extra && iron.ax.effects.length === 0, `(gốc +${plain.extra}, Huyết Giáp +${iron.extra}, còn ${iron.ax.effects.length})`);
+  check('hoá rồng: hiện thêm vết nứt dung nham của skin; hết rồng thì ẩn', iron.dragonLook > plain.dragonLook && iron.ax.dragonParts.every(p => !p.visible));
+  check('giữ dáng kỳ giông: còn đuôi, mang, mắt đỏ thẫm; có áo choàng & hào quang', iron.ax.tailSegs.length === 5 && iron.ax.gills.length === 6 && iron.ax.eyeMat.color.getHex() === 0xff3020 && !!iron.ax.skinCape && !!iron.ax.skinFx);
+
+  // Mua bằng Ruby
+  const store = new Map();
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  const W = await import('./src/wallet.js');
+  W.addRuby(skin.price - 1);
+  check('thiếu Ruby: không mua được', !SK.buySkin(skin.id).ok && !SK.ownsSkin(skin.id));
+  W.addRuby(1);
+  check('đủ Ruby: mua được, trừ đúng giá, mặc được', SK.buySkin(skin.id).ok && SK.ownsSkin(skin.id) && W.getRuby() === 0 && SK.equipSkin('axolotl', skin.id));
+  check('không mua lại lần 2; skin không bán thì từ chối', !SK.buySkin(skin.id).ok && !SK.buySkin('tyrant-aris').ok);
+  globalThis.localStorage = prevLS;
+}
+
 console.log('\n[Sự kiện đợt 3] Thử Thách Vua, mã quà tặng chéo LIFEQUEST, hiệu ứng hạ gục');
 {
   const store = new Map();

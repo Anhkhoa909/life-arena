@@ -34,7 +34,7 @@ import { BlackAxolotl } from './axolotl.js';
 import { BellPriestess } from './bell.js';
 import { HomeStage } from './homeStage.js';
 import { getRuby, addRuby, rubyReward } from './wallet.js';
-import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin } from './skins.js';
+import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin, buySkin } from './skins.js';
 import { skinPortrait } from './skinPortrait.js';
 import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen, PRISON_SHOP, RUBY_PER_SEAL, shopOwned as prisonOwned, buyShopItem, exchangeRuby, completeTrial, trialOpen, redeemGiftCode, lifequestCode } from './prisonEvent.js';
 import { COSMETICS, loadProfile, equipCosmetic, setPlayerName, profileLabel } from './profile.js';
@@ -1101,12 +1101,20 @@ function renderTryBar() {
   const owned = ownsSkin(TRY_SKIN.id);
   bar.innerHTML = `<span class="tb-eye">👁</span><span><b>Đang xem thử:</b> ${TRY_SKIN.name} <small>· ${TRY_SKIN.tier}${owned ? '' : ` · chưa sở hữu · ${TRY_SKIN.source}`}</small></span>
     <button class="tb-btn" id="tb-practice">${isHome() ? 'Thử trong Đấu tập' : 'Về màn hình chính'}</button>
-    ${owned ? '<button class="tb-btn tb-gold" id="tb-equip">Mặc skin này</button>' : ''}
+    ${owned ? '<button class="tb-btn tb-gold" id="tb-equip">Mặc skin này</button>'
+      : TRY_SKIN.price ? `<button class="tb-btn tb-gold" id="tb-buy"${getRuby() < TRY_SKIN.price ? ' disabled' : ''} title="Bạn có ${getRuby().toLocaleString('vi-VN')} Ruby">Mua · ${TRY_SKIN.price.toLocaleString('vi-VN')} Ruby</button>` : ''}
     <button class="tb-btn tb-ghost" id="tb-stop">Bỏ xem thử</button>`;
   bar.classList.add('show');
   $('tb-practice').onclick = () => isHome() ? setHome(false) : setHome(true);
   $('tb-stop').onclick = () => gotoMode('lobby', CHAMP_ID, isHome() ? null : 'practice');
   if ($('tb-equip')) $('tb-equip').onclick = () => { equipSkin(CHAMP_ID, TRY_SKIN.id); requestShowcase(TRY_SKIN.id); gotoMode('lobby'); };
+  // Mua bằng Ruby -> mặc luôn
+  if ($('tb-buy')) $('tb-buy').onclick = () => {
+    if (!buySkin(TRY_SKIN.id).ok) return;
+    soundFX.playStunChime?.();
+    equipSkin(CHAMP_ID, TRY_SKIN.id);
+    gotoMode('lobby');
+  };
 }
 
 // --- SỰ KIỆN NGỤC LINH HỒN: banner + bản đồ ngục 7 phòng ---

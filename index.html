@@ -645,14 +645,18 @@
       color: #eaf7ff; background: #13283d; border: 1px solid rgba(95, 227, 255, 0.6); border-radius: 4px;
     }
     .tb-gold { color: #1a1206; background: linear-gradient(180deg, #ffe08a, #f0b53a); border-color: #ffe9a8; }
+    .tb-btn:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.6); }
     .tb-ghost { color: #c8b89a; background: transparent; border-color: rgba(255, 255, 255, 0.2); }
     .pr-try {
       margin-left: 6px; padding: 3px 9px; font: 800 11px 'Segoe UI', sans-serif; cursor: pointer;
       color: #1a1206; background: linear-gradient(180deg, #ffe08a, #f0b53a); border: 1px solid #ffe9a8; border-radius: 4px;
     }
     @media (max-width: 760px), (max-height: 480px) {
-      #try-bar { top: 48px; font-size: 11px; gap: 6px; padding: 5px 8px; }
+      #try-bar { top: 48px; font-size: 11px; gap: 4px 6px; padding: 5px 8px; flex-wrap: wrap; justify-content: center; }
       #try-bar small { display: none; }
+      #try-bar > span:nth-child(2) { flex: 1 1 100%; text-align: center; white-space: nowrap; }
+      #try-bar .tb-eye { display: none; }
+      .tb-btn { padding: 4px 7px; letter-spacing: 0; }
     }
 
     /* ===== BANNER SỰ KIỆN ===== */

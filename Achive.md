@@ -107,5 +107,11 @@
 - Sim bot Khó (8 trận/cặp): bản đầu **10%** (ép địch còn ít máu mà không kết liễu được) -> tăng sát thương + chậm ở X -> **40%** (35-30-23; Băng Tâm cùng sim 28%). Vẫn thua nặng Ma Quân / Hắc Giông (cận chiến); thắng Pháp Sư 8-0 (nghi bot Pháp Sư trước).
 - `test_skills` **839/839** (35 test mới), `test_online` **94/94**. Edge headless: sảnh luyện tập Z / X / C + màn hình chính, không lỗi JS.
 
+### 95. Skin Hắc Giông: Huyết Giáp Cuồng Long + mua skin bằng Ruby (10/12/2026)
+- Người dùng gửi ảnh tham khảo kỵ sĩ giáp đen cuồng chiến -> làm thiết kế riêng (không chép): giáp sắt đen nhiều lớp như vảy, mũ giáp đầu kỳ giông khe mắt đỏ, mang thành gai sắt đầu than hồng, áo choàng ngắn rách, giáp đuôi. Giữ dáng kỳ giông. Sử Thi, **1500 Ruby** (`price` trong skins.js).
+- Hoá rồng: giáp nứt lộ dung nham (thêm vào `dragonParts`). `axolotl.js`: màu hiệu ứng đọc qua `fxBlood / fxInk / ...` (skin đặt `fxColors`) -> than hồng + sắt, mực thành mảnh giáp vụn, va chạm toé tia lửa (`spawnSparks`).
+- Mua: nút "Mua · 1500 Ruby" trên thanh Đang xem thử (`buySkin`), mua xong mặc luôn. Thanh xem thử xuống 2 dòng trên màn nhỏ.
+- `test_skills` **848/848** (9 test mới: sát thương y hệt, dọn sạch hiệu ứng, mua Ruby), `test_online` 94/94. Edge headless 1600 / 1280 / 844: hiển thị ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

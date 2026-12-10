@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, stdMat, addFace } from './modelParts.js';
+import { getRuby, addRuby } from './wallet.js';
 
 // ========================================================
 // SKIN TƯỚNG (người dùng, 27/11/2026)
@@ -1076,6 +1077,128 @@ export const SKINS = {
       ];
       champ.applyFormLook?.();
     }
+  },
+
+  // Cửa hàng (1500 Ruby, 10/12/2026): kỳ giông khoác HUYẾT GIÁP - giáp sắt đen nhiều lớp như vảy chồng,
+  // mũ giáp đầu kỳ giông có khe mắt đỏ, mang thành gai sắt đầu than hồng, áo choàng ngắn rách.
+  // Hoá rồng: giáp nứt toác, lộ dung nham bên trong. Hiệu ứng chiêu: than hồng + sắt, mực -> mảnh giáp vụn, tia lửa.
+  // Giữ nguyên dáng kỳ giông (đầu bè, mang, đuôi) để nhìn vẫn biết là Hắc Giông.
+  'axolotl-ironblood': {
+    id: 'axolotl-ironblood', champ: 'axolotl', name: 'Huyết Giáp Cuồng Long', tier: 'Sử Thi',
+    desc: 'Lớp giáp rèn từ sắt đen dưới đáy hồ máu. Khi cơn cuồng nộ trỗi dậy, giáp nứt toác và dung nham trào ra.',
+    source: 'Mua bằng 1500 Ruby',
+    price: 1500,
+    palette: { torso: 0x1a191e, legs: 0x111014, skin: 0x1f1e25, accent: 0x5a1a10 },
+    fxColors: { blood: 0xff5a1f, ink: 0x18171d, gloss: 0x3a3a46, edge: 0x4a1606, shards: true, spark: 0xffc65a },
+    build(champ) {
+      // Kim loại vừa phải (quá bóng thì tối đen, không thấy lớp vảy)
+      const armor = stdMat(champ, 0x6a6674, { metalness: 0.4, roughness: 0.35 });
+      const dark = stdMat(champ, 0x2e2c36, { metalness: 0.35, roughness: 0.45 });
+      const ember = stdMat(champ, 0xff5a1f, { emissive: 0xff3a0a, emissiveIntensity: 0.9 });
+      const lava = stdMat(champ, 0xff8a2a, { emissive: 0xff5a10, emissiveIntensity: 1.6 });
+      const H = champ.head, T = champ.torso;
+      champ.skinTicks ??= [];
+      const cone = (parent, mat, r, h, x, y, z, rx = 0, rz = 0) => {
+        const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), mat);
+        c.position.set(x, y, z);
+        c.rotation.set(rx, 0, rz);
+        parent.add(c);
+        return c;
+      };
+      // Phần chỉ hiện khi hoá rồng (axolotl.js bật / tắt cùng sừng, gai lưng)
+      const dragonOnly = (o) => { o.visible = false; champ.dragonParts?.push(o); return o; };
+
+      // Mắt đỏ thẫm xuyên khe mũ; gân rồng thành dung nham
+      champ.eyeMat?.color.setHex(0xff3020);
+      champ.eyeMat?.emissive.setHex(0xff1a08);
+      champ.veinMat?.color.setHex(0xff8a2a);
+      champ.veinMat?.emissive.setHex(0xff5a10);
+
+      // ----- MŨ GIÁP ĐẦU KỲ GIÔNG (đầu bè 1.75 x 0.95 x 1.45) -----
+      box(H, armor, 1.9, 0.22, 1.6, 0, 0.5, 0, true);              // tấm đỉnh
+      box(H, dark, 1.9, 0.22, 0.12, 0, 0.38, 0.8);                 // gờ trán (trên khe mắt)
+      box(H, armor, 1.86, 0.4, 0.12, 0, -0.25, 0.8);               // che mõm (dưới khe mắt)
+      for (const s of [-1, 1]) {
+        const brow = box(H, dark, 0.55, 0.09, 0.1, s * 0.6, 0.27, 0.87);
+        brow.rotation.z = s * 0.3;                                 // mày giáp xếch xuống -> dữ
+        box(H, armor, 0.12, 0.7, 0.7, s * 0.95, 0.02, 0.42);       // má giáp
+        for (let i = 0; i < 3; i++) box(H, dark, 0.3, 0.05, 0.13, s * (0.25 + i * 0.25), -0.3, 0.86); // khe thở
+      }
+      box(H, ember, 1.6, 0.03, 0.05, 0, -0.06, 0.865);             // viền than hồng mép dưới khe mắt
+      // Mào gai sống đầu
+      for (let i = 0; i < 4; i++) cone(H, i === 0 ? ember : dark, 0.13, 0.55 - i * 0.06, 0, 0.78, 0.5 - i * 0.36, -0.5);
+
+      // ----- MANG -> GAI SẮT đầu than hồng -----
+      for (const g of champ.gills ?? []) {
+        g.children.forEach((m, i) => { if (i === 0) m.material = armor; else m.visible = false; });
+        cone(g, armor, 0.12, 0.55, 0, 1.05, 0);
+        cone(g, ember, 0.06, 0.22, 0, 1.36, 0);
+      }
+
+      // ----- THÂN: vảy giáp chồng lớp + đường nứt than hồng -----
+      for (let r = 0; r < 4; r++) {
+        const y = 0.72 - r * 0.48;
+        const sc = box(T, r % 2 ? dark : armor, 1.85 - r * 0.1, 0.55, 0.12, 0, y, 0.58, true);
+        sc.rotation.x = -0.2;                                      // mép dưới chìa ra như vảy
+        if (r) box(T, ember, 1.5 - r * 0.1, 0.035, 0.05, 0, y + 0.25, 0.62);
+      }
+      for (let r = 0; r < 3; r++) {
+        const bp = box(T, r % 2 ? dark : armor, 1.6, 0.5, 0.12, 0, 0.72 - r * 0.45, -0.58);
+        bp.rotation.x = 0.2;
+      }
+      box(T, dark, 2.12, 0.26, 1.12, 0, -0.85, 0);                 // đai lưng
+      box(T, ember, 0.34, 0.2, 0.06, 0, -0.85, 0.58);              // khoá đai than hồng
+      // Dung nham lộ ra khi hoá rồng (các vết nứt lớn trên ngực, lưng)
+      for (const [x, y, r, z] of [[-0.5, 0.45, 0.5, 0.66], [0.45, -0.1, -0.6, 0.66], [-0.2, -0.5, 0.2, 0.66], [0.3, 0.5, -0.4, -0.66], [-0.35, 0, 0.6, -0.66]]) {
+        const c = box(T, lava, 0.09, 0.75, 0.05, x, y, z);
+        c.rotation.z = r;
+        dragonOnly(c);
+      }
+
+      // ----- VAI, TAY, CHÂN -----
+      for (const [sh, s] of [[champ.leftShoulder, -1], [champ.rightShoulder, 1]]) {
+        box(sh, armor, 1.42, 0.4, 1.36, s * 0.05, 0.22, 0, true);
+        box(sh, dark, 1.28, 0.3, 1.22, s * 0.12, -0.14, 0);
+        box(sh, ember, 1.3, 0.035, 1.24, s * 0.12, -0.3, 0);
+        cone(sh, dark, 0.15, 0.8, s * 0.35, 0.8, 0, 0, -s * 0.5);
+        cone(sh, dark, 0.11, 0.5, s * 0.15, 0.62, -0.4, -0.3, -s * 0.4);
+        dragonOnly(box(sh, lava, 0.06, 0.06, 1.38, s * 0.05, 0.05, 0));
+      }
+      for (const arm of [champ.leftArm, champ.rightArm]) {
+        box(arm, armor, 1.12, 0.8, 1.12, 0, -0.55, 0);
+        box(arm, dark, 1.16, 0.16, 1.16, 0, -0.2, 0);
+        for (const x of [-0.3, 0, 0.3]) cone(arm, dark, 0.07, 0.35, x, -1.05, 0.4, Math.PI - 0.5);
+        dragonOnly(box(arm, lava, 1.14, 0.05, 1.14, 0, -0.42, 0));
+      }
+      for (const shin of [champ.leftShin, champ.rightShin]) {
+        box(shin, armor, 1.12, 0.95, 1.12, 0, -0.08, 0);
+        box(shin, dark, 0.55, 0.35, 0.2, 0, 0.32, 0.6);            // ốp gối
+        cone(shin, dark, 0.1, 0.35, 0, 0.58, 0.66, -0.4);
+        box(shin, ember, 1.14, 0.035, 1.14, 0, 0.36, 0);
+      }
+
+      // ----- ĐUÔI: mỗi đốt một tấm giáp + gờ than hồng -----
+      (champ.tailSegs ?? []).forEach((seg, i) => {
+        const sz = 0.75 - i * 0.12;
+        box(seg, i % 2 ? dark : armor, sz + 0.12, 0.14, 0.62, 0, sz / 2 + 0.02, -0.3);
+        box(seg, ember, sz + 0.13, 0.03, 0.05, 0, sz / 2 - 0.04, -0.6);
+      });
+
+      // ----- ÁO CHOÀNG NGẮN RÁCH (ngắn để không che đuôi) -----
+      const cape = addCape(champ, 0x121115, 0x4a0c0a);
+      cape.scale.y = 0.42;
+      const rag = stdMat(champ, 0x121115, { roughness: 0.8, side: THREE.DoubleSide });
+      for (let i = 0; i < 7; i++) cone(cape, rag, 0.17, 0.75, -0.95 + i * 0.32, -3.7 - (i % 2) * 0.35, 0, Math.PI);
+
+      // Than hồng thở nhẹ; hoá rồng: dung nham sáng rực và phập phồng
+      champ.skinTicks.push((dt, t) => {
+        const rage = champ.isDragon;
+        ember.emissiveIntensity = rage ? 1.6 + 0.6 * Math.abs(Math.sin(t * 7)) : 0.7 + 0.25 * Math.sin(t * 2.4);
+        lava.emissiveIntensity = 1.5 + 0.8 * Math.abs(Math.sin(t * 6));
+      });
+    },
+    aura: 0xff5a1f,
+    auraOut: true
   }
 };
 
@@ -1134,6 +1257,17 @@ export function grantSkin(id) {
   v.owned.push(id);
   save(v);
   return true;
+}
+
+// Mua skin bán bằng Ruby (skin có price). Trả về { ok, reason }.
+export function buySkin(id) {
+  const s = SKINS[id];
+  if (!s?.price) return { ok: false, reason: 'Skin này không bán bằng Ruby' };
+  if (ownsSkin(id)) return { ok: false, reason: 'Bạn đã có skin này' };
+  if (getRuby() < s.price) return { ok: false, reason: `Cần ${s.price} Ruby` };
+  addRuby(-s.price);
+  grantSkin(id);
+  return { ok: true };
 }
 
 // Mặc skin cho tướng (null: trang phục gốc). Chỉ mặc được skin đã có.

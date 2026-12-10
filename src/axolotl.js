@@ -71,10 +71,10 @@ function disposeTree(obj) {
 const flat = (m, y) => { m.rotation.x = -Math.PI / 2; m.position.y = y; return m; };
 
 // Lưỡi mực hình lưỡi liềm (phần vành khuyên) nằm phẳng trên mặt đất, mép ngoài viền đỏ
-function crescent(rIn, rOut, start, len, opacity = 0.9) {
+function crescent(rIn, rOut, start, len, opacity = 0.9, ink = INK, blood = BLOOD) {
   const g = new THREE.Group();
-  g.add(flat(new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 28, 1, start, len), solidMat(INK, opacity)), 0));
-  g.add(flat(new THREE.Mesh(new THREE.RingGeometry(rOut - 0.22, rOut + 0.05, 28, 1, start, len), glowMat(BLOOD, opacity)), 0.01));
+  g.add(flat(new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 28, 1, start, len), solidMat(ink, opacity)), 0));
+  g.add(flat(new THREE.Mesh(new THREE.RingGeometry(rOut - 0.22, rOut + 0.05, 28, 1, start, len), glowMat(blood, opacity)), 0.01));
   return g;
 }
 
@@ -121,15 +121,15 @@ export class BlackAxolotl extends RobloxCharacter {
     const skinMat = stdMat(this, P.skin, { roughness: 0.3, metalness: 0.15 });
     const bellyMat = stdMat(this, 0x5c1420, { roughness: 0.65 }); // ngực + bụng đỏ sẫm (người dùng: đỏ tươi quá chói)
     const gillMat = stdMat(this, 0x5a0a18, { roughness: 0.4, emissive: 0x3a0510 });
-    const gillTipMat = new THREE.MeshStandardMaterial({ color: BLOOD, emissive: BLOOD, emissiveIntensity: 0.7 });
+    const gillTipMat = new THREE.MeshStandardMaterial({ color: this.fxBlood, emissive: this.fxBlood, emissiveIntensity: 0.7 });
     const finMat = stdMat(this, 0x24222c, { roughness: 0.4 });
     const hornMat = stdMat(this, 0x0c0c12, { roughness: 0.25, metalness: 0.4 });
-    this.veinMat = new THREE.MeshStandardMaterial({ color: BLOOD, emissive: BLOOD, emissiveIntensity: 1.2 });
+    this.veinMat = new THREE.MeshStandardMaterial({ color: this.fxBlood, emissive: this.fxBlood, emissiveIntensity: 1.2 });
     this.materials.push(gillTipMat, this.veinMat);
 
     // Đầu bè ngang (phủ lên đầu vuông), mắt đỏ phát sáng
     box(this.head, skinMat, 1.75, 0.95, 1.45, 0, -0.08, 0.02);
-    this.eyeMat = new THREE.MeshStandardMaterial({ color: BLOOD, emissive: BLOOD, emissiveIntensity: 1.0 });
+    this.eyeMat = new THREE.MeshStandardMaterial({ color: this.fxBlood, emissive: this.fxBlood, emissiveIntensity: 1.0 });
     this.materials.push(this.eyeMat);
     for (const s of [-1, 1]) {
       box(this.head, this.eyeMat, 0.26, 0.26, 0.2, s * 0.62, 0.12, 0.72);
@@ -223,7 +223,7 @@ export class BlackAxolotl extends RobloxCharacter {
     // Đôi mắt đỏ nổi trên mặt đất khi lặn (thuộc group -> phe địch không thấy vì cả group bị ẩn)
     this.lurkEyes = new THREE.Group();
     for (const s of [-1, 1]) {
-      const e = new THREE.Mesh(sphereGeo, glowMat(BLOOD, 0.95));
+      const e = new THREE.Mesh(sphereGeo, glowMat(this.fxBlood, 0.95));
       e.scale.set(0.22, 0.16, 0.22);
       e.position.set(s * 0.45, 0.25, 0.6);
       this.lurkEyes.add(e);
@@ -235,13 +235,23 @@ export class BlackAxolotl extends RobloxCharacter {
     this.blades = new THREE.Group();
     const R = K.X.radius;
     for (let i = 0; i < 3; i++) {
-      const b = crescent(R - 1.6, R, (i / 3) * Math.PI * 2, 1.2, 0.85);
+      const b = crescent(R - 1.6, R, (i / 3) * Math.PI * 2, 1.2, 0.85, this.fxInk, this.fxBlood);
       b.position.y = 1.0 + i * 0.35;
       this.blades.add(b);
     }
     this.blades.visible = false;
     this.group.add(this.blades);
   }
+
+  // ---------- MÀU HIỆU ỨNG (skin đổi được qua skin.fxColors) ----------
+  // Đọc this.skin (gắn trước buildModel) -> cả mô hình lẫn hiệu ứng chiêu đổi màu theo skin.
+  get fxBlood() { return this.skin?.fxColors?.blood ?? BLOOD; }
+  get fxInk() { return this.skin?.fxColors?.ink ?? INK; }
+  get fxGloss() { return this.skin?.fxColors?.gloss ?? INK_GLOSS; }
+  get fxEdge() { return this.skin?.fxColors?.edge ?? INK_EDGE; }
+  // Skin Huyết Giáp: giọt mực thành mảnh giáp vụn, va chạm toé tia lửa
+  get fxShards() { return !!this.skin?.fxColors?.shards; }
+  get fxSpark() { return this.skin?.fxColors?.spark ?? null; }
 
   // ---------- TRẠNG THÁI ----------
   get isDragon() { return this.dragonTimer > 0 && !this.isDead; }
@@ -397,7 +407,7 @@ export class BlackAxolotl extends RobloxCharacter {
     const cfg = K.Z;
     const pos = this.position.clone().setY(0);
     this.spawnGeyser(pos, 7, 1.6);
-    this.spawnRipple(pos, cfg.surfaceRadius, 0.55, BLOOD);
+    this.spawnRipple(pos, cfg.surfaceRadius, 0.55, this.fxBlood);
     this.spawnSplash(pos, 3.2, 16);
     soundFX.playEarthStomp();
     if (this.isPuppet || this.isDead) return;
@@ -441,7 +451,7 @@ export class BlackAxolotl extends RobloxCharacter {
         this.position.y = 0;
         this.spinTimer = cfg.spinTime;
         this.spinTick = 0;
-        this.spawnRipple(this.position.clone().setY(0), cfg.radius, 0.35, BLOOD);
+        this.spawnRipple(this.position.clone().setY(0), cfg.radius, 0.35, this.fxBlood);
         this.spawnSplash(this.position.clone().setY(0), 2.2, 8);
       }
       return;
@@ -451,7 +461,7 @@ export class BlackAxolotl extends RobloxCharacter {
     // Lưỡi mực văng giọt ra theo tiếp tuyến
     if (Math.random() < 0.6) {
       const a = Math.random() * Math.PI * 2;
-      this.spawnInkDrop(new THREE.Vector3(this.position.x + Math.sin(a) * cfg.radius, 1 + Math.random(), this.position.z + Math.cos(a) * cfg.radius), Math.random() < 0.3 ? BLOOD : INK);
+      this.spawnInkDrop(new THREE.Vector3(this.position.x + Math.sin(a) * cfg.radius, 1 + Math.random(), this.position.z + Math.cos(a) * cfg.radius), Math.random() < 0.3 ? this.fxBlood : this.fxInk);
     }
     this.spinTick -= dt;
     if (this.spinTick <= 0) {
@@ -500,7 +510,7 @@ export class BlackAxolotl extends RobloxCharacter {
     this.castPoseTimer = 0.45;
     const p = this.position.clone().setY(0);
     this.spawnTransformColumn(p);
-    this.spawnRipple(p, cfg.roarRadius, 0.5, BLOOD);
+    this.spawnRipple(p, cfg.roarRadius, 0.5, this.fxBlood);
     this.spawnSpikeRing(p, cfg.roarRadius * 0.7, 10, 1.8);
     soundFX.playFierceRoar();
     soundFX.playGroundSlamImpact();
@@ -570,7 +580,7 @@ export class BlackAxolotl extends RobloxCharacter {
       const p = b.start.clone().addScaledVector(b.dir, b.spikeAt);
       const side = new THREE.Vector3(b.dir.z, 0, -b.dir.x);
       for (const s of [-1, 1]) this.spawnSpike(p.clone().addScaledVector(side, s * (0.6 + Math.random() * 0.9)), 1.4 + Math.random() * 1.3);
-      this.spawnInkDrop(p.clone().setY(0.6), BLOOD);
+      this.spawnInkDrop(p.clone().setY(0.6), this.fxBlood);
       b.spikeAt += 1.1;
     }
     // Mọi kẻ địch trên đoạn đã đi qua: sát thương + hất tung (mỗi kẻ 1 lần)
@@ -594,7 +604,7 @@ export class BlackAxolotl extends RobloxCharacter {
       this.burrow = null;
       const p = this.position.clone().setY(0);
       this.spawnGeyser(p, 9, 2.2);
-      this.spawnRipple(p, 4, 0.45, BLOOD);
+      this.spawnRipple(p, 4, 0.45, this.fxBlood);
       this.spawnSplash(p, 3.5, 14);
       this.spawnCrack(b.start, b.end, cfg.width);
       soundFX.playGroundSlamImpact();
@@ -612,7 +622,7 @@ export class BlackAxolotl extends RobloxCharacter {
     const a0 = this.facingAngle;
     for (let i = 0; i < 12; i++) {
       // Hướng thế giới a (atan2(x, z)) <-> góc vành khuyên nằm phẳng: theta = a - PI/2. Lát i: từ a0 - (i+1)·30° tới a0 - i·30°
-      const c = crescent(cfg.radius * 0.35, cfg.radius, a0 - (i + 1) * (Math.PI / 6) - Math.PI / 2, Math.PI / 6 + 0.02, 0.9);
+      const c = crescent(cfg.radius * 0.35, cfg.radius, a0 - (i + 1) * (Math.PI / 6) - Math.PI / 2, Math.PI / 6 + 0.02, 0.9, this.fxInk, this.fxBlood);
       c.visible = false;
       g.add(c);
       slices.push(c);
@@ -682,16 +692,16 @@ export class BlackAxolotl extends RobloxCharacter {
     const mesh = new THREE.Group();
     // Vũng mực loang: vài đốm chồng lên nhau + ánh bóng + viền đỏ thẫm
     for (let i = 0; i < 3; i++) {
-      const blob = flat(new THREE.Mesh(circleGeo, solidMat(INK, 0.88)), 0.04 + i * 0.002);
+      const blob = flat(new THREE.Mesh(circleGeo, solidMat(this.fxInk, 0.88)), 0.04 + i * 0.002);
       const a = Math.random() * Math.PI * 2, d = Math.random() * cfg.inkRadius * 0.35;
       blob.position.x = Math.sin(a) * d; blob.position.z = Math.cos(a) * d;
       blob.scale.setScalar(cfg.inkRadius * (0.55 + Math.random() * 0.35));
       mesh.add(blob);
     }
-    const gloss = flat(new THREE.Mesh(circleGeo, solidMat(INK_GLOSS, 0.5)), 0.05);
+    const gloss = flat(new THREE.Mesh(circleGeo, solidMat(this.fxGloss, 0.5)), 0.05);
     gloss.scale.set(cfg.inkRadius * 0.35, cfg.inkRadius * 0.15, 1);
     gloss.position.set(-0.3, 0.05, -0.2);
-    const rim = flat(new THREE.Mesh(ringGeo, solidMat(INK_EDGE, 0.55)), 0.045);
+    const rim = flat(new THREE.Mesh(ringGeo, solidMat(this.fxEdge, 0.55)), 0.045);
     rim.scale.setScalar(cfg.inkRadius);
     mesh.add(gloss, rim);
     mesh.position.set(pos.x, 0, pos.z);
@@ -769,8 +779,8 @@ export class BlackAxolotl extends RobloxCharacter {
 
   // Cột mực phun thẳng lên (vỏ mực đen + lõi đỏ sáng), rồi đổ sụp xuống
   spawnGeyser(pos, height, radius) {
-    const outer = new THREE.Mesh(geyserGeo, solidMat(INK, 0.92));
-    const inner = new THREE.Mesh(geyserGeo, glowMat(BLOOD, 0.75));
+    const outer = new THREE.Mesh(geyserGeo, solidMat(this.fxInk, 0.92));
+    const inner = new THREE.Mesh(geyserGeo, glowMat(this.fxBlood, 0.75));
     for (const m of [outer, inner]) { m.position.set(pos.x, 0, pos.z); this.scene.add(m); }
     this.addEffect(0.55, (k) => {
       const up = k < 0.3 ? k / 0.3 : 1 - (k - 0.3) / 0.7 * 0.85;
@@ -791,7 +801,7 @@ export class BlackAxolotl extends RobloxCharacter {
     const body = new THREE.Mesh(coneGeo, solidMat(0x101016, 1));
     body.scale.set(0.45, h, 0.45);
     body.position.y = h / 2;
-    const tip = new THREE.Mesh(coneGeo, glowMat(BLOOD, 0.9));
+    const tip = new THREE.Mesh(coneGeo, glowMat(this.fxBlood, 0.9));
     tip.scale.set(0.2, h * 0.35, 0.2);
     tip.position.y = h * 0.85;
     g.add(body, tip);
@@ -816,8 +826,8 @@ export class BlackAxolotl extends RobloxCharacter {
     const len = horizontalDistance(start, end);
     if (len < 0.5) return;
     const mid = start.clone().add(end).multiplyScalar(0.5);
-    const crack = flat(new THREE.Mesh(new THREE.PlaneGeometry(width * 0.35, len), glowMat(BLOOD, 0.8)), 0.06);
-    const scorch = flat(new THREE.Mesh(new THREE.PlaneGeometry(width, len + 1), solidMat(INK, 0.75)), 0.05);
+    const crack = flat(new THREE.Mesh(new THREE.PlaneGeometry(width * 0.35, len), glowMat(this.fxBlood, 0.8)), 0.06);
+    const scorch = flat(new THREE.Mesh(new THREE.PlaneGeometry(width, len + 1), solidMat(this.fxInk, 0.75)), 0.05);
     for (const m of [crack, scorch]) {
       m.position.x = mid.x; m.position.z = mid.z;
       m.rotation.z = -Math.atan2(end.x - start.x, end.z - start.z);
@@ -835,13 +845,13 @@ export class BlackAxolotl extends RobloxCharacter {
     g.position.set(pos.x, 0, pos.z);
     const layers = [];
     for (let i = 0; i < 6; i++) {
-      const c = crescent(1.6, 2.6, i * 1.1, 2.2, 0.85);
+      const c = crescent(1.6, 2.6, i * 1.1, 2.2, 0.85, this.fxInk, this.fxBlood);
       c.position.y = 0.6 + i * 1.3;
       g.add(c);
       layers.push(c);
     }
     this.scene.add(g);
-    for (let i = 0; i < 14; i++) this.spawnInkDrop(new THREE.Vector3(pos.x + (Math.random() - 0.5) * 4, 0.5, pos.z + (Math.random() - 0.5) * 4), i % 2 ? BLOOD : INK);
+    for (let i = 0; i < 14; i++) this.spawnInkDrop(new THREE.Vector3(pos.x + (Math.random() - 0.5) * 4, 0.5, pos.z + (Math.random() - 0.5) * 4), i % 2 ? this.fxBlood : this.fxInk);
     this.addEffect(0.9, (k) => {
       layers.forEach((c, i) => {
         c.rotation.y += 0.35 + i * 0.03;
@@ -852,11 +862,35 @@ export class BlackAxolotl extends RobloxCharacter {
     }, () => { this.scene.remove(g); disposeTree(g); });
   }
 
+  // Tia lửa (chỉ skin có fxColors.spark): que sáng nhỏ bắn toé ra rồi rơi xuống
+  spawnSparks(pos, n = 8, power = 1) {
+    const color = this.fxSpark;
+    if (color == null) return;
+    for (let i = 0; i < n; i++) {
+      const d = new THREE.Mesh(boxGeo, glowMat(color, 1));
+      d.scale.set(0.07, 0.07, 0.38);
+      d.position.set(pos.x, pos.y, pos.z);
+      this.scene.add(d);
+      const a = Math.random() * Math.PI * 2;
+      const sp = (5 + Math.random() * 6) * power;
+      const v = new THREE.Vector3(Math.sin(a) * sp, (3 + Math.random() * 5) * power, Math.cos(a) * sp);
+      const life = 0.3 + Math.random() * 0.25;
+      this.addEffect(life, (k) => {
+        v.y -= 0.6;
+        d.position.addScaledVector(v, 0.016);
+        d.position.y = Math.max(0.05, d.position.y);
+        d.lookAt(d.position.x + v.x, d.position.y + v.y, d.position.z + v.z);
+        d.material.opacity = 1 - k;
+      }, () => { this.scene.remove(d); d.material.dispose(); });
+    }
+  }
+
   // Bắn tung mực + giọt máu khi lặn xuống / trồi lên
   spawnSplash(pos, size, n = 10) {
+    this.spawnSparks(new THREE.Vector3(pos.x, 0.5, pos.z), Math.round(n * 0.8), size / 3);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
-      const d = this.makeDrop(i % 3 === 0 ? BLOOD : INK, 0.25 + Math.random() * 0.3);
+      const d = this.makeDrop(i % 3 === 0 ? this.fxBlood : this.fxInk, 0.25 + Math.random() * 0.3);
       d.position.set(pos.x, 0.4, pos.z);
       const sp = size * (0.8 + Math.random() * 0.6);
       const vx = Math.sin(a) * sp, vz = Math.cos(a) * sp;
@@ -871,14 +905,18 @@ export class BlackAxolotl extends RobloxCharacter {
   }
 
   makeDrop(color, s) {
-    const d = new THREE.Mesh(sphereGeo, color === INK ? solidMat(INK, 0.95) : glowMat(color, 0.9));
+    const ink = color === this.fxInk;
+    // Skin Huyết Giáp: mực đen thành mảnh giáp sắt vụn (khối dẹt xoay ngẫu nhiên)
+    const shard = ink && this.fxShards;
+    const d = new THREE.Mesh(shard ? boxGeo : sphereGeo, ink ? solidMat(this.fxInk, 0.95) : glowMat(color, 0.9));
     d.scale.setScalar(s);
+    if (shard) { d.scale.y *= 0.35; d.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); }
     this.scene.add(d);
     return d;
   }
 
   // Giọt mực bay lên tan dần
-  spawnInkDrop(pos, color = INK) {
+  spawnInkDrop(pos, color = this.fxInk) {
     const d = this.makeDrop(color, 0.18 + Math.random() * 0.14);
     d.position.copy(pos);
     this.addEffect(0.45, (k) => {
@@ -890,8 +928,9 @@ export class BlackAxolotl extends RobloxCharacter {
   // Trúng đòn: toé mực + tia đỏ ở mục tiêu
   spawnHitInk(pos) {
     const p = new THREE.Vector3(pos.x, 2.4, pos.z);
-    for (let i = 0; i < 6; i++) this.spawnInkDrop(p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.6)), i % 2 ? BLOOD : INK);
-    const flash = new THREE.Mesh(sphereGeo, glowMat(BLOOD, 0.8));
+    for (let i = 0; i < 6; i++) this.spawnInkDrop(p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.6)), i % 2 ? this.fxBlood : this.fxInk);
+    this.spawnSparks(p, 6, 0.8);
+    const flash = new THREE.Mesh(sphereGeo, glowMat(this.fxBlood, 0.8));
     flash.position.copy(p);
     this.scene.add(flash);
     this.addEffect(0.16, (k) => { flash.scale.setScalar(0.5 + k * 1.4); flash.material.opacity = 0.8 * (1 - k); },
@@ -905,7 +944,7 @@ export class BlackAxolotl extends RobloxCharacter {
     g.position.set(this.position.x, 2.2 * this.scaleNow, this.position.z);
     g.rotation.y = this.facingAngle;
     const sz = (finisher ? 1.25 : 1) * (this.isDragon ? 1.5 : 1);
-    const c = crescent(reach * 0.45, reach * 0.95, -Math.PI / 2 - 0.9, 1.8, 0.9); // tâm vệt ở phía trước mặt (theta = -PI/2)
+    const c = crescent(reach * 0.45, reach * 0.95, -Math.PI / 2 - 0.9, 1.8, 0.9, this.fxInk, this.fxBlood); // tâm vệt ở phía trước mặt (theta = -PI/2)
     c.rotation.x = finisher ? 0 : (this.comboIndex % 2 ? 0.5 : -0.5);
     c.scale.setScalar(sz);
     g.add(c);
@@ -926,7 +965,7 @@ export class BlackAxolotl extends RobloxCharacter {
         this.inkTimer -= dt;
         if (this.inkTimer <= 0) { this.inkTimer = cfg.inkInterval; this.dropInk(this.position); }
         this.rippleCd -= dt;
-        if (this.rippleCd <= 0) { this.rippleCd = 0.22; this.spawnRipple(this.position.clone().setY(0), 2.2, 0.45, BLOOD); }
+        if (this.rippleCd <= 0) { this.rippleCd = 0.22; this.spawnRipple(this.position.clone().setY(0), 2.2, 0.45, this.fxBlood); }
         if (this.submergeTimer <= 0) { this.submergeTimer = 0.0001; this.surface(targets); }
       }
       if (this.dragonTimer > 0) {
@@ -936,7 +975,7 @@ export class BlackAxolotl extends RobloxCharacter {
         if (this.auraCd <= 0) {
           this.auraCd = 0.07;
           const a = Math.random() * Math.PI * 2;
-          this.spawnInkDrop(new THREE.Vector3(this.position.x + Math.sin(a) * 2, 1 + Math.random() * 4, this.position.z + Math.cos(a) * 2), Math.random() < 0.5 ? BLOOD : INK);
+          this.spawnInkDrop(new THREE.Vector3(this.position.x + Math.sin(a) * 2, 1 + Math.random() * 4, this.position.z + Math.cos(a) * 2), Math.random() < 0.5 ? this.fxBlood : this.fxInk);
         }
         if (this.dragonTimer <= 0 && !this.isPuppet) {
           this.endDragon();
