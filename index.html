@@ -482,6 +482,43 @@
     body.view-home #left-column, body.view-home #hud, body.view-home #status-pill,
     body.view-home #bars-container, body.view-home [id^="mc-"] { display: none !important; }
 
+    /* ===== TRANH SỰ KIỆN (mặc định) <-> CHỌN TƯỚNG (.picking: bệ 3D + thanh tướng) ===== */
+    .hs-keyart { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; transition: opacity 0.45s;
+      background: radial-gradient(ellipse at 30% 40%, #2a2a30, #0b0b0e 70%); }
+    .hs-keyart img { position: absolute; left: 0; top: 0; height: 100%; width: auto; max-width: none;
+      -webkit-mask-image: linear-gradient(90deg, #000 62%, transparent 98%); mask-image: linear-gradient(90deg, #000 62%, transparent 98%);
+      animation: kaDrift 24s ease-in-out infinite alternate; transform-origin: 30% 30%; }
+    @keyframes kaDrift { from { transform: scale(1.02); } to { transform: scale(1.07) translateX(-1%); } }
+    /* Đáy tối dần để chữ & nút đọc được; ánh đỏ rượu vang cho hợp sự kiện */
+    .hs-keyart::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(0,0,0,0.45) 0, transparent 18%, transparent 62%, rgba(8,2,4,0.9) 100%),
+                  radial-gradient(ellipse at 85% 50%, rgba(90, 14, 30, 0.35), transparent 60%); }
+    .hs-keyart-title { position: absolute; left: 40px; bottom: 34px; z-index: 1; display: flex; flex-direction: column; gap: 4px; }
+    .hs-keyart-title .k { font-size: 12px; font-weight: 800; letter-spacing: 4px; text-transform: uppercase; color: #ffb8c6; }
+    .hs-keyart-title .t { font-size: 40px; font-weight: 900; line-height: 1.05; letter-spacing: 3px; text-transform: uppercase; color: #ffe9a8;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9), 0 0 30px rgba(255, 200, 120, 0.25); }
+    #home-screen:not(.picking) .hs-stage, #home-screen:not(.picking) .hs-bg,
+    #home-screen:not(.picking) .hs-champ, #home-screen:not(.picking) .hs-dock { visibility: hidden; }
+    #home-screen.picking .hs-keyart { opacity: 0; }
+    .hs-champ-btn {
+      --champ-color: #5fe3ff;
+      position: absolute; z-index: 2; left: 50%; bottom: 18px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 12px; padding: 6px 18px 6px 6px; cursor: pointer; font-family: inherit; color: #fff;
+      background: rgba(10, 8, 14, 0.88); border: 2px solid var(--champ-color); border-radius: 4px;
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+      box-shadow: 0 0 22px color-mix(in srgb, var(--champ-color) 40%, transparent); transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .hs-champ-btn:hover { transform: translateX(-50%) translateY(-2px); box-shadow: 0 0 30px color-mix(in srgb, var(--champ-color) 60%, transparent); }
+    .hs-champ-btn .cb-art { width: 46px; height: 46px; overflow: hidden; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--champ-color) 40%, #141a2c), #0a0d18 70%); }
+    .hs-champ-btn .cb-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; }
+    .hs-champ-btn .cb-txt { display: flex; flex-direction: column; align-items: flex-start; }
+    .hs-champ-btn .cb-k { font-size: 10px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: color-mix(in srgb, var(--champ-color) 70%, #fff); }
+    .hs-champ-btn .cb-n { font-size: 20px; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; }
+    .hs-champ-btn .cb-arrow { font-size: 22px; font-weight: 900; color: var(--champ-color); }
+    /* Đang chọn tướng: nút thành "Xong", lên góc trên thanh tướng */
+    #home-screen.picking .hs-champ-btn { bottom: 116px; padding: 6px 16px; }
+    #home-screen.picking .hs-champ-btn .cb-art { display: none; }
+
     .hs-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; }
     .hs-logo { font: 900 26px 'Segoe UI', sans-serif; letter-spacing: 8px; color: #eaf7ff; text-shadow: 0 0 18px rgba(0, 229, 255, 0.45); }
     .hs-logo span { color: #5fe3ff; }
@@ -895,6 +932,14 @@
     .overhead-bars.ov-masked .ov-name { color: #e0b0ff; text-shadow: 0 0 6px rgba(160, 80, 255, 0.8); }
 
     @media (max-width: 760px), (max-height: 480px) {
+      .hs-keyart-title { left: 14px; bottom: 12px; }
+      .hs-keyart-title .k { display: none; }
+      .hs-keyart-title .t { font-size: 18px; letter-spacing: 1px; }
+      .hs-champ-btn { bottom: 8px; gap: 8px; padding: 3px 12px 3px 3px; }
+      .hs-champ-btn .cb-art { width: 32px; height: 32px; }
+      .hs-champ-btn .cb-k { font-size: 8px; }
+      .hs-champ-btn .cb-n { font-size: 14px; letter-spacing: 2px; }
+      #home-screen.picking .hs-champ-btn { bottom: 74px; }
       .hs-event { padding: 7px 10px; }
       .hs-mode-pair { --slant: 18px; }
       .hs-mode-pair .hs-mode-name, .hs-mode-pair .hs-mode-main .hs-mode-name { font-size: 15px; letter-spacing: 2px; }
@@ -1891,6 +1936,20 @@
         <button id="hs-settings-btn" class="hs-icon-btn" title="Cài đặt">⚙ Cài đặt</button>
       </div>
     </div>
+
+    <!-- Tranh sự kiện (mặc định ở màn hình chính). Bấm nút Tướng thì tranh mờ đi, hiện bệ tướng 3D + thanh chọn tướng -->
+    <div class="hs-keyart" id="hs-keyart">
+      <img src="art/gala-keyart.jpg" alt="Đại Tiệc Năm Thiên Tài">
+      <div class="hs-keyart-title">
+        <span class="k">Thế kỷ XX · Bốn gia tộc</span>
+        <span class="t">Đại Tiệc<br>Năm Thiên Tài</span>
+      </div>
+    </div>
+    <button id="hs-champ-btn" class="hs-champ-btn" title="Chọn tướng">
+      <span class="cb-art"><img alt="" id="hs-champ-btn-img"></span>
+      <span class="cb-txt"><span class="cb-k" id="hs-champ-btn-k">Tướng đang chọn</span><span class="cb-n" id="hs-champ-btn-n"></span></span>
+      <span class="cb-arrow" id="hs-champ-btn-arrow">›</span>
+    </button>
 
     <!-- Tướng đang chọn (nhân vật 3D đứng giữa màn hình phía sau) -->
     <div class="hs-champ">

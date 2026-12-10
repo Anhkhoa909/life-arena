@@ -957,9 +957,13 @@ function setHome(on) {
       makeChampion: (sc) => createChampion(CHAMP_ID, { team: 'blue', name: CHAMP.name, skin: MY_SKIN }, sc)
     });
   }
-  if (on) homeStage.start(); else homeStage?.stop();
-  // Vừa xem thử / mặc skin có hoạt cảnh riêng: tự chiếu 1 lần
-  if (on && takeShowcaseRequest() === MY_SKIN?.id) setTimeout(() => homeStage.playShowcase(), 400);
+  // Vừa xem thử / mặc skin có hoạt cảnh riêng: mở bệ tướng và tự chiếu 1 lần
+  const showcase = on && takeShowcaseRequest() === MY_SKIN?.id;
+  if (showcase || TRY_SKIN) homePicking = true;
+  homeScreen.classList.toggle('picking', homePicking);
+  renderChampBtn();
+  if (on && homePicking) homeStage.start(); else homeStage?.stop();
+  if (showcase) setTimeout(() => homeStage.playShowcase(), 400);
   renderTryBar();
   input.enabled = !on;
   input.cancelAiming();
@@ -1098,8 +1102,32 @@ window.addEventListener('keydown', (e) => {
 }, true);
 // Thanh tướng dưới đáy màn hình chính: bấm tướng khác -> tướng hiện tại bay lên khỏi bệ rồi tải tướng mới;
 // bấm lại tướng đang chọn -> mở bảng chiêu thức & trang phục
+// Màn hình chính mặc định là tranh sự kiện; bấm nút Tướng mới hiện bệ 3D + thanh chọn tướng (.picking).
+// Đổi tướng phải tải lại trang -> nhớ đang chọn tướng qua sessionStorage (chỉ cho lần tải ngay sau đó).
+const PICK_KEY = 'lifeArena.homePicking';
+let homePicking = (() => { try { const v = sessionStorage.getItem(PICK_KEY) === '1'; sessionStorage.removeItem(PICK_KEY); return v; } catch { return false; } })();
+function setPicking(on) {
+  homePicking = on;
+  homeScreen?.classList.toggle('picking', on);
+  if (isHome()) { if (on) homeStage?.start(); else homeStage?.stop(); } // tranh che hết: tắt 3D cho nhẹ máy
+  renderChampBtn();
+}
+let champBtnArt = false;
+function renderChampBtn() {
+  const btn = $('hs-champ-btn');
+  if (!btn) return;
+  btn.style.setProperty('--champ-color', CHAMP.color);
+  setText($('hs-champ-btn-k'), homePicking ? 'Về màn hình chính' : 'Tướng đang chọn');
+  setText($('hs-champ-btn-n'), homePicking ? '✓ Xong' : CHAMP.name);
+  setText($('hs-champ-btn-arrow'), homePicking ? '' : '›');
+  if (!champBtnArt) {
+    champBtnArt = true;
+    skinPortrait(createChampion, CHAMP_ID, MY_SKIN ?? null, CHAMP.color).then(url => { if (url) $('hs-champ-btn-img').src = url; });
+  }
+}
 function switchHomeChamp(id) {
   if (id === CHAMP_ID) return;
+  try { sessionStorage.setItem(PICK_KEY, '1'); } catch { /* bỏ qua */ }
   if (homeStage) homeStage.leave(() => gotoMode('lobby', id));
   else gotoMode('lobby', id);
 }
@@ -1610,6 +1638,7 @@ if (homeScreen && MODE === 'lobby') {
   homeScreen.addEventListener('mousedown', (e) => e.stopPropagation());
   homeScreen.addEventListener('pointerdown', (e) => e.stopPropagation());
   renderHomeDock();
+  $('hs-champ-btn')?.addEventListener('click', () => setPicking(!homePicking));
   $('hs-detail-btn')?.addEventListener('click', openHomeDetail);
   $('hs-detail-close')?.addEventListener('click', () => $('hs-detail').classList.remove('show'));
   $('hs-settings-btn')?.addEventListener('click', () => $('hs-settings').classList.add('show'));
@@ -1637,6 +1666,7 @@ if (homeScreen && MODE === 'lobby') {
       return;
     }
     if (!isHome() || e.code !== 'Escape') return;
+    if (homePicking && !document.querySelector('.hs-modal.show, #champ-shop.show, #match-setup.show, #online-setup.show')) { setPicking(false); return; }
     for (const id of ['hs-detail', 'hs-settings', 'hs-account']) $(id)?.classList.remove('show');
     if ($('hs-profile-modal')?.classList.contains('show')) closeProfile();
     if ($('hs-prison')?.classList.contains('show')) closePrison();

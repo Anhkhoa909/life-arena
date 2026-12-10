@@ -127,5 +127,11 @@
 - Skin quà sảnh chưa làm: phát bù khi thêm vào skins.js (`syncGalaRewards`).
 - `test_skills` **859/859** (11 test mới), `test_online` 94/94. Edge headless 1600 / 844: ổn.
 
+### 98. Màn hình chính = tranh sự kiện, chọn tướng qua nút (10/12/2026)
+- Tranh do người dùng gửi (`public/art/gala-keyart.jpg`, nén PNG 3,1 MB -> JPG 417 KB): neo trái, mờ dần sang phải, phóng nhẹ chậm; tiêu đề "Đại Tiệc Năm Thiên Tài" góc dưới trái.
+- Bệ tướng 3D + khối tên tướng + thanh chân dung chỉ hiện khi bấm nút **Tướng đang chọn** (`.picking`); nút thành "✓ Xong", Esc cũng về. Lúc xem tranh thì tắt vòng vẽ 3D cho nhẹ máy.
+- Đổi tướng (tải lại trang) vẫn ở chế độ chọn tướng (sessionStorage 1 lần); xem thử skin / hoạt cảnh tự mở bệ tướng.
+- Edge headless 1600 / 1280×1000 / 844: ổn (màn cao thì người thứ 4 trong tranh bị bảng chế độ che một phần).
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.
