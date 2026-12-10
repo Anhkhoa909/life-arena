@@ -7,7 +7,7 @@ export const COSMETICS = {
   // Khung tên: vòng tròn rỗng màu vàng = phù hiệu bậc 8 "Thiên Cùng Bạo Quân" bên LIFEQUEST (chỉ Aris mang)
   'frame-tyrant': {
     id: 'frame-tyrant', kind: 'frame', name: 'Khung "Thiên Cùng Bạo Quân"',
-    desc: 'Vòng tròn rỗng màu vàng: phù hiệu bậc 8, bậc được lập ra cho riêng Oriaris Aris.'
+    desc: 'Vòng tròn rỗng màu vàng: phù hiệu bậc 8, bậc được lập ra cho riêng vị Hoàng đế.'
   },
   // Giao diện màn hình chính: ngục tối có xích treo, ánh sáng vàng rọi xuống bệ. Mỗi xích đứt nền sáng thêm.
   'theme-prison': {
@@ -22,7 +22,7 @@ export const COSMETICS = {
   // Danh hiệu: giải phóng đủ 7 vị vua
   'title-liberator': {
     id: 'title-liberator', kind: 'title', name: 'Người Giải Phóng',
-    desc: 'Đã giải phóng Hoàng đế Oriaris Aris khỏi Ngục Linh Hồn Các Vị Vua.'
+    desc: 'Đã giải phóng Hoàng đế khỏi Ngục Linh Hồn Các Vị Vua.'
   }
 };
 

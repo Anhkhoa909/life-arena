@@ -16,8 +16,8 @@ export const GIFT_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SALT = 'Oriaris|Aris|Gusest|Vocalt|1127';
 
 export const GIFT_TYPES = {
-  G: { prefix: 'LQ', from: 'LIFEQUEST', to: 'Life Arena', what: 'skin Oriaris Gusest · Kỵ Sĩ 20 Tuổi' },
-  A: { prefix: 'LA', from: 'Life Arena', to: 'LIFEQUEST', what: 'trang phục Shine Emperor Aris' }
+  G: { prefix: 'LQ', from: 'LIFEQUEST', to: 'Life Arena', what: 'skin Gusest · Kỵ Sĩ 20 Tuổi' },
+  A: { prefix: 'LA', from: 'Life Arena', to: 'LIFEQUEST', what: 'trang phục Shine Emperor' }
 };
 
 function fnv1a(str) {

@@ -290,7 +290,7 @@ function arisShowcase({ scene, camera, champ, ui }) {
       wave.scale.setScalar(1 + 6 * ease(wk));
 
       // Tên skin
-      if (!titled && t >= 3.1) { titled = true; ui.title(true, 'SHINE EMPEROR ARIS', 'Ánh sáng tự tìm đến ngài'); }
+      if (!titled && t >= 3.1) { titled = true; ui.title(true, 'SHINE EMPEROR', 'Ánh sáng tự tìm đến ngài'); }
       if (!untitled && t >= DUR - 1.1) { untitled = true; ui.title(false); }
 
       if (t >= DUR) { this.dispose(); return true; }
@@ -315,8 +315,8 @@ export const SKINS = {
   // Giờ: áo trắng ngọc + quần xanh hoàng gia, áo choàng hoàng gia dài chấm đất, vương miện vàng nạm ngọc,
   // vầng hào quang sau đầu, giáp vai vàng, tóc bạch kim, giáo vàng có cánh; bỏ quả cầu cam trên đầu.
   'tyrant-aris': {
-    id: 'tyrant-aris', champ: 'tyrant', name: 'Shine Emperor Aris', tier: 'SS', tags: ['event', 'collab'],
-    desc: 'Hoàng đế Oriaris Aris, thuật gia mạnh nhất lịch sử. Ánh sáng tự tìm đến ngài.',
+    id: 'tyrant-aris', champ: 'tyrant', name: 'Shine Emperor', tier: 'SS', tags: ['event', 'collab'],
+    desc: 'Vị Hoàng đế, thuật gia mạnh nhất lịch sử. Ánh sáng tự tìm đến ngài.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng đủ 7 vị vua',
     palette: { torso: 0xf6f3ff, legs: 0x1d2a66, accent: 0xffcf4a, accentEmissive: 0x7a5200 },
     build(champ) {
@@ -452,8 +452,8 @@ export const SKINS = {
   // Phòng 7: Oriaris Gusest năm 20 tuổi - lãnh chúa trẻ, tổng chỉ huy kỵ sĩ: giáp bạc toàn thân, áo khoác đỏ
   // huy hiệu tháp vàng, tóc nâu vuốt gọn, vòng trán bạc nạm hồng ngọc, kiếm dài đeo hông, áo choàng đỏ.
   'brawler-gusest': {
-    id: 'brawler-gusest', champ: 'brawler', name: 'Oriaris Gusest · Kỵ Sĩ 20 Tuổi', tier: 3, tags: ['event', 'collab'],
-    desc: 'Lãnh chúa trẻ, tổng chỉ huy đội kỵ sĩ Oriaris 70 năm trước. Giáp bạc, áo khoác đỏ huy hiệu tháp vàng.',
+    id: 'brawler-gusest', champ: 'brawler', name: 'Gusest · Kỵ Sĩ 20 Tuổi', tier: 3, tags: ['event', 'collab'],
+    desc: 'Lãnh chúa trẻ, tổng chỉ huy đội kỵ sĩ 70 năm trước. Giáp bạc, áo khoác đỏ huy hiệu tháp vàng.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 7',
     palette: { torso: 0x8e1b22, legs: 0x3a2a20, skin: 0xf0c49a, accent: GOLD, accentEmissive: 0x6a4a00 },
     build(champ) {
@@ -530,8 +530,8 @@ export const SKINS = {
   // đầu là tháp canh mái ngói nhọn, mắt là 2 khe bắn tên sáng vàng, miệng là cổng gỗ; 2 vai là pháo đài có lỗ châu mai,
   // nắm đấm là khối đá đai sắt, 2 ngọn đuốc cháy trên ngực, dây thường xuân, cờ nhỏ trên mái tháp.
   'golem-wall': {
-    id: 'golem-wall', champ: 'golem', name: 'Tường Đá Oriaris', tier: 3, tags: ['event'],
-    desc: 'Bức tường đá cổ đã đứng che Old Oriaris suốt bao thế kỷ, nay tự đứng dậy. Tháp canh làm đầu, pháo đài làm vai.',
+    id: 'golem-wall', champ: 'golem', name: 'Tường Đá Cổ', tier: 3, tags: ['event'],
+    desc: 'Bức tường đá cổ đã đứng che thành cổ suốt bao thế kỷ, nay tự đứng dậy. Tháp canh làm đầu, pháo đài làm vai.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 1',
     palette: { torso: 0x9a8670, legs: 0x7d6c58, skin: 0x9a8670, accent: 0xffc83d, accentEmissive: 0x7a5200 },
     build(champ) {
@@ -614,7 +614,7 @@ export const SKINS = {
   // găng trắng, quần trắng sọc vàng, ủng xanh đen; sách phép mở trang bay cạnh tay trái, vòng phù văn quanh cầu phép.
   'mage-royal': {
     id: 'mage-royal', champ: 'mage', name: 'Thuật Gia Hoàng Gia', tier: 3, tags: ['event'],
-    desc: 'Đồng phục trắng viền vàng của trường chuyên thuật gia Oriaris, phù hiệu 3 chấm. Sách phép luôn mở bên tay.',
+    desc: 'Đồng phục trắng viền vàng của trường chuyên thuật gia hoàng gia, phù hiệu 3 chấm. Sách phép luôn mở bên tay.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 3',
     palette: { torso: 0xfbfbff, legs: 0xf2f2f6, skin: 0xf6dcc6, accent: 0xffcf4a, accentEmissive: 0x7a5200 },
     build(champ) {
@@ -717,7 +717,7 @@ export const SKINS = {
   // giáp vai trái, váy giáp nhiều mảnh, ủng da cao; cung vàng ngọc đỏ, ống tên mới, cờ Oriaris sau lưng, tên gắn cờ.
   'archer-banner': {
     id: 'archer-banner', champ: 'archer', name: 'Người Mang Cờ Quyết Thắng', tier: 3, tags: ['event'],
-    desc: 'Nữ kỵ sĩ giữ cờ của Oriaris. Lá cờ chưa từng rơi xuống đất, mỗi mũi tên đều mang theo một lá cờ nhỏ.',
+    desc: 'Nữ kỵ sĩ giữ cờ của vương quốc. Lá cờ chưa từng rơi xuống đất, mỗi mũi tên đều mang theo một lá cờ nhỏ.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 5',
     palette: { torso: 0x6e3f1e, legs: 0x3e2a18, skin: 0xf8d6b8, accent: GOLD, accentEmissive: 0x6a4a00 },
     build(champ) {

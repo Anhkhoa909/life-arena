@@ -1170,7 +1170,7 @@ function renderTryBar() {
 let prisonSel = 0;
 function renderEventBanner() {
   const st = loadEvent();
-  setText($('hs-event-sub'), allFreed(st) ? 'Aris đã được tự do! 👑' : `${st.freed}/7 xiềng xích đã đứt · phòng ${st.freed + 1}: ${KINGS[st.freed].name}`);
+  setText($('hs-event-sub'), allFreed(st) ? 'Hoàng đế đã được tự do! 👑' : `${st.freed}/7 xiềng xích đã đứt · phòng ${st.freed + 1}: ${KINGS[st.freed].name}`);
   // Chấm đỏ: có xích mới đứt chưa xem, hoặc chưa xem lời mở đầu
   $('hs-event-dot')?.classList.toggle('show', !st.introSeen || (st.seenBreaks ?? 0) < st.freed);
 }
@@ -1211,7 +1211,7 @@ function renderPrison(breaking = new Set()) {
       <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / d.target) * 100}%"></div></div></div>`;
   }).join('');
   $('pr-final').innerHTML = (allFreed(st)
-    ? `👑 Aris đã được tự do! Bạn đã nhận skin <b>${SKINS['tyrant-aris'].name}</b> cho ${CHAMPIONS.tyrant.name} và danh hiệu <b>${COSMETICS['title-liberator'].name}</b>.`
+    ? `👑 Hoàng đế đã được tự do! Bạn đã nhận skin <b>${SKINS['tyrant-aris'].name}</b> cho ${CHAMPIONS.tyrant.name} và danh hiệu <b>${COSMETICS['title-liberator'].name}</b>.`
     : `👑 Đứt đủ 7 xích: skin <b>${SKINS['tyrant-aris'].name}</b> (${CHAMPIONS.tyrant.name} · ${tierName(SKINS['tyrant-aris'])}) + danh hiệu <b>${COSMETICS['title-liberator'].name}</b>. Ánh sáng tự tìm đến ngài.`)
     + ` <button class="pr-try" data-try="tyrant-aris">👁 Xem thử</button>`;
   bindTryButtons($('pr-final'));
@@ -1266,11 +1266,11 @@ function renderGiftBox() {
   if (!box) return;
   const lq = lifequestCode();
   box.innerHTML = `<div class="pr-box-title">🎁 Mã quà LIFEQUEST × Life Arena</div>
-    <div class="pr-d-note">Xong Chương 2 bên LIFEQUEST sẽ nhận mã <b>LQ-…</b>: nhập vào đây để nhận skin <b>Oriaris Gusest</b>.</div>
+    <div class="pr-d-note">Xong Chương 2 bên LIFEQUEST sẽ nhận mã <b>LQ-…</b>: nhập vào đây để nhận skin <b>${SKINS['brawler-gusest'].name}</b>.</div>
     <div class="pr-gift-row"><input id="pr-gift-input" class="pf-input" maxlength="16" placeholder="LQ-XXXX-XXXX"><button class="ps-buy" id="pr-gift-go">Nhận quà</button></div>
     <div class="ps-msg${giftMsg.ok ? ' ok' : ''}">${giftMsg.text}</div>
-    ${lq ? `<div class="pr-d-note">Quà tặng ngược lại cho LIFEQUEST (trang phục Shine Emperor Aris): <b class="pr-lq-code">${lq}</b> <button class="pr-try" id="pr-lq-copy">Chép</button></div>`
-      : '<div class="pr-d-note">Giải phóng đủ 7 vị vua sẽ nhận mã <b>LA-…</b> để nhập bên LIFEQUEST (trang phục Shine Emperor Aris).</div>'}`;
+    ${lq ? `<div class="pr-d-note">Quà tặng ngược lại cho LIFEQUEST (trang phục Shine Emperor): <b class="pr-lq-code">${lq}</b> <button class="pr-try" id="pr-lq-copy">Chép</button></div>`
+      : '<div class="pr-d-note">Giải phóng đủ 7 vị vua sẽ nhận mã <b>LA-…</b> để nhập bên LIFEQUEST (trang phục Shine Emperor).</div>'}`;
   const inp = $('pr-gift-input');
   inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('pr-gift-go').click(); });
   $('pr-gift-go').addEventListener('click', () => {
@@ -1419,7 +1419,7 @@ function renderShop() {
         <button class="ps-buy" data-ex="1"${ruby < RUBY_PER_SEAL ? ' disabled' : ''}>Đổi 1 ✦</button>
         <button class="ps-buy" data-ex="5"${ruby < RUBY_PER_SEAL * 5 ? ' disabled' : ''}>Đổi 5 ✦</button></div>
       <div class="ps-msg${shopMsg.ok ? ' ok' : ''}">${shopMsg.text}</div>
-      <div class="ps-note">👑 Shine Emperor Aris không bán: chỉ nhận khi tự tay giải phóng đủ 7 vị vua. Skin Tường Đá, Thuật Gia Hoàng Gia, Người Mang Cờ là quà phòng 1, 3, 5.</div>
+      <div class="ps-note">👑 ${SKINS['tyrant-aris'].name} không bán: chỉ nhận khi tự tay giải phóng đủ 7 vị vua. Skin Tường Đá, Thuật Gia Hoàng Gia, Người Mang Cờ là quà phòng 1, 3, 5.</div>
     </div>`;
   bindTryButtons(box);
   box.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
@@ -1673,7 +1673,7 @@ function endMatch() {
           ? `<div class="ge-line ge-big">⚔ Thắng Thử Thách Vua "${r.trial}": linh hồn ${r.king} được giải thoát!</div>`
           : `<div class="ge-line">⚔ Thử Thách Vua chưa thành · an ủi <b>+${r.seals} Linh Hồn Ấn</b></div>`);
         if (r.type === 'cosmetic') lines.push(`<div class="ge-line ge-big">✨ Nhận ${r.name}! (chọn dùng trong Hồ sơ)</div>`);
-        if (r.type === 'final') lines.push(`<div class="ge-line ge-big">👑 Aris được tự do! Nhận skin <b>${r.skinName}</b> và danh hiệu <b>${r.title}</b></div>`);
+        if (r.type === 'final') lines.push(`<div class="ge-line ge-big">👑 Hoàng đế được tự do! Nhận skin <b>${r.skinName}</b> và danh hiệu <b>${r.title}</b></div>`);
       }
       evBox.innerHTML = `<div class="ge-title">Sự kiện · Ngục Linh Hồn</div>${lines.join('')}`;
       evBox.classList.add('show');
