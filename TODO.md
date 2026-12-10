@@ -10,6 +10,14 @@
 - [ ] Tên thật 7 vị vua (sự kiện Ngục Linh Hồn).
 - [ ] Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.
 
+## Sự kiện Đại Tiệc Năm Thiên Tài (thiết kế: [docs/su-kien-dai-tiec-nam-thien-tai.md](docs/su-kien-dai-tiec-nam-thien-tai.md))
+- [ ] Code sự kiện: khung dùng chung với Ngục → Hồi 1 → Hồi 2–4 → trận cuối Vocalt → phần kết "Hai Mươi Năm Sau".
+- [ ] Tướng mới **Kirra · Liệp Quỷ Sư** (roi xích + báo đen Sable), quà thắng Vocalt. Chưa chốt: Giật Mặt Nạ xoá hẳn hay chỉ chặn hiệu ứng có lợi.
+- [ ] Skin Bậc 1 "Venkai Morra · Nữ Chúa Dạ Tiệc" cho Kirra: ra sau (sự kiện / bán riêng).
+
+## Tướng để sau
+- [ ] **Oriaris Aris** làm tướng riêng (không làm skin): thuật gia mạnh nhất, bộ chiêu **không dựa vào sát thương to** (khống chế, đọc trận, phản đòn...); ấn ký tím của Vocalt có thể làm nội tại. Ra ở sự kiện sau Đại Tiệc.
+
 ## LIFEQUEST (repo khác: `D:\NewHorizons20001`)
 - [ ] Phát mã `LQ-G…` khi xong Chương 2 (`LQPast.isDone()`).
 - [ ] Ô nhập mã `LA-A…` → trang phục Shine Emperor Aris (dùng chung `giftCode.js`).
