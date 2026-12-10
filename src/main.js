@@ -1,8 +1,7 @@
 // Phải đứng đầu: kéo dữ liệu tài khoản (Supabase) về localStorage trước khi game đọc (top-level await)
 import './cloudSave.js';
 // Ngay sau cloudSave: nhận ra người chơi cũ trước khi game ghi thêm gì vào localStorage
-import { ownsChamp, firstOwnedChamp, champUnlock, buyChamp, onMatchWin } from './champOwnership.js';
-import { initAccountUI } from './accountUI.js';
+import { ownsChamp, firstOwnedChamp, champUnlock, buyChamp, onMatchWin } from './champOwnership.js';import { initAccountUI } from './accountUI.js';
 import { initServiceUI } from './serviceUI.js';
 import * as THREE from 'three';
 import { LaneMap } from './map.js';
@@ -48,6 +47,9 @@ import { HealthPackManager } from './healthPack.js';
 import { NetRoom } from './net.js';
 import { HostSync, GuestSync } from './online.js';
 import { CHAMPIONS, champLabel, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY, BOT_CHAMPION_POOL } from './skillConfig.js';
+
+// Code game đã về đủ (và đã đồng bộ tài khoản): gỡ màn chờ "Đang tải..." của index.html sau khung hình đầu
+requestAnimationFrame(() => document.getElementById('boot-loader')?.remove());
 
 // --- CHẾ ĐỘ: sảnh luyện tập (mặc định), trận 1v1 với bot (?mode=1v1),
 //     hoặc trận với bạn qua mạng (?mode=online&room=48213&role=host|guest&champ=..&opp=..) ---
