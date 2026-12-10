@@ -999,10 +999,13 @@ function renderChampShop() {
       : u.kind === 'owned' ? '<span class="cs-price owned">✓ Đã có</span>'
       : u.kind === 'firstWin' ? '<span class="cs-price">🏆 Thắng 1 trận</span>'
       : `<button class="cs-price" data-buy="${c.id}"${ruby < u.price ? ' disabled' : ''}><span class="ruby-gem"></span>${u.price.toLocaleString('vi-VN')}</button>`;
+    // Thẻ góc vát: lớp ngoài = viền màu tướng, lớp trong = nền tối; tên in hoa đè lên chân ảnh
     return `<div class="cs-card${c.id === champShopFocus ? ' focus' : ''}${ownsChamp(c.id) ? '' : ' locked'}" style="--champ-color:${c.color}" title="${c.name} · ${c.title} · ${c.role}">
-      <div class="cs-art"><img alt="" data-portrait="${c.id}"></div>
-      <div class="cs-name">${c.name}</div>
-      ${price}
+      <div class="cs-in">
+        <div class="cs-art"><img alt="" data-portrait="${c.id}"></div>
+        <div class="cs-info"><div class="cs-name">${c.name}</div><div class="cs-title">${c.title}</div></div>
+        ${price}
+      </div>
     </div>`;
   }).join('');
   grid.querySelectorAll('img[data-portrait]').forEach(img => {

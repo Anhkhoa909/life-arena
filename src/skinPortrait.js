@@ -43,35 +43,41 @@ function visibleTop(obj, fallback) {
 
 function shoot({ createChampion, champId, skin, color }) {
   const scene = new THREE.Scene();
+  // Ánh sáng "ảnh tướng" (10/12/2026, người dùng chê ảnh cũ trông trẻ con): đèn chính gắt chiếu chéo một bên,
+  // bên kia chìm tối; viền sáng màu tướng từ sau 2 bên tách hình khỏi nền
   const c = new THREE.Color(color || '#5fe3ff');
-  scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1030, 1.15));
-  const key = new THREE.DirectionalLight(0xfff2e0, 1.7);
-  key.position.set(6, 9, 10);
+  scene.add(new THREE.HemisphereLight(0x9fb4e8, 0x0c0814, 0.8));
+  const key = new THREE.DirectionalLight(0xfff0dc, 2.4);
+  key.position.set(8, 7, 9);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(c, 2.4); // viền sáng màu tướng từ phía sau
-  rim.position.set(-6, 6, -8);
+  const rim = new THREE.DirectionalLight(c, 3.2);
+  rim.position.set(-7, 5, -7);
   scene.add(rim);
+  const rim2 = new THREE.DirectionalLight(c, 1.6);
+  rim2.position.set(8, 3, -6);
+  scene.add(rim2);
 
   const champ = createChampion(champId, { team: 'blue', name: '', skin }, scene);
   champ.group.position.set(0, 0, 0);
   champ.isMoving = false;
   champ.animTime = 0.4;
   champ.updateAnimations?.(1 / 60);
-  champ.root.rotation.y = -0.55;             // xoay chéo 3/4 (hào quang skin chưa update -> đốm sáng ẩn, không lọt vào ảnh)
+  champ.root.rotation.y = -0.7;              // xoay chéo 3/4 (hào quang skin chưa update -> đốm sáng ẩn, không lọt vào ảnh)
   scene.updateMatrixWorld(true);
 
-  // Khung hình: đỉnh đầu thật (tóc, mũ, vương miện... phần đang hiện) -> giữa bụng
+  // Khung hình: đỉnh đầu thật (tóc, mũ, vương miện... phần đang hiện) -> ngang hông: lấy cả vai & thân
+  // để đầu không chiếm hết ảnh; máy quay hạ thấp nhìn hơi ngước lên cho tướng trông "to"
   const head = new THREE.Vector3(), torso = new THREE.Vector3();
   champ.head.getWorldPosition(head);
   champ.torso.getWorldPosition(torso);
   const headTop = Math.min(visibleTop(champ.head, head.y + 0.7), head.y + 2.4); // tóc dựng cao quá thì cắt bớt
   const f = FRAME[champId] || {};
-  const top = headTop + 0.35, bottom = torso.y - 0.5;
+  const top = headTop + 0.7, bottom = torso.y - 1.15;
   const span = (top - bottom) / (f.zoom || 1);
   const cy = (top + bottom) / 2 + (f.dy || 0);
   const dist = (span / 2) / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
   const cam = new THREE.PerspectiveCamera(FOV, W / H, 0.1, 100);
-  cam.position.set(head.x, cy + 0.6, head.z + dist);
+  cam.position.set(head.x + dist * 0.12, cy - dist * 0.12, head.z + dist);
   cam.lookAt(head.x, cy, head.z);
 
   const r = renderer();
