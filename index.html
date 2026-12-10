@@ -370,6 +370,18 @@
     button.cs-price:hover:not(:disabled) { filter: brightness(1.15); }
     button.cs-price:disabled { opacity: 0.45; cursor: not-allowed; }
     .cs-btn { padding: 6px 10px; font: 800 12px 'Segoe UI', sans-serif; cursor: pointer; color: #fff; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); border-radius: 4px; }
+    /* Tiêu đề mục trong lưới cửa hàng (Tướng / Trang phục) */
+    .cs-sec {
+      grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 8px;
+      font-size: 11px; font-weight: 800; letter-spacing: 4px; text-transform: uppercase; color: #8a94aa;
+    }
+    .cs-sec:first-child { margin-top: 0; }
+    .cs-sec::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0.18), transparent); }
+    .cs-skin .cs-name { font-size: 13px; letter-spacing: 1.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cs-row { display: flex; align-items: stretch; gap: 6px; margin: 4px 12px 12px; }
+    .cs-row .cs-price { flex: 1; margin: 0; min-width: 0; }
+    .cs-try { flex-shrink: 0; width: 34px; font-size: 14px; cursor: pointer; color: #fff; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); }
+    .cs-try:hover { background: rgba(255,255,255,0.16); }
     .cs-msg { font-size: 13px; font-weight: 700; color: #ff8a9a; }
     .cs-msg.ok { color: #6fe39a; }
     @media (max-width: 760px), (max-height: 480px) {
@@ -384,6 +396,9 @@
       .cs-title { display: none; }
       .cs-price { margin: 3px 7px 7px; padding: 4px 5px; font-size: 9px; letter-spacing: 0.5px; }
       button.cs-price { font-size: 11px; }
+      .cs-row { margin: 3px 7px 7px; gap: 4px; }
+      .cs-try { width: 24px; font-size: 11px; }
+      .cs-skin .cs-name { font-size: 10px; letter-spacing: 0.5px; }
     }
     .champ-lock { font-size: 11px; font-weight: 700; color: #ffcf6a; }
     .ms-card.locked, .champ-card.locked { opacity: 0.72; }
@@ -2112,7 +2127,7 @@
     <div class="cs-head">
       <div>
         <div class="ms-kicker">Cửa hàng</div>
-        <div class="ms-title">Tướng</div>
+        <div class="ms-title">Tướng & Trang phục</div>
       </div>
       <div class="cs-head-right">
         <span class="cs-msg" id="cs-msg"></span>

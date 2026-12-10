@@ -993,7 +993,7 @@ function renderChampShop() {
   const msg = $('cs-msg');
   if (msg) { msg.textContent = champShopMsg.text; msg.className = `cs-msg${champShopMsg.ok ? ' ok' : ''}`; }
   // Mỗi ô: avatar (chụp từ mô hình 3D) + tên + giá / trạng thái
-  grid.innerHTML = Object.values(CHAMPIONS).map(c => {
+  const champCards = Object.values(CHAMPIONS).map(c => {
     const u = champUnlock(c.id);
     const price = u.kind === 'free' ? '<span class="cs-price owned">Miễn phí</span>'
       : u.kind === 'owned' ? '<span class="cs-price owned">✓ Đã có</span>'
@@ -1008,11 +1008,38 @@ function renderChampShop() {
       </div>
     </div>`;
   }).join('');
+  // Mục Trang phục: mọi skin bán bằng Ruby (skin có price) - mua thẳng hoặc xem thử trên bệ
+  const skinCards = Object.values(SKINS).filter(s => s.price).map(s => {
+    const c = CHAMPIONS[s.champ];
+    const owned = ownsSkin(s.id);
+    return `<div class="cs-card cs-skin${owned ? '' : ' locked'}" style="--champ-color:${c.color}" title="${s.name} · ${s.tier} · ${c.name}\n${s.desc}">
+      <div class="cs-in">
+        <div class="cs-art"><img alt="" data-portrait="${s.champ}" data-skin="${s.id}"></div>
+        <div class="cs-info"><div class="cs-name">${s.name}</div><div class="cs-title">${s.tier} · ${c.name}</div></div>
+        <div class="cs-row">${owned ? '<span class="cs-price owned">✓ Đã có</span>'
+          : `<button class="cs-price" data-buyskin="${s.id}"${ruby < s.price ? ' disabled' : ''}><span class="ruby-gem"></span>${s.price.toLocaleString('vi-VN')}</button>`}
+          <button class="cs-try" data-tryskin="${s.id}" title="Xem thử trên bệ">👁</button></div>
+      </div>
+    </div>`;
+  }).join('');
+  grid.innerHTML = `<div class="cs-sec">Tướng</div>${champCards}<div class="cs-sec">Trang phục</div>${skinCards}`;
   grid.querySelectorAll('img[data-portrait]').forEach(img => {
     const id = img.dataset.portrait;
-    skinPortrait(createChampion, id, null, CHAMPIONS[id].color)
+    skinPortrait(createChampion, id, SKINS[img.dataset.skin] ?? null, CHAMPIONS[id].color)
       .then(url => { if (url) { img.src = url; img.classList.add('ready'); } });
   });
+  grid.querySelectorAll('[data-buyskin]').forEach(b => b.addEventListener('click', () => {
+    const s = SKINS[b.dataset.buyskin];
+    const r = buySkin(s.id);
+    champShopMsg = r.ok ? { text: `✓ Đã mua ${s.name}! Mặc ở mục Trang phục của ${CHAMPIONS[s.champ].name}.`, ok: true } : { text: r.reason, ok: false };
+    if (r.ok) {
+      soundFX.playStunChime?.();
+      setText($('hs-ruby-count'), getRuby().toLocaleString('vi-VN'));
+      if (s.champ === CHAMP_ID) renderHomeSkins();
+    }
+    renderChampShop();
+  }));
+  grid.querySelectorAll('[data-tryskin]').forEach(b => b.addEventListener('click', () => { closeChampShop(); gotoTrySkin(b.dataset.tryskin); }));
   grid.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.buy;
     const r = buyChamp(id);
