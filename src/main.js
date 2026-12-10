@@ -955,7 +955,9 @@ function renderHomeChamp() {
   setText($('hs-champ-name'), CHAMP.name);
   setText($('hs-champ-title'), CHAMP.title);
   setText($('hs-champ-role'), CHAMP.role);
-  $('hs-champ-skills').innerHTML = ['Z', 'X', 'C'].map(k => `<span><b>${k}</b>${CHAMP.skills[k].name}</span>`).join('');
+  setText($('hs-detail-name'), `${CHAMP.name} · ${CHAMP.title}`);
+  $('hs-detail')?.style.setProperty('--champ-color', CHAMP.color);
+  $('hs-champ-skills').innerHTML = ['Z', 'X', 'C'].map(k => `<div class="sk"><b>${k}</b><span class="n">${CHAMP.skills[k].name}</span><span class="d">${CHAMP.skills[k].desc ?? ''}</span></div>`).join('');
   // Tướng chưa có: hiện cách mở + nút mua / thử ngay dưới tên
   const lock = $('hs-champ-lock');
   if (lock) {
@@ -1024,7 +1026,7 @@ function renderChampShop() {
 // Mua xong: vẽ lại mọi chỗ có hiện trạng thái khoá
 function refreshChampLocks() {
   renderHomeChamp();
-  if ($('hs-roster')?.classList.contains('show')) renderHomeRoster();
+  renderHomeDock();
   if (matchSetup?.classList.contains('show')) renderMatchChamps();
   champPicker?.querySelectorAll('.champ-card').forEach(btn => {
     if (!ownsChamp(btn.dataset.champ)) return;
@@ -1041,18 +1043,34 @@ $('hs-shop-btn')?.addEventListener('click', () => openChampShop());
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && champShop?.classList.contains('show')) { e.stopImmediatePropagation(); closeChampShop(); }
 }, true);
-function renderHomeRoster() {
-  const grid = $('hs-roster-grid');
-  if (!grid) return;
-  grid.innerHTML = Object.values(CHAMPIONS).map(c => `
-    <button class="ms-card${c.id === CHAMP_ID ? ' selected' : ''}${ownsChamp(c.id) ? '' : ' locked'}" data-champ="${c.id}" style="--champ-color:${c.color}">
-      <span class="ms-card-name">${c.name} <small>· ${c.title}</small></span>
-      <span class="ms-card-role">${c.role}</span>${lockBadge(c.id)}
+// Thanh tướng dưới đáy màn hình chính: bấm tướng khác -> tướng hiện tại bay lên khỏi bệ rồi tải tướng mới;
+// bấm lại tướng đang chọn -> mở bảng chiêu thức & trang phục
+function switchHomeChamp(id) {
+  if (id === CHAMP_ID) return;
+  if (homeStage) homeStage.leave(() => gotoMode('lobby', id));
+  else gotoMode('lobby', id);
+}
+function renderHomeDock() {
+  const dock = $('hs-dock');
+  if (!dock) return;
+  dock.innerHTML = Object.values(CHAMPIONS).map(c => `
+    <button class="hs-dock-card${c.id === CHAMP_ID ? ' on' : ''}${ownsChamp(c.id) ? '' : ' locked'}" data-champ="${c.id}" style="--champ-color:${c.color}" title="${c.name} · ${c.title} · ${c.role}${ownsChamp(c.id) ? '' : ' · chưa sở hữu'}">
+      <span class="dk-art"><img alt="" data-portrait="${c.id}"></span>
+      <span class="dk-name">${c.name}</span>${ownsChamp(c.id) ? '' : '<span class="dk-lock">🔒</span>'}
     </button>`).join('');
-  grid.querySelectorAll('.ms-card').forEach(btn => btn.addEventListener('click', () => {
-    if (btn.dataset.champ !== CHAMP_ID) gotoMode('lobby', btn.dataset.champ);
-    else $('hs-roster').classList.remove('show');
+  dock.querySelectorAll('img[data-portrait]').forEach(img => {
+    const id = img.dataset.portrait;
+    skinPortrait(createChampion, id, null, CHAMPIONS[id].color)
+      .then(url => { if (url) { img.src = url; img.classList.add('ready'); } });
+  });
+  dock.querySelectorAll('.hs-dock-card').forEach(btn => btn.addEventListener('click', () => {
+    if (btn.dataset.champ === CHAMP_ID) openHomeDetail();
+    else switchHomeChamp(btn.dataset.champ);
   }));
+  dock.querySelector('.hs-dock-card.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function openHomeDetail() {
+  $('hs-detail')?.classList.add('show');
 }
 // --- TRANG PHỤC: Gốc + skin của tướng (đã có thì mặc được, chưa có thì hiện cách nhận) ---
 const SKIN_TIER = { 'Thần Thoại': 'mythic', 'Sử Thi': 'epic', 'Hiếm': 'rare' };
@@ -1085,7 +1103,7 @@ function renderHomeSkins() {
   // Skin đang mặc / xem thử có hoạt cảnh riêng: nút xem lại
   if (MY_SKIN?.showcase) {
     box.insertAdjacentHTML('beforeend', '<button class="hs-skin hs-play" id="hs-play">▶ Hoạt cảnh</button>');
-    $('hs-play').addEventListener('click', () => homeStage?.playShowcase());
+    $('hs-play').addEventListener('click', () => { $('hs-detail')?.classList.remove('show'); homeStage?.playShowcase(); });
   }
   box.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.try !== cur) gotoTrySkin(b.dataset.try);
@@ -1397,7 +1415,7 @@ function renderShop() {
 
 if (homeScreen && MODE === 'lobby') {
   const ids = Object.keys(CHAMPIONS);
-  const step = (d) => gotoMode('lobby', ids[(ids.indexOf(CHAMP_ID) + d + ids.length) % ids.length]);
+  const step = (d) => switchHomeChamp(ids[(ids.indexOf(CHAMP_ID) + d + ids.length) % ids.length]);
   checkInDaily(); // nhiệm vụ hằng ngày "Vào game" (+ nhận bù skin quà phòng của đợt 2)
   renderHomeChamp();
   renderHomeSkins();
@@ -1414,10 +1432,9 @@ if (homeScreen && MODE === 'lobby') {
   setText($('hs-ruby-count'), getRuby().toLocaleString('vi-VN'));
   homeScreen.addEventListener('mousedown', (e) => e.stopPropagation());
   homeScreen.addEventListener('pointerdown', (e) => e.stopPropagation());
-  $('hs-prev')?.addEventListener('click', () => step(-1));
-  $('hs-next')?.addEventListener('click', () => step(1));
-  $('hs-all')?.addEventListener('click', () => { renderHomeRoster(); $('hs-roster').classList.add('show'); });
-  $('hs-roster-close')?.addEventListener('click', () => $('hs-roster').classList.remove('show'));
+  renderHomeDock();
+  $('hs-detail-btn')?.addEventListener('click', openHomeDetail);
+  $('hs-detail-close')?.addEventListener('click', () => $('hs-detail').classList.remove('show'));
   $('hs-settings-btn')?.addEventListener('click', () => $('hs-settings').classList.add('show'));
   $('hs-settings-close')?.addEventListener('click', () => $('hs-settings').classList.remove('show'));
   // Tài khoản / Giftcode / Góp ý nằm trong Cài đặt: đóng Cài đặt rồi mới mở bảng của nút đó
@@ -1437,8 +1454,13 @@ if (homeScreen && MODE === 'lobby') {
   $('hs-practice')?.addEventListener('click', () => setHome(false));
   $('lb-home-btn')?.addEventListener('click', (e) => { e.stopPropagation(); setHome(true); });
   window.addEventListener('keydown', (e) => {
+    // Mũi tên trái / phải ở màn hình chính (không mở bảng nào): đổi tướng
+    if (isHome() && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && !document.querySelector('.hs-modal.show, #champ-shop.show, #match-setup.show, #online-setup.show')) {
+      step(e.code === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
     if (!isHome() || e.code !== 'Escape') return;
-    for (const id of ['hs-roster', 'hs-settings', 'hs-account']) $(id)?.classList.remove('show');
+    for (const id of ['hs-detail', 'hs-settings', 'hs-account']) $(id)?.classList.remove('show');
     if ($('hs-profile-modal')?.classList.contains('show')) closeProfile();
     if ($('hs-prison')?.classList.contains('show')) closePrison();
   });

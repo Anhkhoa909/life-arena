@@ -432,7 +432,7 @@
       position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; cursor: grab; touch-action: none;
     }
     #home-screen .hs-stage:active { cursor: grabbing; }
-    .hs-top, .hs-champ, .hs-modes, .hs-foot { z-index: 2; }
+    .hs-top, .hs-champ, .hs-modes, .hs-dock { z-index: 2; }
     body.view-home #home-screen { display: block; }
     /* Ở màn hình chính: ẩn mọi thứ của sảnh luyện tập / trong trận */
     body.view-home #left-column, body.view-home #hud, body.view-home #status-pill,
@@ -447,25 +447,53 @@
     }
     .hs-icon-btn:hover { color: #fff; border-color: rgba(95, 227, 255, 0.6); }
 
-    .hs-champ { position: absolute; left: 40px; top: 50%; transform: translateY(-50%); width: min(340px, 34vw); display: flex; flex-direction: column; gap: 6px; }
+    .hs-champ { position: absolute; left: 40px; top: calc(50% - 40px); transform: translateY(-50%); width: min(340px, 34vw); display: flex; flex-direction: column; gap: 6px; }
     .hs-champ-kicker { font-size: 11px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: #7f8aa3; }
     .hs-champ-name { font-size: 44px; font-weight: 900; letter-spacing: 2px; line-height: 1.05; color: var(--champ-color, #5fe3ff); text-shadow: 0 0 24px color-mix(in srgb, var(--champ-color, #5fe3ff) 45%, transparent); }
     .hs-champ-title { font-size: 16px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #dfe7f5; }
     .hs-champ-role { font-size: 13px; color: #9aa6bf; margin-bottom: 6px; }
-    .hs-champ-skills { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #cfd8ea; }
+    .hs-detail-btn { align-self: flex-start; margin-top: 10px; padding: 10px 14px; background: rgba(10, 14, 24, 0.6); }
+    /* Bảng chi tiết: chiêu thức (tên + mô tả) + trang phục */
+    .hs-detail-panel { width: min(560px, 100%); max-height: calc(100% - 8px); overflow-y: auto; }
+    .hs-champ-skills { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #cfd8ea; }
+    .hs-champ-skills .sk { display: grid; grid-template-columns: 26px 1fr; column-gap: 10px; align-items: baseline; }
     .hs-champ-skills b {
-      display: inline-block; width: 20px; margin-right: 8px; text-align: center;
-      font-size: 11px; color: #0a0c14; background: var(--champ-color, #8fa0bf); border-radius: 2px;
+      grid-row: span 2; display: inline-block; width: 26px; text-align: center; padding: 2px 0;
+      font-size: 12px; color: #0a0c14; background: var(--champ-color, #8fa0bf); border-radius: 3px;
     }
-    .hs-champ-nav { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-    .hs-arrow {
-      width: 42px; height: 42px; font-size: 26px; line-height: 1; color: #eaf7ff; cursor: pointer;
-      background: rgba(10, 14, 24, 0.8); border: 1px solid rgba(95, 227, 255, 0.45); border-radius: 4px;
-    }
-    .hs-arrow:hover { border-color: #9af0ff; background: rgba(23, 52, 79, 0.9); }
-    .hs-champ-nav .btn-ghost { flex: 1; padding: 11px 12px; background: rgba(10, 14, 24, 0.6); }
+    .hs-champ-skills .n { font-weight: 800; color: #fff; }
+    .hs-champ-skills .d { font-size: 12px; color: #9aa6bf; }
 
-    .hs-modes { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); width: min(400px, 38vw); display: flex; flex-direction: column; gap: 12px; }
+    /* Thanh tướng dưới đáy: chân dung 3D từng tướng, tướng đang chọn nhô lên + viền màu tướng */
+    .hs-dock {
+      position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px);
+      display: flex; gap: 6px; padding: 6px 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+      background: rgba(6, 9, 18, 0.78); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px;
+    }
+    .hs-dock::-webkit-scrollbar { display: none; }
+    .hs-dock-card {
+      --champ-color: #5fe3ff;
+      position: relative; flex-shrink: 0; width: 58px; padding: 0; cursor: pointer; overflow: hidden; display: flex; flex-direction: column;
+      font-family: inherit; background: #0c1020; border: 2px solid rgba(255, 255, 255, 0.12); border-radius: 9px;
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .hs-dock-card .dk-art {
+      display: block; aspect-ratio: 1 / 1;
+      background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--champ-color) 40%, #141a2c), #0a0d18 70%);
+    }
+    .hs-dock-card img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; opacity: 0; transition: opacity 0.25s; }
+    .hs-dock-card img.ready { opacity: 1; }
+    .hs-dock-card .dk-name {
+      padding: 2px 3px 3px; font: 700 9px/1.2 'Segoe UI', sans-serif; color: #cfd8ea; text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(0, 0, 0, 0.5);
+    }
+    .hs-dock-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--champ-color) 70%, transparent); }
+    .hs-dock-card.on { border-color: var(--champ-color); box-shadow: 0 0 14px color-mix(in srgb, var(--champ-color) 60%, transparent); }
+    .hs-dock-card.on .dk-name { color: #0a0c14; background: var(--champ-color); }
+    .hs-dock-card.locked img { filter: grayscale(0.7) brightness(0.6); }
+    .hs-dock-card .dk-lock { position: absolute; top: 2px; right: 3px; font-size: 11px; filter: drop-shadow(0 1px 2px #000); }
+
+    .hs-modes { position: absolute; right: 40px; top: calc(50% - 40px); transform: translateY(-50%); width: min(400px, 38vw); display: flex; flex-direction: column; gap: 12px; }
     .hs-mode {
       position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
       padding: 16px 22px; text-align: left; color: #eaf7ff; cursor: pointer; font-family: inherit;
@@ -505,11 +533,8 @@
     /* Cài đặt: Tài khoản / Giftcode / Góp ý */
     .hs-set-links { display: flex; flex-wrap: wrap; gap: 8px; }
 
-    .hs-foot { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 12px; color: #7f8aa3; letter-spacing: 1px; }
-
     .hs-modal { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(4, 7, 14, 0.72); backdrop-filter: blur(3px); z-index: 5; }
     .hs-modal.show { display: flex; }
-    #hs-roster-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; max-height: 60vh; overflow-y: auto; }
     .hs-settings-panel { width: min(480px, 100%); }
     .hs-seg { display: flex; gap: 6px; flex: 1; }
     .hs-seg button {
@@ -614,9 +639,9 @@
 
     /* ===== HOẠT CẢNH SKIN (bệ trưng bày) ===== */
     .hs-skin.hs-play { color: #ffe08a; border-color: rgba(255, 215, 120, 0.6); }
-    #home-screen .hs-top, #home-screen .hs-champ, #home-screen .hs-modes, #home-screen .hs-event, #home-screen .hs-foot { transition: opacity 0.4s; }
+    #home-screen .hs-top, #home-screen .hs-champ, #home-screen .hs-modes, #home-screen .hs-event, #home-screen .hs-dock { transition: opacity 0.4s; }
     #home-screen.showcasing .hs-top, #home-screen.showcasing .hs-champ, #home-screen.showcasing .hs-modes,
-    #home-screen.showcasing .hs-event, #home-screen.showcasing .hs-foot { opacity: 0; pointer-events: none; }
+    #home-screen.showcasing .hs-event, #home-screen.showcasing .hs-dock { opacity: 0; pointer-events: none; }
     body:has(#home-screen.showcasing) #try-bar { opacity: 0; pointer-events: none; }
     .hs-sc-flash { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 45%, #fffdf0, rgba(255, 240, 200, 0.6) 50%, rgba(255, 220, 140, 0) 80%); }
     .hs-sc-flash.on { animation: hsFlash 0.9s ease-out; }
@@ -741,7 +766,18 @@
       .hs-event { padding: 7px 10px; }
       .hs-mode-pair { --slant: 18px; }
       .hs-mode-pair .hs-mode-name, .hs-mode-pair .hs-mode-main .hs-mode-name { font-size: 15px; letter-spacing: 2px; }
-      .hs-event-kicker, .hs-skins-label { display: none; }
+      .hs-event-kicker { display: none; }
+      .hs-dock { bottom: 6px; gap: 4px; padding: 4px 5px; border-radius: 9px; }
+      .hs-dock-card { width: 40px; border-width: 1.5px; border-radius: 7px; }
+      .hs-dock-card .dk-name { display: none; }
+      .hs-dock-card .dk-lock { font-size: 9px; }
+      .hs-champ, .hs-modes { top: calc(50% - 22px); }
+      .hs-detail-btn { margin-top: 4px; padding: 6px 10px; font-size: 11px; }
+      .hs-detail-panel { padding: 12px 16px; gap: 8px; }
+      .hs-detail-panel .ms-kicker { display: none; }
+      .hs-detail-panel .ms-title { font-size: 16px; letter-spacing: 2px; }
+      .hs-detail-panel .hs-champ-skills { gap: 4px; }
+      .hs-detail-panel .ms-actions button { padding: 6px 14px; }
       /* Trang phục: 1 hàng thẻ nhỏ cuộn ngang (vuốt), dừng đúng từng thẻ */
       .hs-skins, .hs-skins:has(.hs-skin-card) {
         flex-wrap: nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
@@ -761,7 +797,7 @@
     /* Điện thoại thấp: bỏ dòng vai trò, thẻ nhỏ hơn nữa để hàng nút không đè khung sự kiện */
     @media (max-height: 400px) {
       .hs-champ .hs-champ-role { display: none; }
-      .hs-champ { gap: 4px; top: calc(50% - 14px); }
+      .hs-champ { gap: 4px; }
       .hs-skin-card { width: 44px; }
       .hsc-name { font-size: 7px; padding: 2px; }
       .hs-event-name { font-size: 13px; }
@@ -860,13 +896,11 @@
       .hs-champ { left: 16px; width: 42vw; }
       .hs-champ-name { font-size: 28px; }
       .hs-champ-title { font-size: 12px; }
-      .hs-champ-skills { display: none; }
       .hs-modes { right: 16px; width: 42vw; gap: 8px; }
       .hs-mode, .hs-mode-main { padding: 10px 14px; }
       .hs-mode-name { font-size: 16px; letter-spacing: 3px; }
       .hs-mode-main .hs-mode-name { font-size: 19px; }
       .hs-mode-desc { display: none; }
-      .hs-foot { display: none; }
     }
 
     /* CHƠI VỚI BẠN: PHÒNG 5 SỐ */
@@ -1732,15 +1766,11 @@
       <div class="hs-champ-title" id="hs-champ-title"></div>
       <div class="hs-champ-role" id="hs-champ-role"></div>
       <div class="hs-champ-lock" id="hs-champ-lock"></div>
-      <div class="hs-champ-skills" id="hs-champ-skills"></div>
-      <div class="hs-skins-label">Trang phục</div>
-      <div class="hs-skins" id="hs-skins"></div>
-      <div class="hs-champ-nav">
-        <button id="hs-prev" class="hs-arrow" title="Tướng trước">‹</button>
-        <button id="hs-all" class="btn-ghost">Tất cả tướng</button>
-        <button id="hs-next" class="hs-arrow" title="Tướng sau">›</button>
-      </div>
+      <button id="hs-detail-btn" class="btn-ghost hs-detail-btn">📜 Chiêu thức & Trang phục</button>
     </div>
+
+    <!-- Thanh tướng dưới đáy: bấm chân dung để đổi tướng (tướng mới đáp xuống bệ) -->
+    <div class="hs-dock" id="hs-dock"></div>
 
     <!-- Các chế độ chơi -->
     <div class="hs-modes">
@@ -1776,7 +1806,6 @@
       </button>
     </div>
 
-    <div class="hs-foot">1 đường · trụ pha lê · lính · bụi cỏ · vàng & đồ · chết 8 mạng là thua</div>
 
 
     <!-- Màn hình sự kiện: bản đồ ngục 7 phòng -->
@@ -1853,15 +1882,17 @@
       </div>
     </div>
 
-    <!-- Bảng tất cả tướng -->
-    <div id="hs-roster" class="hs-modal">
-      <div class="ms-panel">
+    <!-- Chi tiết tướng đang chọn: chiêu thức + trang phục -->
+    <div id="hs-detail" class="hs-modal">
+      <div class="ms-panel hs-detail-panel">
         <div class="ms-head">
-          <div class="ms-kicker">Bộ sưu tập</div>
-          <div class="ms-title">Tất cả tướng</div>
+          <div class="ms-kicker">Tướng đang chọn</div>
+          <div class="ms-title" id="hs-detail-name"></div>
         </div>
-        <div id="hs-roster-grid"></div>
-        <div class="ms-actions"><button id="hs-roster-close" class="btn-ghost">Đóng</button></div>
+        <div class="hs-champ-skills" id="hs-champ-skills"></div>
+        <div class="hs-skins-label">Trang phục</div>
+        <div class="hs-skins" id="hs-skins"></div>
+        <div class="ms-actions"><button id="hs-detail-close" class="btn-ghost">Đóng</button></div>
       </div>
     </div>
 

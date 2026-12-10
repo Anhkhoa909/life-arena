@@ -80,8 +80,24 @@ export class HomeStage {
     const fill = new THREE.PointLight(this.color, 18, 14);
     fill.position.set(0, 1.2, 3);
     this.scene.add(fill);
+    this.fill = fill;
 
     this.buildPlatform();
+
+    // Hoạt cảnh sống động (rẻ máy): máy quay lượn, tướng tự múa chiêu, sóng sáng trên bệ
+    this.camPos = new THREE.Vector3(0, 6.2, 25);
+    this.actTimer = 4.5;     // giây tới lần tự múa chiêu kế tiếp
+    this.act = null;         // { kind, t, hits } đang múa
+    this.flare = 0;          // 0..1: bệ & cột sáng loé lên rồi tắt dần
+    this.enter = 0;          // 0..1: tướng từ trên trời đáp xuống bệ (lần đầu mở)
+    this.entered = false;
+    this.leaving = null;     // { t, cb }: tướng bay vụt lên rời bệ (đổi tướng)
+    this.waves = [];         // vòng sóng sáng lan ra trên mặt bệ
+    // Nền động: sao băng, mây trôi, lính diễu trên sườn núi
+    this.meteors = [];
+    this.meteorTimer = 2;
+    this.minions = [];
+    this.minionTimer = 0.5;
 
     // Tướng đứng giữa bệ
     this.champ = makeChampion(this.scene);
@@ -146,7 +162,61 @@ export class HomeStage {
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.3, 9, 40, 1, true), beamMat);
     this.beam.position.y = 4.9;
     g.add(this.beam);
+    // Mẫu vòng sóng sáng (nhân bản khi tướng tung chiêu / đáp xuống bệ)
+    this.waveGeo = new THREE.RingGeometry(0.85, 1, 64);
     this.scene.add(g);
+  }
+
+  // Vòng sáng lan ra trên mặt bệ
+  spawnWave(strength = 1) {
+    const m = new THREE.Mesh(this.waveGeo, new THREE.MeshBasicMaterial({
+      color: this.color, transparent: true, opacity: 0.9 * strength, side: THREE.DoubleSide,
+      depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = 0.5;
+    this.scene.add(m);
+    this.waves.push({ m, t: 0, s: strength });
+    this.flare = Math.max(this.flare, strength);
+  }
+
+  // Đổi tướng: tướng bay vụt lên khỏi bệ trong cột sáng rồi mới gọi cb (tải tướng mới)
+  leave(cb) {
+    let done = false;
+    const go = () => { if (!done) { done = true; cb(); } };
+    if (!this.running || this.showcase) { go(); return; }
+    this.act = null;
+    this.leaving = { t: 0, cb: go };
+    this.spawnWave(1);
+    setTimeout(go, 700); // phòng khi tab bị ẩn (requestAnimationFrame dừng)
+  }
+
+  // Tướng tự múa: liên hoàn 3 đòn hoặc niệm chiêu (dùng hoạt ảnh sẵn có của tướng)
+  startAct() {
+    const kind = Math.random() < 0.5 ? 'combo' : 'cast';
+    this.act = { kind, t: 0, hits: 0 };
+  }
+
+  updateAct(dt) {
+    const c = this.champ, a = this.act;
+    if (c.castPoseTimer > 0) c.castPoseTimer = Math.max(0, c.castPoseTimer - dt); // ngoài trận không ai đếm lùi hộ
+    if (!a) return;
+    a.t += dt;
+    if (a.kind === 'combo') {
+      // 3 đòn cách nhau 0.3s, đòn cuối mạnh: vòng sáng lan ra
+      while (a.hits < 3 && a.t >= 0.25 + a.hits * 0.3) {
+        a.hits++;
+        c.comboIndex = a.hits;
+        c.isPunching = true;
+        c.punchTimer = 0.22;
+        if (a.hits === 3) this.spawnWave(0.7);
+      }
+      if (a.t > 1.5) this.act = null;
+    } else {
+      if (a.hits === 0 && a.t >= 0.25) { a.hits = 1; c.castPoseTimer = 0.9; }
+      if (a.hits === 1 && a.t >= 0.45) { a.hits = 2; this.spawnWave(1); }
+      if (a.t > 1.6) this.act = null;
+    }
   }
 
   // Skin đang mặc có hoạt cảnh riêng không
@@ -158,6 +228,7 @@ export class HomeStage {
   playShowcase() {
     if (!this.hasShowcase || this.showcase) return false;
     this.yaw = 0;
+    this.act = null;
     this.root.classList.add('showcasing');
     this.showcase = this.champ.skin.showcase({
       scene: this.scene, camera: this.camera, champ: this.champ,
@@ -207,6 +278,7 @@ export class HomeStage {
     this.h = h;
     this.drawStatic();
     this.spawnMotes();
+    this.buildClouds();
     // Bệ trưng bày phủ cả màn hình (nền trong suốt) - tướng đứng giữa, không bị cắt mép
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
@@ -228,6 +300,8 @@ export class HomeStage {
     L.width = W;
     L.height = H;
     const ctx = L.getContext('2d');
+    this.towers = [];
+    this.ridgeMid = null;
     if (this.theme === 'prison') { this.drawPrison(ctx, W, H); this.drawShade(ctx, W, H); return; }
     const rand = seeded(20261127);
     const horizon = H * 0.66;
@@ -304,10 +378,13 @@ export class HomeStage {
       fog.addColorStop(1, `rgba(120, 90, 170, ${0.18 - i * 0.04})`);
       ctx.fillStyle = fog;
       ctx.fillRect(0, ly.base - ly.amp * 0.3, W, ly.amp * 1.4);
-      // 2 trụ pha lê 2 phe trên lớp núi giữa
+      // 2 trụ pha lê 2 phe trên lớp núi giữa (lưu chỗ đứng: pha lê nhấp nháy + lính diễu trên sống núi này)
       if (i === 1) {
         this.drawTower(ctx, W * 0.1, ly.base - ly.amp * 0.2, H * 0.2, '#3fd8ff');
         this.drawTower(ctx, W * 0.9, ly.base - ly.amp * 0.2, H * 0.2, '#ff4d6d');
+        const cy = ly.base - ly.amp * 0.2 - H * 0.2 * 0.95;
+        this.towers = [{ x: W * 0.1, y: cy, h: H * 0.2, rgb: '63, 216, 255' }, { x: W * 0.9, y: cy, h: H * 0.2, rgb: '255, 77, 109' }];
+        this.ridgeMid = pts;
       }
     });
 
@@ -540,10 +617,108 @@ export class HomeStage {
     }));
   }
 
+  // Mây: vẽ sẵn vài đám (khối mờ tím thẫm, mép trên hơi sáng ánh trăng), mỗi khung chỉ dịch ngang
+  buildClouds() {
+    const rand = seeded(3011);
+    const W = this.bg.width, H = this.bg.height;
+    const n = this.quality === 'low' ? 2 : 4;
+    this.clouds = Array.from({ length: n }, (_, i) => {
+      const cw = Math.round(W * (0.22 + rand() * 0.16)), ch = Math.round(cw * 0.32);
+      const cv = document.createElement('canvas');
+      cv.width = cw;
+      cv.height = ch;
+      const c = cv.getContext('2d');
+      c.scale(1, 0.42); // ép dẹt: các cụm tròn thành dải mây ngang
+      const sh = ch / 0.42;
+      for (let k = 0; k < 11; k++) {
+        const x = cw * (0.12 + rand() * 0.76), y = sh * (0.5 + (rand() - 0.5) * 0.18), r = sh * (0.16 + rand() * 0.2);
+        const g = c.createRadialGradient(x, y - r * 0.25, 0, x, y, r);
+        g.addColorStop(0, 'rgba(80, 66, 124, 0.42)');
+        g.addColorStop(0.6, 'rgba(36, 28, 68, 0.3)');
+        g.addColorStop(1, 'rgba(20, 16, 44, 0)');
+        c.fillStyle = g;
+        c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      return { cv, y: H * (0.08 + i * 0.07 + rand() * 0.04), x0: rand(), sp: (0.006 + rand() * 0.008) * (i % 2 ? 1 : 0.7) };
+    });
+  }
+
+  // Sao băng · mây trôi · pha lê 2 trụ nhấp nháy · lính khối diễu từ 2 trụ ra giữa (chỉ giao diện mặc định)
+  drawWorld(ctx, W, H, dt) {
+    const t = this.time;
+    // Mây trôi ngang qua trăng
+    for (const cl of this.clouds ?? []) {
+      const span = W + cl.cv.width;
+      const x = ((cl.x0 * span + t * cl.sp * W) % span) - cl.cv.width;
+      ctx.drawImage(cl.cv, x, cl.y);
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    // Pha lê trên 2 trụ: quầng sáng phập phồng lệch nhịp nhau
+    this.towers.forEach((tw, i) => {
+      const a = 0.18 + 0.16 * Math.sin(t * 1.6 + i * Math.PI);
+      const r = tw.h * 0.45;
+      const g = ctx.createRadialGradient(tw.x, tw.y, 0, tw.x, tw.y, r);
+      g.addColorStop(0, `rgba(${tw.rgb}, ${a})`);
+      g.addColorStop(1, `rgba(${tw.rgb}, 0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(tw.x - r, tw.y - r, r * 2, r * 2);
+    });
+    // Sao băng: vệt sáng chéo, đầu trắng đuôi mờ
+    this.meteorTimer -= dt;
+    if (this.meteorTimer <= 0) {
+      this.meteorTimer = 3 + Math.random() * 5;
+      const dir = Math.random() < 0.5 ? -1 : 1, ang = 0.3 + Math.random() * 0.3;
+      this.meteors.push({ x: W * (0.2 + Math.random() * 0.6), y: H * (0.03 + Math.random() * 0.22), vx: dir * Math.cos(ang), vy: Math.sin(ang), life: 0 });
+    }
+    this.meteors = this.meteors.filter(m => (m.life += dt) < 0.9);
+    for (const m of this.meteors) {
+      const sp = W * 0.75 * m.life, len = W * 0.09;
+      const hx = m.x + m.vx * sp, hy = m.y + m.vy * sp;
+      const a = Math.sin((m.life / 0.9) * Math.PI);
+      const g = ctx.createLinearGradient(hx, hy, hx - m.vx * len, hy - m.vy * len);
+      g.addColorStop(0, `rgba(255, 250, 235, ${a})`);
+      g.addColorStop(1, 'rgba(160, 200, 255, 0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1.6 * this.dpr;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy);
+      ctx.lineTo(hx - m.vx * len, hy - m.vy * len);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // Lính khối: từng tốp 3 con đi từ trụ nhà ra giữa, mờ dần khi tới nơi
+    const pts = this.ridgeMid;
+    if (!pts || this.towers.length < 2) return;
+    this.minionTimer -= dt;
+    if (this.minionTimer <= 0) {
+      this.minionTimer = 7;
+      for (let s = 0; s < 2; s++) for (let k = 0; k < 3; k++) this.minions.push({ side: s, p: -k * 0.022, ph: Math.random() * 6 });
+    }
+    const sz = H * 0.011;
+    const ridgeY = (x) => { const i = Math.max(0, Math.min(pts.length - 2, Math.floor(x / 8))); return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * ((x - pts[i][0]) / (pts[i + 1][0] - pts[i][0] || 1)); };
+    this.minions = this.minions.filter(mn => (mn.p += dt * 0.016) < 0.34);
+    for (const mn of this.minions) {
+      if (mn.p < 0) continue;
+      const tw = this.towers[mn.side];
+      const x = tw.x + (mn.side ? -1 : 1) * mn.p * W;
+      const bob = Math.abs(Math.sin(t * 7 + mn.ph)) * sz * 0.25;
+      const y = ridgeY(x) - bob;
+      const a = Math.min(1, mn.p / 0.03, (0.34 - mn.p) / 0.06);
+      ctx.globalAlpha = Math.max(0, a) * 0.9;
+      ctx.fillStyle = '#06070e';
+      ctx.fillRect(x - sz * 0.45, y - sz * 1.5, sz * 0.9, sz * 1.1); // thân
+      ctx.fillRect(x - sz * 0.35, y - sz * 2.2, sz * 0.7, sz * 0.7); // đầu
+      ctx.fillStyle = `rgb(${tw.rgb})`;
+      ctx.fillRect(x + (mn.side ? -sz * 0.3 : sz * 0.05), y - sz * 2, sz * 0.25, sz * 0.2); // mắt màu phe
+    }
+    ctx.globalAlpha = 1;
+  }
+
   drawFrame(dt) {
     const ctx = this.bgCtx;
     const W = this.bg.width, H = this.bg.height;
     ctx.drawImage(this.staticLayer, 0, 0);
+    if (this.theme !== 'prison') this.drawWorld(ctx, W, H, dt);
     ctx.globalCompositeOperation = 'lighter';
     for (const m of this.motes) {
       m.y -= m.sp * dt;
@@ -574,22 +749,65 @@ export class HomeStage {
       this.last = now;
       this.time += dt;
       this.drawFrame(dt);
-      // Tướng lắc nhẹ qua lại + hít thở (hoạt ảnh đứng yên của tướng)
-      const c = this.champ;
+      const c = this.champ, T = this.time;
+      // Máy quay lượn chậm quanh bệ + đẩy gần / lùi xa (hoạt cảnh skin tự điều khiển máy quay thì nhường)
+      if (!this.showcase) {
+        const ang = Math.sin(T * 0.11) * 0.3, r = 25 + Math.sin(T * 0.07) * 1.8;
+        this.camPos.set(Math.sin(ang) * r, 6.2 + Math.sin(T * 0.09) * 0.5, Math.cos(ang) * r);
+        this.camera.position.lerp(this.camPos, Math.min(1, dt * 2));
+        this.camera.lookAt(0, 3.4, 0);
+      }
+      // Lần đầu mở: tướng rơi từ trên xuống bệ, chạm bệ thì loé sáng
+      let y = 0.45;
+      if (!this.entered) {
+        this.enter = Math.min(1, this.enter + dt / 0.55);
+        y += (1 - this.enter) ** 2 * 9;
+        this.flare = Math.max(this.flare, 0.6 * (1 - this.enter));
+        if (this.enter >= 1) { this.entered = true; this.spawnWave(1); }
+      }
+      // Đổi tướng: bay vụt lên trong cột sáng
+      if (this.leaving) {
+        this.leaving.t += dt;
+        y += this.leaving.t ** 2 * 60;
+        this.flare = 1;
+        if (this.leaving.t > 0.4) { const cb = this.leaving.cb; this.leaving = null; cb(); }
+      }
+      c.group.position.y = y;
+      // Thỉnh thoảng tự múa một chiêu (không múa khi đang kéo xoay / chiếu hoạt cảnh skin)
+      if (!this.act && !this.showcase && !this.dragging && !this.leaving && this.entered) {
+        this.actTimer -= dt;
+        if (this.actTimer <= 0) { this.actTimer = 7 + Math.random() * 4; this.startAct(); }
+      }
+      this.updateAct(dt);
+      // Tướng lắc nhẹ qua lại + hít thở (hoạt ảnh đứng yên của tướng); lúc múa chiêu thì quay mặt về máy quay
       c.animTime += dt;
       c.isMoving = false;
       c.updateAnimations?.(dt);
-      c.root.rotation.y = this.yaw + Math.sin(this.time * 0.5) * 0.35;
+      const face = Math.atan2(this.camera.position.x, this.camera.position.z);
+      this.faceK = THREE.MathUtils.lerp(this.faceK ?? 0, this.act ? 1 : 0, Math.min(1, dt * 6));
+      c.root.rotation.y = this.yaw + THREE.MathUtils.lerp(Math.sin(T * 0.5) * 0.35, face, this.faceK);
       if (this.showcase && this.showcase.update(dt)) {
         this.showcase = null;
         this.root.classList.remove('showcasing');
         this.onShowcaseEnd?.();
       }
-      const pulse = 0.5 + 0.5 * Math.sin(this.time * 2.2);
-      this.ringOuter.material.opacity = 0.65 + 0.3 * pulse;
-      this.halo.material.opacity = 0.12 + 0.1 * pulse;
-      this.ringInner.rotation.z += dt * 0.6;
-      this.beam.material.opacity = 0.18 + 0.1 * pulse;
+      // Vòng sóng sáng lan ra rồi tắt
+      this.waves = this.waves.filter(w => {
+        w.t += dt;
+        const k = w.t / 0.7;
+        if (k >= 1) { this.scene.remove(w.m); w.m.material.dispose(); return false; }
+        w.m.scale.setScalar(1 + k * 5);
+        w.m.material.opacity = (1 - k) * 0.9 * w.s;
+        return true;
+      });
+      this.flare = Math.max(0, this.flare - dt * 1.6);
+      const f = this.flare;
+      const pulse = 0.5 + 0.5 * Math.sin(T * 2.2);
+      this.ringOuter.material.opacity = Math.min(1, 0.65 + 0.3 * pulse + f * 0.4);
+      this.halo.material.opacity = 0.12 + 0.1 * pulse + f * 0.3;
+      this.ringInner.rotation.z += dt * (0.6 + f * 6);
+      this.beam.material.opacity = 0.18 + 0.1 * pulse + f * 0.45;
+      this.fill.intensity = 18 + f * 40;
       this.renderer.render(this.scene, this.camera);
       this.raf = requestAnimationFrame(loop);
     };
