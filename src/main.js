@@ -1218,16 +1218,46 @@ function renderTryBar() {
   };
 }
 
-// --- SỰ KIỆN ĐẠI TIỆC NĂM THIÊN TÀI: banner + 4 sảnh gia tộc quanh chiếc nôi ---
-function renderEventBanner() {
-  const st = loadGala();
+// --- NÚT SỰ KIỆN (màn hình chính) + SẢNH SỰ KIỆN: Thiên Tài (Đại Tiệc, đang hot) & Hợp Tác (Ngục Linh Hồn) ---
+const galaStatus = (st) => {
   const cur = currentHall(st);
-  setText($('hs-event-sub'), cur >= 0
-    ? `Hồi ${cur + 1}/${HALLS.length} · sảnh ${HALLS[cur].house}: ${HALLS[cur].name}${isDanceHour() ? ' · 💃 Giờ Khiêu Vũ' : ''}`
-    : st.done >= HALLS.length ? 'Đại tiệc đã khép lại 🥂' : `Đã xong ${st.done} hồi · hồi ${st.done + 1} sắp mở`);
-  // Chấm đỏ: chưa xem lời mở đầu, hoặc có hồi mới xong chưa xem
-  $('hs-event-dot')?.classList.toggle('show', !st.introSeen || (st.seenDone ?? 0) < st.done);
+  return cur >= 0 ? `Hồi ${cur + 1}/${HALLS.length} · ${HALLS[cur].name}`
+    : st.done >= HALLS.length ? 'Đại tiệc đã khép lại 🥂' : `Xong ${st.done}/${HALLS.length} hồi · hồi ${st.done + 1} sắp mở`;
+};
+const prisonStatus = (st) => allFreed(st) ? 'Đã giải thoát cả 7 vị vua ✓' : `Phòng ${st.freed + 1}/${KINGS.length} · ${KINGS[st.freed].name}`;
+// Chấm đỏ: chưa xem lời mở đầu, hoặc có hồi / phòng mới xong chưa xem
+const galaNew = (st) => !st.introSeen || (st.seenDone ?? 0) < st.done;
+const prisonNew = (st) => !st.introSeen || (st.seenBreaks ?? 0) < st.freed;
+function renderEventBanner() {
+  const g = loadGala(), p = loadEvent();
+  const live = [allFreed(p) ? null : 'Ngục Linh Hồn', 'Đại Tiệc'].filter(Boolean).length;
+  setText($('hs-event-kicker'), `Sự kiện · ${live} đang diễn ra`);
+  setText($('hs-event-sub'), `🎭 ${galaStatus(g)}${isDanceHour() ? ' · 💃 Giờ Khiêu Vũ x2' : ''}`);
+  setText($('hs-event-sub2'), `🤝 Hợp tác: ${prisonStatus(p)}`);
+  $('hs-event-dot')?.classList.toggle('show', galaNew(g) || prisonNew(p));
 }
+function renderEventHub() {
+  const g = loadGala(), p = loadEvent();
+  const gDaily = g.daily.done.length, pDaily = p.daily.done.length;
+  $('ev-gala-lines').innerHTML = `<span>▶ <b>${galaStatus(g)}</b></span>
+    <span>✉ ${g.invites} Thiệp Mời · hằng ngày ${gDaily}/${GALA_DAILY.length}</span>
+    <span>${isDanceHour() ? '💃 <b>Giờ Khiêu Vũ đang diễn ra:</b> Thiệp Mời x2' : `💃 Giờ Khiêu Vũ ${DANCE_HOUR.from}h–${DANCE_HOUR.to}h: Thiệp Mời x2`}</span>`;
+  $('ev-collab-lines').innerHTML = `<span>▶ <b>${prisonStatus(p)}</b></span>
+    <span>✦ ${p.seals} Linh Hồn Ấn · hằng ngày ${pDaily}/${DAILY.length}</span>
+    <span>🛒 Cửa hàng Ngục vẫn mở</span>`;
+  $('ev-gala-dot')?.classList.toggle('show', galaNew(g));
+  $('ev-collab-dot')?.classList.toggle('show', prisonNew(p));
+}
+function openEventHub() {
+  renderEventHub();
+  $('hs-events').classList.add('show');
+}
+function closeEventHub() {
+  $('hs-events').classList.remove('show');
+  renderEventBanner();
+}
+
+// --- SỰ KIỆN ĐẠI TIỆC NĂM THIÊN TÀI: 4 sảnh gia tộc quanh chiếc nôi ---
 let galaSel = 0;
 const hallPos = (i) => {
   const a = -Math.PI / 2 + (i / HALLS.length) * Math.PI * 2; // trên, phải, dưới, trái
@@ -1340,12 +1370,14 @@ function openGala() {
   if (!st.introSeen) $('gl-intro').classList.add('show');
   else playHallReveals();
 }
-function closeGala() {
+// back: Đóng -> quay về sảnh sự kiện (Esc thì đóng hẳn)
+function closeGala(back = false) {
   $('hs-gala').classList.remove('show');
   renderEventBanner();
+  if (back) openEventHub();
 }
 
-// --- SỰ KIỆN NGỤC LINH HỒN (sự kiện cũ, mở từ màn hình Đại Tiệc): bản đồ ngục 7 phòng ---
+// --- SỰ KIỆN NGỤC LINH HỒN (sự kiện hợp tác, mở từ sảnh Sự kiện): bản đồ ngục 7 phòng ---
 let prisonSel = 0;
 function cellPos(i) {
   const a = -Math.PI / 2 + (i / KINGS.length) * Math.PI * 2;
@@ -1492,10 +1524,11 @@ function openPrison() {
   if (!st.introSeen) $('pr-intro').classList.add('show');
   else playChainBreaks();
 }
-function closePrison() {
+function closePrison(back = false) {
   $('hs-prison').classList.remove('show');
   renderEventBanner();
   homeStage?.setTheme(homeTheme(), loadEvent().freed); // xích vừa đứt: ngục sáng thêm
+  if (back) openEventHub();
 }
 
 // --- HỒ SƠ NGƯỜI CHƠI: tên + khung tên + danh hiệu (góc trên trái), đổi giao diện màn hình chính ---
@@ -1625,11 +1658,13 @@ if (homeScreen && MODE === 'lobby') {
   renderHomeChamp();
   renderHomeSkins();
   renderEventBanner();
-  $('hs-event')?.addEventListener('click', openGala);
-  $('gl-close')?.addEventListener('click', closeGala);
-  $('gl-old')?.addEventListener('click', () => { closeGala(); openPrison(); });
+  $('hs-event')?.addEventListener('click', openEventHub);
+  $('ev-close')?.addEventListener('click', closeEventHub);
+  $('ev-gala')?.addEventListener('click', () => { closeEventHub(); openGala(); });
+  $('ev-collab')?.addEventListener('click', () => { closeEventHub(); openPrison(); });
+  $('gl-close')?.addEventListener('click', () => closeGala(true));
   $('gl-intro-go')?.addEventListener('click', () => { markGalaIntroSeen(); $('gl-intro').classList.remove('show'); playHallReveals(); });
-  $('pr-close')?.addEventListener('click', closePrison);
+  $('pr-close')?.addEventListener('click', () => closePrison(true));
   $('pr-tabs')?.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setPrisonTab(b.dataset.tab)));
   renderProfile();
   $('hs-profile')?.addEventListener('click', openProfile);
@@ -1674,6 +1709,7 @@ if (homeScreen && MODE === 'lobby') {
     if ($('hs-profile-modal')?.classList.contains('show')) closeProfile();
     if ($('hs-prison')?.classList.contains('show')) closePrison();
     if ($('hs-gala')?.classList.contains('show')) closeGala();
+    if ($('hs-events')?.classList.contains('show')) closeEventHub();
   });
   setHome(params.get('view') !== 'practice');
 }

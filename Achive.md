@@ -138,5 +138,10 @@
 - Thử Thách **Giao Kèo** `?mode=1v1&gala=1`: `champ.goldMult = 2` cho cả người chơi lẫn khách (Economy.give + vàng theo giây); chết mất nửa vàng đang có (world.onDeath). Người chơi thấy dòng "💰 Giao Kèo: mất X vàng" trong màn hạ gục; khách mất vàng hiện số vàng nổi trên đầu.
 - `test_skills` **865/865** (+6 test), `test_online` 94/94. Edge headless: banner, mất vàng khi chết, bản đồ sảnh 2 mở: ổn.
 
+### 100. Nút Sự kiện + sảnh sự kiện (11/12/2026)
+- Nút ở màn hình chính thành nút **Sự kiện** chung: "Sự kiện · N đang diễn ra", tên sự kiện hot (Đại Tiệc 🔥 HOT), 2 dòng tình hình (hồi Đại Tiệc đang mở / phòng Ngục đang mở). Chấm đỏ khi bên nào có hồi / phòng mới xong chưa xem.
+- Bấm vào: bảng `#hs-events` có 2 thẻ **Thiên Tài** (Đại Tiệc) và **Hợp Tác** (Ngục Linh Hồn, LIFEQUEST × Life Arena), mỗi thẻ hiện tiến độ, tiền sự kiện, nhiệm vụ hằng ngày. Đóng trong từng sự kiện thì về lại bảng này, Esc thì đóng hết. Bỏ nút "⛓ Ngục Linh Hồn" trong màn Đại Tiệc.
+- Edge headless 1600×900 / 844×390: ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.
