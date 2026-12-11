@@ -1,10 +1,10 @@
-# Sự kiện: ĐẠI TIỆC NĂM THIÊN TÀI
+# Sự kiện: ĐẠI TIỆC THIÊN TÀI
 
 *Thiết kế ngày 10/12/2026. Tiền truyện của sự kiện Ngục Linh Hồn.*
 
 ## 1. Cốt truyện
 
-**Thế kỷ XX.** Năm ấy, bốn gia tộc lớn nhất thế giới cùng đón những đứa trẻ thiên tài chào đời. Nhà Leonidas, chủ nhân của mọi cuộc vui, mở **Đại Tiệc Năm Thiên Tài**: bốn đêm dạ tiệc mặt nạ, mỗi đêm diễn ra tại sảnh của một gia tộc. Các nhà thi đấu với nhau để giành vinh dự (chính là các trận đấu trong game).
+**Thế kỷ XX.** Năm ấy, bốn gia tộc lớn nhất thế giới cùng đón những đứa trẻ thiên tài chào đời. Nhà Leonidas, chủ nhân của mọi cuộc vui, mở **Đại Tiệc Thiên Tài**: bốn đêm dạ tiệc mặt nạ, mỗi đêm diễn ra tại sảnh của một gia tộc. Các nhà thi đấu với nhau để giành vinh dự (chính là các trận đấu trong game).
 
 Trong bóng tối của những chiếc mặt nạ, có một vị khách **không ai mời**.
 
@@ -96,7 +96,7 @@ Dựng trên khung của sự kiện Ngục: phòng, nhiệm vụ, thử thách,
 - Thua: vẫn nhận 1 ✉, đấu lại thoải mái.
 - **Quà khi thắng:**
   - **Tướng mới Kirra · Liệp Quỷ Sư** (xem mục 3b).
-  - Danh hiệu **"Khách Quý Năm Thiên Tài"**.
+  - Danh hiệu **"Khách Quý Đại Tiệc"**.
 
 ### 3b. Tướng mới: KIRRA · Liệp Quỷ Sư
 Đấu sĩ săn đuổi, dùng roi xích ngọc lục bảo, có **báo đen Sable** luôn đi cạnh (khác Fera, thú của Fera chỉ hiện lúc tung chiêu).

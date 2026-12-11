@@ -101,7 +101,7 @@ const TRIAL_ROOM = MODE === 'match' && !IS_2V2 && params.has('trial') && TRIALS[
   ? Number(params.get('trial')) : null;
 if (TRIAL_ROOM !== null) DIFF_ID = 'hard';
 let trialRules = null;
-// THỬ THÁCH GIA TỘC (sự kiện Đại Tiệc Năm Thiên Tài): ?mode=1v1&gala=<sảnh 0..3>
+// THỬ THÁCH GIA TỘC (sự kiện Đại Tiệc Thiên Tài): ?mode=1v1&gala=<sảnh 0..3>
 const GALA_HALL = MODE === 'match' && !IS_2V2 && TRIAL_ROOM === null && params.has('gala') && galaTrialOpen(loadGala(), Number(params.get('gala')))
   ? Number(params.get('gala')) : null;
 if (GALA_HALL !== null) DIFF_ID = 'hard';
@@ -1268,7 +1268,7 @@ function closeEventHub() {
   renderEventBanner();
 }
 
-// --- SỰ KIỆN ĐẠI TIỆC NĂM THIÊN TÀI: 4 sảnh gia tộc quanh chiếc nôi ---
+// --- SỰ KIỆN ĐẠI TIỆC THIÊN TÀI: 4 sảnh gia tộc quanh chiếc nôi ---
 let galaSel = 0;
 const hallPos = (i) => {
   const a = -Math.PI / 2 + (i / HALLS.length) * Math.PI * 2; // trên, phải, dưới, trái
@@ -1304,7 +1304,7 @@ function renderGala(fresh = new Set()) {
     return `<div class="pr-m${done ? ' done' : ''}"><div class="pr-m-top"><span>${done ? '✓ ' : ''}${d.text}</span><span>${n}/${d.target} · +${d.invites * (dance && !done ? 2 : 1)} ✉</span></div>
       <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / d.target) * 100}%"></div></div></div>`;
   }).join('');
-  $('gl-final').innerHTML = `🎭 <b>Trận cuối: Vị Khách Không Mời</b> mở khi xong cả ${HALLS.length} hồi. Thắng sẽ nhận <b>tướng mới Kirra · Liệp Quỷ Sư</b> và danh hiệu <b>Khách Quý Năm Thiên Tài</b>.
+  $('gl-final').innerHTML = `🎭 <b>Trận cuối: Vị Khách Không Mời</b> mở khi xong cả ${HALLS.length} hồi. Thắng sẽ nhận <b>tướng mới Kirra · Liệp Quỷ Sư</b> và danh hiệu <b>Khách Quý Đại Tiệc</b>.
     <div class="pr-d-note" style="margin:6px 0 0">Sau đại tiệc: <b>Hai Mươi Năm Sau</b>, chọn 1 skin thiên tài đã lớn (Ivra · Mirou · Kaelo). Phiên Đấu Giá tiêu Thiệp Mời sẽ mở ở đợt sau.</div>`;
 }
 function renderGalaDetail(st) {
@@ -1876,7 +1876,7 @@ function endMatch() {
       champDamage: Math.round(matchStats.champDamage), towers: matchStats.towers, items: character.items?.length ?? 0
     });
     if (TRIAL_ROOM !== null) ev.rewards.unshift(...completeTrial(TRIAL_ROOM, win)); // Thử Thách Vua
-    // Sự kiện Đại Tiệc Năm Thiên Tài (chạy song song với Ngục Linh Hồn)
+    // Sự kiện Đại Tiệc Thiên Tài (chạy song song với Ngục Linh Hồn)
     gala = recordGalaMatch({
       win, online: VS_PLAYER, diff: DIFF_ID, champ: CHAMP_ID,
       kills: match.deaths[OPP] || 0, deaths: match.deaths[ME] || 0,
@@ -1908,7 +1908,7 @@ function endMatch() {
           ? `<div class="ge-line ge-big">🎭 Thắng Thử Thách Gia Tộc "${r.trial}"!</div>`
           : `<div class="ge-line">🎭 Thử Thách Gia Tộc chưa thành · an ủi <b>+${r.invites} Thiệp Mời</b></div>`);
       }
-      galaHtml = `<div class="ge-title ge-gala">Sự kiện · Đại Tiệc Năm Thiên Tài</div>${gl.join('')}`;
+      galaHtml = `<div class="ge-title ge-gala">Sự kiện · Đại Tiệc Thiên Tài</div>${gl.join('')}`;
     }
     if (evBox && galaHtml) { evBox.innerHTML = galaHtml; evBox.classList.add('show'); }
     if (evBox && ev && (ev.progressed.length || ev.rewards.length)) {

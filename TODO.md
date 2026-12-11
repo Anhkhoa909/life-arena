@@ -10,7 +10,7 @@
 - [ ] Tên thật 7 vị vua (sự kiện Ngục Linh Hồn).
 - [ ] Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.
 
-## Sự kiện Đại Tiệc Năm Thiên Tài (thiết kế: [docs/su-kien-dai-tiec-nam-thien-tai.md](docs/su-kien-dai-tiec-nam-thien-tai.md))
+## Sự kiện Đại Tiệc Thiên Tài (thiết kế: [docs/su-kien-dai-tiec-nam-thien-tai.md](docs/su-kien-dai-tiec-nam-thien-tai.md))
 - [ ] Hồi 3–4: tăng `OPEN_HALLS` trong `galaEvent.js` + luật Đấu Danh Dự / Đêm Săn (Hồi 1 xong 10/12, Hồi 2 Giao Kèo xong 11/12).
 - [ ] Chơi thử Giao Kèo: vàng x2 cả hai bên, có làm trận quá nhanh / bot Khó quá mạnh không.
 - [ ] Skin quà sảnh: Ca Sĩ Leonidas (Venya, id `archer-leonidas`), Vệ Sĩ Sòng Bài (Fogo, `flame-abihinho`), Cận Vệ Oriaris (Terro, `brawler-oriaris`), Vệ Sĩ Báo Đen (Axo, `axolotl-venkai`). Thêm vào skins.js là người đã qua sảnh tự nhận bù.

@@ -4063,7 +4063,7 @@ const { BELL_SKILLS: BL, BELL_STATS: BLS, ARMOR_BUFF, CHAMP_SHOP, BOT_CHAMPION_P
   }
 }
 
-console.log('\n[Sự kiện] Đại Tiệc Năm Thiên Tài: sảnh, nhiệm vụ, Thử Thách Gia Tộc, Thiệp Mời');
+console.log('\n[Sự kiện] Đại Tiệc Thiên Tài: sảnh, nhiệm vụ, Thử Thách Gia Tộc, Thiệp Mời');
 {
   const store = new Map();
   const prevLS = globalThis.localStorage;

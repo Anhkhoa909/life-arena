@@ -143,5 +143,8 @@
 - Bấm vào: màn hình Sự kiện `#hs-events` **toàn màn hình, tỉ lệ 2:8**. Cột trái: ô **Thiên Tài** (Đại Tiệc, mặc định) và ô **Hợp Tác** (Ngục Linh Hồn, LIFEQUEST × Life Arena), mỗi ô hiện tiến độ, tiền sự kiện, nhiệm vụ hằng ngày, chấm đỏ; nút "Về sảnh" ở đáy. Khung phải: bảng sự kiện đang chọn (`#hs-gala` / `#hs-prison` nằm trong `.ev-stage`), bấm ô bên trái là đổi ngay. Bỏ nút Đóng riêng trong từng sự kiện và nút "⛓ Ngục Linh Hồn" trong màn Đại Tiệc; Esc đóng hết.
 - Edge headless 1600×900 / 844×390: ổn.
 
+### 101. Đổi tên sự kiện thành "Đại Tiệc Thiên Tài" (11/12/2026)
+- "Đại Tiệc Năm Thiên Tài" dễ bị đọc thành "5 thiên tài" (năm = số 5) trong khi chỉ có 4. Đổi mọi chữ người chơi thấy + tài liệu; danh hiệu "Khách Quý Năm Thiên Tài" -> "Khách Quý Đại Tiệc". Tên file tài liệu giữ nguyên.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

@@ -2,7 +2,7 @@ import { addRuby } from './wallet.js';
 import { grantSkin, SKINS } from './skins.js';
 
 // ========================================================
-// SỰ KIỆN ĐẠI TIỆC NĂM THIÊN TÀI (thiết kế: docs/su-kien-dai-tiec-nam-thien-tai.md, 10/12/2026)
+// SỰ KIỆN ĐẠI TIỆC THIÊN TÀI (thiết kế: docs/su-kien-dai-tiec-nam-thien-tai.md, 10/12/2026)
 // Thế kỷ XX, nhà Leonidas mở 4 đêm dạ tiệc mặt nạ mừng các thiên tài mới sinh của 4 gia tộc.
 // 4 sảnh = 4 hồi, mở lần lượt: mỗi sảnh 3 nhiệm vụ + 1 Thử Thách Gia Tộc, xong cả 3 nhiệm vụ
 // (hoặc thắng Thử Thách) thì qua hồi. Tiền sự kiện: Thiệp Mời Vàng (✉).
