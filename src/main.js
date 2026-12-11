@@ -111,6 +111,8 @@ const GALA_RULE = GALA_HALL !== null ? GALA_TRIALS[GALA_HALL] : null;
 const GALA_DEATHS = GALA_RULE?.deaths ?? GALA_TRIAL.deathsToLose; // Đấu Danh Dự: 3 mạng
 const NO_MINIONS = GALA_RULE?.rule === 'honor'; // Đấu Danh Dự: không có lính
 const GALA_NIGHT = GALA_RULE?.rule === 'night'; // Đêm Săn: chỉ thấy địch trong 13m (dùng chung luật Đêm Đen)
+// Bản đồ Sảnh Khiêu Vũ (map.js theme 'ballroom'): trận Thử Thách Gia Tộc của Đại Tiệc; ?map=ballroom để thử ở trận khác
+const MAP_THEME = GALA_HALL !== null || params.get('map') === 'ballroom' ? 'ballroom' : null;
 // Thoát HTML cho chữ người chơi tự đặt (tên hiện cho đối thủ)
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 if (!BOT_DIFFICULTY[DIFF_ID]) DIFF_ID = DEFAULT_BOT_DIFFICULTY;
@@ -244,7 +246,7 @@ let guestSync = null;  // chơi qua mạng: mình là khách
 
 if (IS_ONLINE) {
   // TRẬN VỚI BẠN: chủ phòng phe Xanh, khách phe Đỏ (camera khách xoay ngược nên vẫn thấy nhà mình ở dưới)
-  map = new LaneMap(scene);
+  map = new LaneMap(scene, { theme: MAP_THEME });
   let OPP_ID = params.get('opp');
   if (!CHAMPIONS[OPP_ID]) OPP_ID = 'brawler';
   const myTeam = IS_GUEST ? 'red' : 'blue';
@@ -309,7 +311,7 @@ if (IS_ONLINE) {
 } else if (IS_2V2) {
   // TRẬN 2v2: bạn + bot đồng đội phe Xanh, 2 bot phe Đỏ. 3 bot là 3 tướng khác nhau, khác tướng của bạn.
   // Ép tướng bot: ?ally=frost&bots=mage,tyrant
-  map = new LaneMap(scene);
+  map = new LaneMap(scene, { theme: MAP_THEME });
   const spawnAt = (team, side) => new THREE.Vector3(side * 3, 0, team === 'blue' ? MAP.spawnZ : -MAP.spawnZ);
   character = world.add(createChampion(CHAMP_ID, { team: 'blue', name: 'Bạn', spawnPoint: spawnAt('blue', -1), skin: MY_SKIN }));
   healthPacks = new HealthPackManager(scene, world);
@@ -338,7 +340,7 @@ if (IS_ONLINE) {
   spawner = new MinionSpawner(scene, world);
 } else if (IS_MATCH) {
   // TRẬN 1v1: người chơi phe Xanh (dưới), Bot phe Đỏ (trên)
-  map = new LaneMap(scene);
+  map = new LaneMap(scene, { theme: MAP_THEME });
   character = world.add(createChampion(CHAMP_ID, {
     team: 'blue', name: 'Bạn', spawnPoint: new THREE.Vector3(0, 0, MAP.spawnZ), skin: MY_SKIN
   }));

@@ -201,15 +201,69 @@ const WATER_FRAG = /* glsl */`
   }
 `;
 
+// Sàn bàn cờ đá cẩm thạch đen / trắng ngà (Sảnh Khiêu Vũ): 8x8 ô, vân đá mảnh, mạch vàng mờ
+function createMarbleCheckTexture(rand) {
+  const size = 512, n = 8, t = size / n;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const ctx = cv.getContext('2d');
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const dark = (i + j) % 2 === 1;
+    ctx.fillStyle = dark ? '#17151b' : '#ece4d4';
+    ctx.fillRect(i * t, j * t, t, t);
+    // Vân đá: vài nét cong mảnh
+    ctx.strokeStyle = dark ? 'rgba(120,110,140,0.22)' : 'rgba(150,130,110,0.28)';
+    ctx.lineWidth = 1 + rand();
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath();
+      ctx.moveTo(i * t + rand() * t, j * t);
+      ctx.bezierCurveTo(i * t + rand() * t, j * t + t * 0.35, i * t + rand() * t, j * t + t * 0.65, i * t + rand() * t, j * t + t);
+      ctx.stroke();
+    }
+  }
+  // Mạch vàng mờ giữa các ô
+  ctx.strokeStyle = 'rgba(200,160,70,0.55)';
+  ctx.lineWidth = 2;
+  for (let k = 0; k <= n; k++) {
+    ctx.beginPath(); ctx.moveTo(k * t, 0); ctx.lineTo(k * t, size); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, k * t); ctx.lineTo(size, k * t); ctx.stroke();
+  }
+  return cv;
+}
+
+// Thảm đỏ rượu hoa văn thoi vàng mờ (nền bên ngoài đường, Sảnh Khiêu Vũ)
+function createCarpetTexture() {
+  const size = 256;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#3a0c18';
+  ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = 'rgba(214,170,80,0.22)';
+  ctx.lineWidth = 3;
+  const h = size / 2;
+  for (const [cx, cy] of [[h, h], [0, 0], [size, 0], [0, size], [size, size]]) {
+    ctx.beginPath(); ctx.moveTo(cx, cy - h * 0.7); ctx.lineTo(cx + h * 0.7, cy); ctx.lineTo(cx, cy + h * 0.7); ctx.lineTo(cx - h * 0.7, cy); ctx.closePath(); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(214,170,80,0.3)';
+  ctx.fillRect(h - 6, h - 6, 12, 12);
+  return cv;
+}
+
 export class LaneMap {
-  constructor(scene) {
+  // opts.theme: null = thung lũng đá (mặc định) · 'ballroom' = Sảnh Khiêu Vũ (sự kiện Đại Tiệc).
+  // Chủ đề chỉ đổi phần nhìn; hình đường, bụi núp, trụ... giữ nguyên (không đổi luật chơi).
+  constructor(scene, opts = {}) {
     this.scene = scene;
+    this.theme = opts.theme ?? null;
     this.bushMeshes = [];
     this.flames = [];
     this.time = 0;
     this.rand = seededRandom(20261128);
     this.build();
   }
+
+  get ballroom() { return this.theme === 'ballroom'; }
 
   // Đường viền vùng đi được (cạnh phải, từ +Z xuống -Z); cạnh trái là đối xứng
   outlineRight() {
@@ -248,6 +302,17 @@ export class LaneMap {
 
   build() {
     this.buildAtmosphere();
+    if (this.ballroom) {
+      this.buildCarpet();
+      this.buildMarbleFloor();
+      this.buildDanceInlay();
+      this.buildPalaceWalls();
+      this.buildBases();
+      this.buildTorches();
+      this.buildBanquet();
+      MAP.bushes.forEach((b) => this.buildCurtain(b));
+      return;
+    }
     this.buildGround();
     this.buildLaneFloor();
     this.buildRiver();
@@ -261,14 +326,15 @@ export class LaneMap {
   // ---------- 1. Bầu trời, sương, ánh sáng ----------
   buildAtmosphere() {
     const scene = this.scene;
-    scene.background = new THREE.Color(0x1a2433);
-    scene.fog = new THREE.FogExp2(0x1a2433, 0.0065);
+    const B = this.ballroom; // Sảnh Khiêu Vũ: tối đỏ rượu, đèn chùm vàng ấm, ánh hồng phụ
+    scene.background = new THREE.Color(B ? 0x14070d : 0x1a2433);
+    scene.fog = new THREE.FogExp2(B ? 0x14070d : 0x1a2433, 0.0065);
 
-    scene.add(new THREE.HemisphereLight(0xa8c8ff, 0x3a3024, 0.95));
+    scene.add(new THREE.HemisphereLight(B ? 0xffe2c4 : 0xa8c8ff, B ? 0x2a0a12 : 0x3a3024, 0.95));
     scene.add(new THREE.AmbientLight(0xffffff, 0.22));
 
     // Mặt trời chiều ấm, đi theo người chơi để bóng đổ luôn sắc nét quanh khu vực đang đánh
-    this.sun = new THREE.DirectionalLight(0xffe0b5, 2.3);
+    this.sun = new THREE.DirectionalLight(B ? 0xffd9a0 : 0xffe0b5, 2.3);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.camera.near = 10;
@@ -284,7 +350,7 @@ export class LaneMap {
     scene.add(this.sun.target);
 
     // Ánh sáng phụ xanh lạnh từ phía ngược lại -> khối có chiều sâu
-    const fill = new THREE.DirectionalLight(0x6f9cff, 0.45);
+    const fill = new THREE.DirectionalLight(B ? 0xff7aa8 : 0x6f9cff, 0.45);
     fill.position.set(-40, 30, -40);
     scene.add(fill);
   }
@@ -550,8 +616,11 @@ export class LaneMap {
 
   // ---------- 7. Đuốc màu phe dọc vách ----------
   buildTorches() {
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x2b241c, roughness: 0.9 });
-    const bowlMat = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.6, metalness: 0.4 });
+    // Sảnh Khiêu Vũ: chân nến vàng (lửa vẫn màu phe để dễ nhận nửa sân)
+    const postMat = this.ballroom ? new THREE.MeshStandardMaterial({ color: 0xe0b24e, roughness: 0.45, metalness: 0.25, emissive: 0x4a3000 })
+      : new THREE.MeshStandardMaterial({ color: 0x2b241c, roughness: 0.9 });
+    const bowlMat = this.ballroom ? new THREE.MeshStandardMaterial({ color: 0xf0c868, roughness: 0.4, metalness: 0.25, emissive: 0x4a3000 })
+      : new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.6, metalness: 0.4 });
     const postGeo = new THREE.CylinderGeometry(0.16, 0.22, 2.4, 6);
     const bowlGeo = new THREE.CylinderGeometry(0.45, 0.25, 0.35, 8);
     const flameGeo = new THREE.ConeGeometry(0.32, 1.0, 7);
@@ -725,6 +794,202 @@ export class LaneMap {
     group.add(shrubs);
 
     this.bushMeshes.push({ group, blades, mats, time: r() * 10 });
+  }
+
+  // ================= SẢNH KHIÊU VŨ (theme 'ballroom', sự kiện Đại Tiệc Thiên Tài) =================
+  // Cùng hình đường với bản đồ thường: sàn bàn cờ cẩm thạch, tường cung điện cột trắng viền vàng, rèm nhung đỏ (thay bụi cỏ),
+  // vòng khảm vàng giữa sân (4 viên ngọc 4 gia tộc), bàn tiệc phủ khăn trắng bên ngoài. Chỉ trang trí, không có hiệu ứng.
+
+  laneShape() {
+    const right = this.outlineRight();
+    const shape = new THREE.Shape();
+    right.forEach(([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)));
+    [...right].reverse().forEach(([x, z]) => shape.lineTo(-x, -z));
+    shape.closePath();
+    return shape;
+  }
+
+  buildCarpet() {
+    const tex = canvasTexture(createCarpetTexture(), 500 / 8);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.03;
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+  }
+
+  buildMarbleFloor() {
+    const tex = canvasTexture(createMarbleCheckTexture(this.rand));
+    tex.repeat.set(1 / 20, 1 / 20);           // UV = mét -> 1 ảnh 8x8 ô phủ 20m (ô 2.5m)
+    const floor = new THREE.Mesh(new THREE.ShapeGeometry(this.laneShape()),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.32, metalness: 0.12 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+
+    // Viền vàng chạy sát chân tường
+    const trimMat = new THREE.MeshBasicMaterial({ color: 0xd8ac4a, transparent: true, opacity: 0.85, depthWrite: false });
+    for (const seg of this.wallSegments()) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.4, seg.len + 0.4), trimMat);
+      strip.rotation.x = -Math.PI / 2;
+      const holder = new THREE.Group();
+      holder.rotation.y = seg.angle;
+      holder.position.set(seg.mx - seg.nx * 0.9, 0.014, seg.mz - seg.nz * 0.9);
+      holder.add(strip);
+      this.scene.add(holder);
+    }
+    // Vạch màu phe trước mỗi trụ (giống bản đồ thường)
+    for (const [team, sign] of [['blue', 1], ['red', -1]]) {
+      const band = new THREE.Mesh(new THREE.PlaneGeometry(MAP.halfWidth * 2, 0.5),
+        new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x3d8bff : 0xff4060, transparent: true, opacity: 0.4, depthWrite: false }));
+      band.rotation.x = -Math.PI / 2;
+      band.position.set(0, 0.016, sign * (MAP.diamondEnd + 0.5));
+      this.scene.add(band);
+    }
+    // Vũng sáng vàng ấm như đèn chùm rọi xuống dọc sân (giả ánh sáng, rẻ)
+    const poolMat = new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending });
+    for (const [x, z, r] of [[0, 0, 16], [-24, 0, 9], [24, 0, 9], [0, 24, 10], [0, -24, 10], [0, 60, 9], [0, -60, 9]]) {
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(r, 40), poolMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(x, 0.012, z);
+      this.scene.add(pool);
+    }
+  }
+
+  // Vòng khảm vàng giữa sân: 2 vòng + 8 tia + 4 viên ngọc màu 4 gia tộc (Leonidas, Abihinho, Oriaris, Venkai)
+  buildDanceInlay() {
+    const gold = new THREE.MeshBasicMaterial({ color: 0xe0b24e, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+    const add = (geo, mat, y, rotZ = 0, x = 0, z = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.rotation.set(-Math.PI / 2, 0, rotZ);
+      m.position.set(x, y, z);
+      this.scene.add(m);
+      return m;
+    };
+    add(new THREE.CircleGeometry(6, 64), new THREE.MeshBasicMaterial({ color: 0x5a0e26, transparent: true, opacity: 0.55, depthWrite: false }), 0.018);
+    add(new THREE.RingGeometry(10.6, 11.0, 96), gold, 0.022);
+    add(new THREE.RingGeometry(6.0, 6.3, 80), gold, 0.022);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const len = i % 2 ? 3.2 : 4.3;
+      add(new THREE.PlaneGeometry(0.22, len), gold, 0.021, -a, Math.sin(a) * (6.3 + len / 2), Math.cos(a) * (6.3 + len / 2));
+    }
+    const HOUSES = [0xff6b8a, 0xffd76a, 0xe8b04a, 0x3fd49a];
+    HOUSES.forEach((c, i) => {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      add(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false }), 0.024, Math.PI / 4, Math.sin(a) * 8.6, Math.cos(a) * 8.6);
+    });
+    add(new THREE.PlaneGeometry(1.6, 1.6), gold, 0.024, Math.PI / 4);
+  }
+
+  // Tường cung điện: tường kem chân gỗ sẫm, nẹp vàng trên đỉnh, cột trắng đầu vàng, rèm nhung đỏ giữa các cột
+  buildPalaceWalls() {
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6d9c0, roughness: 0.85 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x3a1e12, roughness: 0.7 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe8bc58, roughness: 0.45, metalness: 0.25, emissive: 0x5a3c08 }); // ít kim loại: không có ánh phản chiếu thì kim loại ra nâu
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xf4ecdc, roughness: 0.5 });
+    const drapeMat = new THREE.MeshStandardMaterial({ color: 0x7a0f24, roughness: 0.85 });
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    const pillarGeo = new THREE.CylinderGeometry(0.7, 0.8, 1, 10);
+    const pillars = [], caps = [], drapes = [];
+    const q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (const seg of this.wallSegments(true)) {
+      q.setFromEuler(e.set(0, seg.angle, 0));
+      const at = (off, y) => new THREE.Vector3(seg.mx + seg.nx * off, y, seg.mz + seg.nz * off);
+      for (const [mat, thick, h, y, off] of [[wallMat, 1.2, 5, 2.5, 0.7], [woodMat, 1.3, 0.6, 0.3, 0.68], [goldMat, 1.45, 0.3, 5.1, 0.7]]) {
+        const m = new THREE.Mesh(box, mat);
+        m.scale.set(thick, h, seg.len + 1.2);
+        m.position.copy(at(off, y));
+        m.quaternion.copy(q);
+        m.castShadow = mat === wallMat;
+        m.receiveShadow = true;
+        this.scene.add(m);
+      }
+      // Cột mỗi ~7m dọc tường, rèm đỏ xen giữa (mặt trong, hướng vào sân)
+      const n = Math.max(1, Math.round(seg.len / 7));
+      const tx = (seg.x2 - seg.x1) / seg.len, tz = (seg.z2 - seg.z1) / seg.len;
+      for (let k = 0; k <= n; k++) {
+        const s = (k / n - 0.5) * seg.len;
+        const px = seg.mx + tx * s + seg.nx * 0.2, pz = seg.mz + tz * s + seg.nz * 0.2;
+        pillars.push(new THREE.Matrix4().compose(new THREE.Vector3(px, 3, pz), q, new THREE.Vector3(1, 6, 1)));
+        caps.push(new THREE.Matrix4().compose(new THREE.Vector3(px, 6.2, pz), q, new THREE.Vector3(1.9, 0.45, 1.9)));
+        caps.push(new THREE.Matrix4().compose(new THREE.Vector3(px, 0.25, pz), q, new THREE.Vector3(1.8, 0.5, 1.8)));
+        if (k < n && k % 2 === 0) {
+          const ds = s + seg.len / n / 2;
+          drapes.push(new THREE.Matrix4().compose(new THREE.Vector3(seg.mx + tx * ds + seg.nx * 0.05, 2.7, seg.mz + tz * ds + seg.nz * 0.05), q, new THREE.Vector3(0.18, 4.4, Math.min(3.4, seg.len / n - 1.8))));
+        }
+      }
+    }
+    for (const [geo, mat, list] of [[pillarGeo, pillarMat, pillars], [box, goldMat, caps], [box, drapeMat, drapes]]) {
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((m, i) => im.setMatrixAt(i, m));
+      im.castShadow = true;
+      this.scene.add(im);
+    }
+  }
+
+  // Bàn tiệc tròn phủ khăn trắng + nến vàng, rải bên ngoài tường (chỉ để nhìn)
+  buildBanquet() {
+    const r = this.rand;
+    const spots = [];
+    for (let guard = 0; spots.length < 44 && guard < 4000; guard++) {
+      const z = (r() - 0.5) * 200;
+      const x = (r() < 0.5 ? -1 : 1) * (laneHalfWidthAt(z) + 6 + r() * 14);
+      if (Math.abs(z) > MAP.halfLength) continue;
+      if (spots.some(s => (s.x - x) ** 2 + (s.z - z) ** 2 < 25)) continue;
+      spots.push({ x, z });
+    }
+    const cloth = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.7, 1.9, 1.1, 14), new THREE.MeshStandardMaterial({ color: 0xf6f0e6, roughness: 0.8 }), spots.length);
+    const candle = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 6), new THREE.MeshStandardMaterial({ color: 0xe8bc58, metalness: 0.25, roughness: 0.45, emissive: 0x5a3c08 }), spots.length);
+    const flame = new THREE.InstancedMesh(new THREE.ConeGeometry(0.14, 0.35, 6), new THREE.MeshBasicMaterial({ color: 0xffd27a }), spots.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
+    spots.forEach((t, i) => {
+      cloth.setMatrixAt(i, m.compose(p.set(t.x, 0.55, t.z), q, s));
+      candle.setMatrixAt(i, m.compose(p.set(t.x, 1.45, t.z), q, s));
+      flame.setMatrixAt(i, m.compose(p.set(t.x, 1.97, t.z), q, s));
+    });
+    cloth.castShadow = true;
+    this.scene.add(cloth, candle, flame);
+  }
+
+  // Rèm nhung đỏ (thay bụi cỏ, núp được như cũ): các lớp rèm xếp nếp, thanh treo vàng
+  buildCurtain(b) {
+    const group = new THREE.Group();
+    group.position.set(b.x, 0, b.z);
+    this.scene.add(group);
+    const r = this.rand;
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.d), new THREE.MeshStandardMaterial({ color: 0x2a0610, roughness: 1 }));
+    patch.rotation.x = -Math.PI / 2;
+    patch.position.y = 0.022;
+    group.add(patch);
+
+    const foldMat = new THREE.MeshStandardMaterial({ roughness: 0.85, transparent: true, opacity: 1 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xe8bc58, metalness: 0.25, roughness: 0.45, emissive: 0x5a3c08, transparent: true, opacity: 1 });
+    const foldGeo = new THREE.BoxGeometry(0.42, 3.0, 0.34);
+    foldGeo.translate(0, 1.5, 0);
+    const rows = Math.max(2, Math.round(b.d / 1.5)), cols = Math.max(3, Math.round(b.w / 0.46));
+    const folds = new THREE.InstancedMesh(foldGeo, foldMat, rows * cols);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
+    const color = new THREE.Color();
+    let i = 0;
+    for (let row = 0; row < rows; row++) {
+      const z = (rows === 1 ? 0 : row / (rows - 1) - 0.5) * b.d * 0.82;
+      for (let col = 0; col < cols; col++) {
+        const x = (col / (cols - 1) - 0.5) * b.w * 0.92;
+        p.set(x, 0, z + Math.sin(col * 1.7 + row) * 0.12);
+        q.setFromEuler(e.set(0, (r() - 0.5) * 0.5, 0));
+        s.set(1, 0.85 + r() * 0.2, 1);
+        folds.setMatrixAt(i, m.compose(p, q, s));
+        folds.setColorAt(i, color.setHSL(0.975, 0.62, 0.17 + (col % 2) * 0.06 + r() * 0.04));
+        i++;
+      }
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.96, 0.14, 0.14), railMat);
+      rail.position.set(0, 3.1, z);
+      group.add(rail);
+    }
+    folds.castShadow = true;
+    group.add(folds);
+    this.bushMeshes.push({ group, blades: folds, mats: [foldMat, railMat], time: r() * 10 });
   }
 
   // playerPos: để đèn đi theo; playerBush: bụi người chơi đang đứng (làm cỏ trong suốt bớt)

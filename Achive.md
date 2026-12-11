@@ -191,5 +191,10 @@
 - Hệ quả: Bạo Quân C (chậm 35% + khoá lướt) ở 4m bot Khó chạy không thoát nữa -> test chỉ kiểm "không né thì trúng"; ghi TODO chơi thử.
 - `test_skills` 879/879, `test_online` 94/94.
 
+### 110. Bản đồ sự kiện "Sảnh Khiêu Vũ" (11/12/2026)
+- `LaneMap(scene, { theme: 'ballroom' })`: chỉ đổi hình, giữ nguyên đường, trụ, bụi, sông (không buff / cơ chế mới).
+- Sàn đá cẩm thạch ca-rô + viền vàng, thảm đỏ giữa đường, hoa văn vàng giữa sân (vòng + tia + 4 viên kim cương màu gia tộc), tường cung điện kem + cột + rèm đỏ, đuốc thành cột đèn vàng, bàn tiệc trắng có nến, bụi cỏ thành rèm nhung.
+- Dùng cho Thử Thách Gia Tộc của Đại Tiệc và `?map=ballroom` (vd `?mode=1v1&map=ballroom`). Map thường không đổi.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.
