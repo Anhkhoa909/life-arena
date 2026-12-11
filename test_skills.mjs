@@ -4105,7 +4105,6 @@ console.log('\n[Sự kiện] Đại Tiệc Thiên Tài: sảnh, nhiệm vụ, Th
   check('hồi 3: phá 3/3 trụ, hạ 10/10, thắng bằng tướng khác không tính', st.progress['h3-towers'] === 3 && st.progress['h3-kills'] === 10 && !st.progress['h3-champ'] && st.done === 2);
   const r3 = play({ win: true, champ: 'tyrant' });
   check('thắng bằng Solva: qua hồi 3, +3 hòm', G.loadGala().done === 3 && r3.rewards.some(x => x.type === 'hall' && x.hall === 2) && I.chestCount() === 3);
-  check('hồi 4 chưa ra mắt: không tính tiến độ', G.OPEN_HALLS > 3 || (play({ win: true, champ: 'beast' }), !G.loadGala().progress['h4-champ']));
   check('Đấu Danh Dự: ai hạ đối thủ 3 lần trước thì thắng', G.GALA_TRIALS[2].rule === 'honor' && G.GALA_TRIALS[2].deaths === 3);
   // Kho đồ: skin quà sảnh chưa ra mắt thì chưa mở được; ra mắt rồi thì chọn đúng 1 skin
   const chest = I.listChests()[0];
@@ -4119,6 +4118,27 @@ console.log('\n[Sự kiện] Đại Tiệc Thiên Tài: sảnh, nhiệm vụ, Th
     const next = I.listChests()[0];
     check('skin đã có thì không chọn lại được', !I.openChest(next.uid, 'archer-leonidas').ok && I.chestCount() === 2);
     if (!had) delete S.SKINS['archer-leonidas'];
+  }
+  // Hồi 4: Cuộc Săn Trong Vườn Đêm (sảnh Venkai)
+  check('hồi 4 đã ra mắt', G.OPEN_HALLS === 4 && G.currentHall(G.loadGala()) === 3);
+  play({});                                                   // thua: chuỗi thắng về 0
+  play({ win: true, champ: 'mage', deaths: 5 });
+  st = G.loadGala();
+  check('hồi 4: thắng bằng tướng khác, chết 5 mạng không tính; chuỗi thắng 1/3', !st.progress['h4-champ'] && !st.progress['h4-clean'] && st.progress['h4-streak'] === 1);
+  play({ win: true, champ: 'beast', deaths: 2 });
+  st = G.loadGala();
+  check('hồi 4: thắng bằng Fera, chết 2 mạng -> 2 nhiệm vụ xong; chuỗi 2/3', st.progress['h4-champ'] === 1 && st.progress['h4-clean'] === 1 && st.progress['h4-streak'] === 2 && st.done === 3);
+  const ruby4 = getRuby(), chests4 = I.chestCount();
+  const r4 = play({ win: true, champ: 'axolotl', deaths: 8 });
+  st = G.loadGala();
+  check('thắng 3 trận liên tiếp: qua hồi 4, +300 Ruby, +1 hòm', st.done === 4 && getRuby() - ruby4 === 300 && I.chestCount() === chests4 + 1 && r4.rewards.some(x => x.type === 'hall' && x.hall === 3));
+  check('xong cả 4 hồi: không còn sảnh nào đang mở', G.currentHall(st) === -1 && G.hallState(st, 3) === 'done');
+  {
+    const K = await import('./src/kingTrial.js');
+    const me = { team: 'blue', position: { x: 0, z: 0 } };
+    check('Đêm Săn: luật night, chỉ thấy địch trong 13m (trụ & phe mình luôn thấy)', G.GALA_TRIALS[3].rule === 'night'
+      && K.nightCanSee(me, { team: 'red', position: { x: 12, z: 0 } }) && !K.nightCanSee(me, { team: 'red', position: { x: 14, z: 0 } })
+      && K.nightCanSee(me, { team: 'red', isStructure: true, position: { x: 40, z: 0 } }) && K.nightCanSee(me, { team: 'blue', position: { x: 40, z: 0 } }));
   }
   // Bản cũ (đã qua sảnh, chưa có hòm): mở game thì phát bù đúng số hòm, không phát trùng
   store.delete('lifeArena.inventory');
@@ -4134,6 +4154,7 @@ console.log('\n[Sự kiện] Đại Tiệc Thiên Tài: sảnh, nhiệm vụ, Th
   check('xem hồi vừa xong 1 lần', (() => { const a = G.takeNewHalls(), b = G.takeNewHalls(); return a.from === 0 && a.to === 1 && b.from === 1; })());
   check('thắng Thử Thách Giao Kèo: qua hồi 2 ngay', (G.completeGalaTrial(1, true), G.loadGala().done === 2));
   check('thắng Thử Thách Đấu Danh Dự: qua hồi 3 ngay', (G.completeGalaTrial(2, true), G.loadGala().done === 3));
+  check('thắng Thử Thách Đêm Săn: qua hồi 4 ngay', (G.completeGalaTrial(3, true), G.loadGala().done === 4));
   check('Thử Thách sảnh chưa ra mắt không tính', G.completeGalaTrial(G.OPEN_HALLS, true).length === 0);
   // Giao Kèo: goldMult x2 cho cả vàng thưởng lẫn vàng theo giây
   {

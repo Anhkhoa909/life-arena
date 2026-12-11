@@ -178,5 +178,11 @@
 - Bấm mặc / xem thử skin: trang tải lại nhưng vẫn ở màn chọn tướng (nhớ qua sessionStorage `lifeArena.homePicking`).
 - Edge headless máy tính 1400x800 + điện thoại ngang 844x390: ổn.
 
+### 108. Đại Tiệc Hồi 4: Cuộc Săn Trong Vườn Đêm (11/12/2026)
+- `OPEN_HALLS = 4`. Nhiệm vụ (đã có sẵn): thắng bằng Fera / Axo · thắng mà chết ≤ 3 mạng · thắng 3 trận liên tiếp. Quà 300 Ruby, 5 Thiệp Mời, 1 Hòm Đại Tiệc.
+- Thử Thách **Đêm Săn** (`?mode=1v1&gala=3`): tách luật Đêm Đen thành `nightCanSee` / `nightScreen` (kingTrial.js) dùng chung; main.js `GALA_NIGHT` ẩn địch ngoài 13m + phủ tối màn hình.
+- Xong 4 hồi: nút sự kiện ghi "trận cuối Vị Khách Không Mời sắp mở" (thay "đã khép lại").
+- `test_skills` 880/880 (+6 test Hồi 4 / Đêm Săn). Edge headless: bản đồ Hồi 4, địch 20m ẩn / 8m hiện, xong 4 hồi: ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

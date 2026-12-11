@@ -34,6 +34,22 @@ export const RULE = {
   knights: { extra: 2 }
 };
 
+// Luật Đêm (dùng chung: Đêm Đen của Ngục Linh Hồn & Đêm Săn của Đại Tiệc): chỉ thấy tướng / lính địch trong bán kính quanh mình
+export function nightCanSee(me, u) {
+  if (!u || u.team === me.team || u.isStructure) return true;
+  return Math.hypot(u.position.x - me.position.x, u.position.z - me.position.z) <= RULE.night.radius;
+}
+// Vòng sáng quanh người chơi trên màn hình (lớp phủ DOM), ngoài vòng tối đen
+export function nightScreen(me, camera, el, width, height) {
+  if (!el) return;
+  const c = me.position;
+  const p = new THREE.Vector3(c.x, 1.5, c.z).project(camera);
+  const q = new THREE.Vector3(c.x + RULE.night.radius, 1.5, c.z).project(camera);
+  const x = (p.x * 0.5 + 0.5) * width, y = (-p.y * 0.5 + 0.5) * height;
+  const r = Math.abs((q.x - p.x) * 0.5 * width);
+  el.style.background = `radial-gradient(circle at ${x}px ${y}px, rgba(2,2,10,0) ${r * 0.55}px, rgba(2,2,10,0.55) ${r * 0.85}px, rgba(2,2,10,0.96) ${r * 1.05}px)`;
+}
+
 // Áp dụng luật trong trận. ctx: { scene, world, character, enemy, spawner, healthPacks, vfx, ui }
 // ui: { announce(text, color), frost(on), heal(unit, amount), shake(n) }
 export class TrialRules {
@@ -86,9 +102,7 @@ export class TrialRules {
 
   // Night: tướng địch ngoài tầm nhìn bị ẩn
   canSee(u) {
-    if (this.rule !== 'night' || !u || u.team === this.ctx.character.team || u.isStructure) return true;
-    const c = this.ctx.character.position;
-    return Math.hypot(u.position.x - c.x, u.position.z - c.z) <= RULE.night.radius;
+    return this.rule !== 'night' || nightCanSee(this.ctx.character, u);
   }
 
   // Trước khi người chơi di chuyển (Mặt Băng: nhớ vị trí cũ)
@@ -188,12 +202,6 @@ export class TrialRules {
 
   // Đêm Đen: vòng sáng quanh người chơi trên màn hình (lớp phủ DOM)
   updateScreen(camera, el, width, height) {
-    if (this.rule !== 'night' || !el) return;
-    const c = this.ctx.character.position;
-    const p = new THREE.Vector3(c.x, 1.5, c.z).project(camera);
-    const q = new THREE.Vector3(c.x + RULE.night.radius, 1.5, c.z).project(camera);
-    const x = (p.x * 0.5 + 0.5) * width, y = (-p.y * 0.5 + 0.5) * height;
-    const r = Math.abs((q.x - p.x) * 0.5 * width);
-    el.style.background = `radial-gradient(circle at ${x}px ${y}px, rgba(2,2,10,0) ${r * 0.55}px, rgba(2,2,10,0.55) ${r * 0.85}px, rgba(2,2,10,0.96) ${r * 1.05}px)`;
+    if (this.rule === 'night') nightScreen(this.ctx.character, camera, el, width, height);
   }
 }

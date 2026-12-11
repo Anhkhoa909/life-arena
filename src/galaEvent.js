@@ -10,7 +10,7 @@ import { addChest, CHEST_TYPES } from './inventory.js';
 // ========================================================
 
 // Số sảnh đã ra mắt (sự kiện ra theo đợt): sảnh sau chưa mở thì hiện "Sắp mở"
-export const OPEN_HALLS = 3;
+export const OPEN_HALLS = 4;
 
 const hardBot = (s) => !s.online && s.diff === 'hard';
 

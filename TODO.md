@@ -11,7 +11,8 @@
 - [ ] Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.
 
 ## Sự kiện Đại Tiệc Thiên Tài (thiết kế: [docs/su-kien-dai-tiec-nam-thien-tai.md](docs/su-kien-dai-tiec-nam-thien-tai.md))
-- [ ] Hồi 4: tăng `OPEN_HALLS` lên 4 trong `galaEvent.js` + luật Đêm Săn (dùng lại "night" của kingTrial). Hồi 1–3 xong (10–11/12).
+- Hồi 1–4 xong (10–11/12). Còn lại: trận cuối.
+- [ ] Chơi thử Đêm Săn: chỉ thấy 13m mà bot Khó +20% máu có quá khó không (bot vẫn thấy người chơi).
 - [ ] Chơi thử Đấu Danh Dự: không lính thì vàng ít, 3 mạng có quá nhanh / bot Khó quá mạnh không.
 - [ ] Chơi thử Giao Kèo: vàng x2 cả hai bên, có làm trận quá nhanh / bot Khó quá mạnh không.
 - [ ] Trận cuối Vocalt (luật Ấn Ký Tím) → phần kết "Hai Mươi Năm Sau" (chọn 1 trong 3 skin thiên tài) → Phiên Đấu Giá.

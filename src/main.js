@@ -39,7 +39,7 @@ import { CHEST_TYPES, listChests, chestCount, chestChoices, canOpen, openChest }
 import { FREE_ALL } from './devFree.js';
 import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen, PRISON_SHOP, RUBY_PER_SEAL, shopOwned as prisonOwned, buyShopItem, exchangeRuby, completeTrial, trialOpen, redeemGiftCode, lifequestCode } from './prisonEvent.js';
 import { COSMETICS, loadProfile, equipCosmetic, setPlayerName, profileLabel } from './profile.js';
-import { TrialRules, TRIALS, TRIAL } from './kingTrial.js';
+import { TrialRules, TRIALS, TRIAL, nightCanSee, nightScreen } from './kingTrial.js';
 import { HALLS, GALA_TRIAL, GALA_TRIALS, GALA_DAILY, DANCE_HOUR, isDanceHour, loadGala, galaMissionProgress, hallState, currentHall, recordGalaMatch, checkInGala, completeGalaTrial, galaTrialOpen, takeNewHalls, markGalaIntroSeen } from './galaEvent.js';
 import { ChainBursts } from './chainBurst.js';
 import { MobileControls } from './mobileControls.js';
@@ -110,6 +110,7 @@ if (GALA_HALL !== null) DIFF_ID = 'hard';
 const GALA_RULE = GALA_HALL !== null ? GALA_TRIALS[GALA_HALL] : null;
 const GALA_DEATHS = GALA_RULE?.deaths ?? GALA_TRIAL.deathsToLose; // Đấu Danh Dự: 3 mạng
 const NO_MINIONS = GALA_RULE?.rule === 'honor'; // Đấu Danh Dự: không có lính
+const GALA_NIGHT = GALA_RULE?.rule === 'night'; // Đêm Săn: chỉ thấy địch trong 13m (dùng chung luật Đêm Đen)
 // Thoát HTML cho chữ người chơi tự đặt (tên hiện cho đối thủ)
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 if (!BOT_DIFFICULTY[DIFF_ID]) DIFF_ID = DEFAULT_BOT_DIFFICULTY;
@@ -411,6 +412,7 @@ if (GALA_HALL !== null && enemy) {
   enemy.health.current = enemy.health.max;
   const G = GALA_TRIALS[GALA_HALL];
   if (G.rule === 'masquerade') enemy.masked = true; // Vũ Hội Mặt Nạ: ẩn tên + thanh máu đối thủ
+  trialNight?.classList.toggle('show', GALA_NIGHT);
   if (G.rule === 'contract') character.goldMult = enemy.goldMult = 2; // Giao Kèo: vàng x2 cả hai bên (chết mất nửa: world.onDeath)
   const tb = document.getElementById('trial-banner');
   if (tb) {
@@ -1229,7 +1231,7 @@ function renderTryBar() {
 const galaStatus = (st) => {
   const cur = currentHall(st);
   return cur >= 0 ? `Hồi ${cur + 1}/${HALLS.length} · ${HALLS[cur].name}`
-    : st.done >= HALLS.length ? 'Đại tiệc đã khép lại 🥂' : `Xong ${st.done}/${HALLS.length} hồi · hồi ${st.done + 1} sắp mở`;
+    : st.done >= HALLS.length ? 'Xong 4 hồi · trận cuối Vị Khách Không Mời sắp mở' : `Xong ${st.done}/${HALLS.length} hồi · hồi ${st.done + 1} sắp mở`;
 };
 const prisonStatus = (st) => allFreed(st) ? 'Đã giải thoát cả 7 vị vua ✓' : `Phòng ${st.freed + 1}/${KINGS.length} · ${KINGS[st.freed].name}`;
 // Chấm đỏ: chưa xem lời mở đầu, hoặc có hồi / phòng mới xong chưa xem
@@ -1384,7 +1386,7 @@ function renderGala(fresh = new Set()) {
     return `<div class="pr-m${done ? ' done' : ''}"><div class="pr-m-top"><span>${done ? '✓ ' : ''}${d.text}</span><span>${n}/${d.target} · +${d.invites * (dance && !done ? 2 : 1)} ✉</span></div>
       <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / d.target) * 100}%"></div></div></div>`;
   }).join('');
-  $('gl-final').innerHTML = `🎭 <b>Trận cuối: Vị Khách Không Mời</b> mở khi xong cả ${HALLS.length} hồi. Thắng sẽ nhận <b>tướng mới Kirra · Liệp Quỷ Sư</b> và danh hiệu <b>Khách Quý Đại Tiệc</b>.
+  $('gl-final').innerHTML = `🎭 <b>Trận cuối: Vị Khách Không Mời</b> ${st.done >= HALLS.length ? '<b>sắp mở</b> (bạn đã qua cả 4 hồi, chờ đợt sau nhé)' : `mở khi xong cả ${HALLS.length} hồi`}. Thắng sẽ nhận <b>tướng mới Kirra · Liệp Quỷ Sư</b> và danh hiệu <b>Khách Quý Đại Tiệc</b>.
     <div class="pr-d-note" style="margin:6px 0 0">Sau đại tiệc: <b>Hai Mươi Năm Sau</b>, chọn 1 skin thiên tài đã lớn (Ivra · Mirou · Kaelo). Phiên Đấu Giá tiêu Thiệp Mời sẽ mở ở đợt sau.</div>`;
 }
 function renderGalaDetail(st) {
@@ -2237,7 +2239,7 @@ function updateVisibility() {
       u.group.visible = true;
       u.setOpacity?.(u.bushIndex >= 0 && !u.isDead ? 0.45 : 1);
     } else {
-      u.group.visible = world.canSee(character.team, u) && (trialRules?.canSee(u) ?? true); // Đêm Đen: ngoài 13m không thấy
+      u.group.visible = world.canSee(character.team, u) && (trialRules?.canSee(u) ?? true) && (!GALA_NIGHT || nightCanSee(character, u)); // Đêm Đen / Đêm Săn: ngoài 13m không thấy
       u.setOpacity?.(1);
     }
   }
@@ -2364,6 +2366,7 @@ function animate() {
   vfx.update(dt, camera);
   chainBursts.update(dt);
   trialRules?.updateScreen(camera, trialNight, window.innerWidth, window.innerHeight);
+  if (GALA_NIGHT) nightScreen(character, camera, trialNight, window.innerWidth, window.innerHeight);
   map?.update(dt, character.position, character.isDead ? -1 : character.bushIndex);
   // Ngắm chiêu tầm xa (không phải chiêu quanh người): camera lia nhẹ về điểm ngắm
   const aimSpec = input.aimingSkill ? CHAMP.skills[input.aimingSkill]?.indicator : null;
