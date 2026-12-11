@@ -1241,6 +1241,328 @@ export const SKINS = {
     },
     aura: 0xff5a1f,
     auraOut: true
+  },
+
+  // ========================================================
+  // HÒM ĐẠI TIỆC (sự kiện Đại Tiệc Thiên Tài, 11/12/2026): 4 skin quà sảnh, mỗi hòm chọn 1 (inventory.js)
+  // ========================================================
+
+  // Sảnh Leonidas: nữ ca sĩ nhà hát của gia tộc chủ tiệc - mặt nạ vàng nửa mặt cài hoa hồng, tóc đỏ rượu búi cao
+  // cài hoa, váy nhung đỏ rượu nhiều tầng viền vàng, cổ áo xếp ly, hoa hồng trên ngực; cung vàng quấn dây hoa hồng,
+  // nốt nhạc vàng bay quanh đầu.
+  'archer-leonidas': {
+    id: 'archer-leonidas', champ: 'archer', name: 'Ca Sĩ Nhà Leonidas', tier: 3, tags: ['event'], added: '2026-12-11',
+    desc: 'Giọng ca của nhà hát Leonidas. Đêm khai tiệc, cô hát dưới chiếc mặt nạ vàng, và mũi tên nào cũng mang theo một cánh hồng.',
+    source: 'Hòm Đại Tiệc (sự kiện Đại Tiệc Thiên Tài)',
+    palette: { torso: 0x7a1230, legs: 0x4a0a1e, skin: 0xf8d6b8, accent: GOLD, accentEmissive: 0x6a4a00 },
+    build(champ) {
+      stripGear(champ, [champ.bowPivot]);
+      const gold = goldMat(champ);
+      const velvet = stdMat(champ, 0x8a1434, { roughness: 0.85 });
+      const wine = stdMat(champ, 0x5a0c22, { roughness: 0.85 });
+      const hair = stdMat(champ, 0x6a1020, { roughness: 0.55 });
+      const lace = stdMat(champ, 0xfff4f0, { roughness: 0.7 });
+      const rose = stdMat(champ, 0xff2d55, { emissive: 0x7a0018, emissiveIntensity: 0.45, roughness: 0.5 });
+      const leaf = stdMat(champ, 0x2f7a3a, { roughness: 0.8 });
+      const H = champ.head, T = champ.torso;
+      const addRose = (parent, x, y, z, s = 1) => {
+        const r = new THREE.Group();
+        r.position.set(x, y, z);
+        r.scale.setScalar(s);
+        parent.add(r);
+        box(r, rose, 0.3, 0.3, 0.16, 0, 0, 0);
+        const p = box(r, rose, 0.22, 0.22, 0.2, 0, 0, 0.04);
+        p.rotation.z = Math.PI / 4;
+        for (const sx of [-1, 1]) { const l = box(r, leaf, 0.2, 0.1, 0.06, sx * 0.22, -0.14, -0.02); l.rotation.z = sx * 0.4; }
+        return r;
+      };
+      // Mặt: môi đỏ, má hồng, hàng mi
+      addFace(champ, H, { eye: 0x2a1020, brow: 0x5a1020, mouth: 0xd0204a, mood: 'calm', blush: 0xff9aa8 });
+      // Mặt nạ vàng nửa trên mặt: dải che mắt, 2 cánh vểnh lên ở thái dương, hoa hồng bên phải
+      box(H, gold, 1.2, 0.3, 0.06, 0, 0.14, 0.67);
+      for (const s of [-1, 1]) {
+        const wing = box(H, gold, 0.34, 0.2, 0.06, s * 0.66, 0.3, 0.64);
+        wing.rotation.z = s * 0.5;
+        box(H, stdMat(champ, 0x1a0a10), 0.22, 0.1, 0.03, s * 0.3, 0.14, 0.705); // lỗ mắt
+      }
+      addRose(H, 0.6, 0.42, 0.66, 0.9);
+      // Tóc đỏ rượu búi cao + lọn tóc hai bên + vòng hoa hồng quanh búi
+      box(H, hair, 1.38, 0.34, 1.38, 0, 0.72, 0);
+      box(H, hair, 1.38, 1.0, 0.3, 0, 0.2, -0.58);
+      for (const s of [-1, 1]) box(H, hair, 0.16, 1.1, 0.9, s * 0.62, 0.05, -0.1);
+      const bun = box(H, hair, 0.8, 0.6, 0.8, 0, 1.15, -0.2);
+      bun.rotation.y = Math.PI / 4;
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; addRose(H, Math.sin(a) * 0.5, 1.0, -0.2 + Math.cos(a) * 0.5, 0.7); }
+      // Thân: áo nhung đỏ rượu viền vàng, cổ áo xếp ly trắng, hoa hồng trên ngực
+      box(T, velvet, 2.08, 1.3, 1.1, 0, 0.32, 0, true);
+      box(T, gold, 2.1, 0.08, 1.12, 0, -0.32, 0);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI - Math.PI / 2;
+        const ruff = box(T, lace, 0.42, 0.22, 0.14, Math.sin(a) * 0.62, 0.92, 0.5 + Math.cos(a) * 0.06);
+        ruff.rotation.x = -0.5;
+      }
+      addRose(T, -0.5, 0.55, 0.6, 1.1);
+      box(T, gold, 0.08, 1.0, 0.05, 0.25, 0.25, 0.57);
+      // Váy 3 tầng xoè dần, mỗi tầng một viền vàng
+      for (let k = 0; k < 3; k++) {
+        const n = 10, R = 1.0 + k * 0.18, y = -0.75 - k * 0.55;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          const pl = box(T, k % 2 ? wine : velvet, 0.75, 0.62, 0.08, Math.sin(a) * R, y, Math.cos(a) * R * 0.72);
+          pl.rotation.set(Math.cos(a) * 0.28, a, -Math.sin(a) * 0.28);
+          if (i % 2 === 0) { const g = box(T, gold, 0.75, 0.06, 0.09, Math.sin(a) * (R + 0.08), y - 0.3, Math.cos(a) * (R + 0.08) * 0.72); g.rotation.y = a; }
+        }
+      }
+      // Tay áo phồng + găng ren trắng
+      for (const [sh, s] of [[champ.leftShoulder, -1], [champ.rightShoulder, 1]]) {
+        box(sh, velvet, 1.3, 0.55, 1.3, s * 0.05, 0.05, 0, true);
+        box(sh, gold, 1.32, 0.06, 1.32, s * 0.05, -0.2, 0);
+      }
+      for (const arm of [champ.leftArm, champ.rightArm]) box(arm, lace, 1.06, 0.8, 1.06, 0, -0.65, 0);
+      for (const shin of [champ.leftShin, champ.rightShin]) box(shin, wine, 1.06, 0.9, 1.06, 0, -0.1, 0);
+      // Cung vàng quấn dây hoa hồng
+      champ.bowPivot?.traverse(o => { if (o.geometry?.type === 'TorusGeometry') o.material = gold; });
+      if (champ.bowPivot) addRose(champ.bowPivot, 0, 0, 0.2, 1.2);
+      // 2 nốt nhạc vàng bay vòng quanh đầu
+      const notes = new THREE.Group();
+      notes.position.y = 0.6;
+      H.add(notes);
+      for (let i = 0; i < 2; i++) {
+        const n = new THREE.Group();
+        const a = i * Math.PI;
+        n.position.set(Math.sin(a) * 1.25, 0, Math.cos(a) * 1.25);
+        box(n, gold, 0.26, 0.2, 0.08, 0, 0, 0);
+        box(n, gold, 0.06, 0.6, 0.06, 0.11, 0.3, 0);
+        box(n, gold, 0.22, 0.08, 0.06, 0.2, 0.56, 0);
+        notes.add(n);
+      }
+      champ.skinTicks.push((dt, t) => { notes.rotation.y = t * 1.2; notes.position.y = 0.6 + Math.sin(t * 2.2) * 0.12; });
+      // Mũi tên: lông đuôi hồng
+      champ.arrowMats?.fletch.color.setHex(0xff2d55);
+    }
+  },
+
+  // Sảnh Abihinho: vệ sĩ sòng bài của gia tộc tài phiệt - comple đen, gi-lê vàng, sơ mi trắng, cà vạt đỏ,
+  // tóc đen vuốt keo một vệt vàng, kính đen, tai nghe dây xoắn, dây chuyền vàng, huy hiệu phỉnh sòng bài trên ngực,
+  // nắm đấm đeo nhẫn đấm vàng (vẫn bốc lửa theo nhiệt).
+  'flame-abihinho': {
+    id: 'flame-abihinho', champ: 'flame', name: 'Vệ Sĩ Sòng Bài Abihinho', tier: 3, tags: ['event'], added: '2026-12-11',
+    desc: 'Đứng gác bàn cược lớn nhất thế kỷ. Kính đen không bao giờ tháo, và chưa ai thắng được ván nào với nắm đấm vàng của anh.',
+    source: 'Hòm Đại Tiệc (sự kiện Đại Tiệc Thiên Tài)',
+    palette: { torso: 0x16161c, legs: 0x16161c, accent: GOLD, accentEmissive: 0x6a4a00 },
+    build(champ) {
+      stripGear(champ, champ.fistGlows ?? []);
+      const gold = goldMat(champ);
+      const suit = stdMat(champ, 0x1c1c24, { roughness: 0.6 });
+      const lapel = stdMat(champ, 0x0e0e12, { roughness: 0.4 });
+      const shirt = stdMat(champ, 0xf6f6f8, { roughness: 0.6 });
+      const tie = stdMat(champ, 0xc0182a, { roughness: 0.5 });
+      const vest = stdMat(champ, 0xc89a2a, { roughness: 0.45, metalness: 0.25 });
+      const hair = stdMat(champ, 0x121214, { roughness: 0.3, metalness: 0.2 });
+      const glass = stdMat(champ, 0x0a0a0e, { roughness: 0.1, metalness: 0.6 });
+      const shoe = stdMat(champ, 0x0a0a0c, { roughness: 0.25, metalness: 0.3 });
+      const H = champ.head, T = champ.torso;
+      addFace(champ, H, { eye: 0x1a0a04, brow: 0x121214, mouth: 0x5a1a10, mood: 'fierce' });
+      // Kính đen bản to che mắt + gọng vàng
+      box(H, glass, 1.1, 0.24, 0.06, 0, 0.14, 0.67);
+      box(H, gold, 1.14, 0.04, 0.07, 0, 0.27, 0.67);
+      for (const s of [-1, 1]) box(H, glass, 0.06, 0.06, 0.7, s * 0.6, 0.2, 0.32);
+      // Tóc đen vuốt keo bóng ra sau + 1 vệt vàng
+      box(H, hair, 1.38, 0.28, 1.38, 0, 0.72, 0);
+      box(H, hair, 1.38, 0.8, 0.26, 0, 0.3, -0.58);
+      for (const s of [-1, 1]) box(H, hair, 0.12, 0.45, 0.9, s * 0.64, 0.45, -0.15);
+      const quiff = box(H, hair, 1.2, 0.3, 0.5, 0, 0.88, 0.35);
+      quiff.rotation.x = -0.35;
+      box(H, gold, 0.18, 0.31, 1.0, 0.3, 0.88, 0.05);
+      // Tai nghe vệ sĩ: nút tai + dây xoắn xuống cổ áo
+      box(H, lapel, 0.1, 0.16, 0.12, 0.69, 0.0, 0.1);
+      for (let i = 0; i < 5; i++) box(H, lapel, 0.05, 0.08, 0.05, 0.69 + (i % 2) * 0.03, -0.14 - i * 0.1, 0.05 - i * 0.04);
+      // Comple: thân áo đen, gi-lê vàng, sơ mi trắng + cà vạt đỏ, ve áo bóng chéo
+      box(T, suit, 2.1, 2.05, 1.1, 0, 0, 0, true);
+      box(T, vest, 1.0, 1.5, 0.05, 0, 0.1, 0.56);
+      box(T, shirt, 0.5, 1.1, 0.06, 0, 0.42, 0.57);
+      box(T, tie, 0.2, 0.9, 0.07, 0, 0.42, 0.59);
+      box(T, tie, 0.28, 0.18, 0.08, 0, 0.88, 0.6);
+      for (const s of [-1, 1]) {
+        const l = box(T, lapel, 0.24, 1.2, 0.07, s * 0.42, 0.45, 0.59);
+        l.rotation.z = s * 0.32;
+      }
+      for (const y of [0.1, -0.3]) box(T, gold, 0.1, 0.1, 0.06, 0, y, 0.6); // khuy vàng
+      // Huy hiệu phỉnh sòng bài (đỏ viền vàng) trên ngực trái + dây chuyền vàng
+      const chip = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 12), tie);
+      chip.rotation.x = Math.PI / 2;
+      chip.position.set(-0.68, 0.55, 0.6);
+      T.add(chip);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 12), gold);
+      ring.position.set(-0.68, 0.55, 0.64);
+      T.add(ring);
+      wrapChain(champ, gold, 0.95, 0.55);
+      // Tay áo comple, cổ tay sơ mi trắng, khuy măng-sét vàng
+      for (const arm of [champ.leftArm, champ.rightArm]) {
+        box(arm, suit, 1.08, 1.6, 1.08, 0, 0.15, 0);
+        box(arm, shirt, 1.1, 0.16, 1.1, 0, -0.68, 0);
+        box(arm, gold, 0.14, 0.14, 0.06, 0, -0.68, 0.57);
+        // Nhẫn đấm vàng quanh đốt tay
+        box(arm, gold, 1.14, 0.2, 1.14, 0, -1.12, 0);
+        for (const x of [-0.3, 0, 0.3]) box(arm, gold, 0.2, 0.26, 0.14, x, -1.12, 0.6);
+      }
+      for (const sh of [champ.leftShoulder, champ.rightShoulder]) box(sh, suit, 1.22, 0.3, 1.18, 0, 0.12, 0, true);
+      // Quần âu đen ly thẳng + giày da bóng
+      for (const shin of [champ.leftShin, champ.rightShin]) {
+        box(shin, suit, 1.06, 0.8, 1.06, 0, 0, 0);
+        box(shin, shoe, 1.08, 0.24, 1.3, 0, -0.42, 0.12);
+      }
+    }
+  },
+
+  // Sảnh Oriaris: cận vệ trong lễ ban danh - quân phục lễ trắng ngà, cầu vai vàng tua rua, dải băng nâu chéo ngực,
+  // hàng khuy vàng, mũ lễ cao màu nâu gắn huy hiệu tháp, găng trắng; khiên tháp vàng to trên tay trái.
+  'brawler-oriaris': {
+    id: 'brawler-oriaris', champ: 'brawler', name: 'Cận Vệ Oriaris', tier: 3, tags: ['event'], added: '2026-12-11',
+    desc: 'Đứng cạnh chiếc nôi trong lễ ban danh. "One world. One throne. One name." Khiên tháp vàng chưa từng lùi một bước.',
+    source: 'Hòm Đại Tiệc (sự kiện Đại Tiệc Thiên Tài)',
+    palette: { torso: 0xf2ead8, legs: 0x3a2618, skin: 0xf0c49a, accent: GOLD, accentEmissive: 0x6a4a00 },
+    build(champ) {
+      stripGear(champ);
+      const gold = goldMat(champ);
+      const ivory = stdMat(champ, 0xf4ecda, { roughness: 0.7 });
+      const brown = stdMat(champ, 0x6b3e1f, { roughness: 0.75 });
+      const darkBrown = stdMat(champ, 0x3a2618, { roughness: 0.8 });
+      const glove = stdMat(champ, 0xffffff, { roughness: 0.7 });
+      const boot = stdMat(champ, 0x1a120c, { roughness: 0.3, metalness: 0.25 });
+      const H = champ.head, T = champ.torso;
+      addFace(champ, H, { eye: 0x2a1a0c, brow: 0x3a2412, mouth: 0x7a3a2a, mood: 'proud' });
+      // Mũ lễ cao màu nâu: thân trụ, vành vàng, lưỡi trai đen, huy hiệu tháp phía trước, chỏm lông trắng
+      box(H, darkBrown, 1.4, 0.3, 1.4, 0, 0.66, 0);
+      box(H, brown, 1.3, 1.1, 1.3, 0, 1.3, 0, true);
+      box(H, gold, 1.34, 0.12, 1.34, 0, 0.82, 0);
+      box(H, gold, 1.34, 0.08, 1.34, 0, 1.82, 0);
+      box(H, boot, 1.2, 0.08, 0.5, 0, 0.72, 0.85);
+      addOriarisCrest(champ, H, 1.3, 0.67, 0.75);
+      const plume = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.9, 5), glove);
+      plume.position.set(0, 2.25, 0);
+      H.add(plume);
+      // Quân phục trắng ngà: hàng khuy vàng, cổ đứng vàng, dải băng nâu chéo ngực, đai lưng nâu khoá vàng
+      box(T, ivory, 2.1, 2.05, 1.1, 0, 0, 0, true);
+      box(T, gold, 1.2, 0.2, 1.12, 0, 0.95, 0);
+      for (const y of [0.6, 0.25, -0.1, -0.45]) for (const x of [-0.25, 0.25]) box(T, gold, 0.12, 0.12, 0.06, x, y, 0.57);
+      const sash = box(T, brown, 0.34, 2.6, 0.06, 0.05, 0.05, 0.6);
+      sash.rotation.z = 0.62;
+      const sashB = box(T, brown, 0.34, 2.6, 0.06, 0.05, 0.05, -0.6);
+      sashB.rotation.z = -0.62;
+      box(T, darkBrown, 2.12, 0.24, 1.12, 0, -0.82, 0);
+      box(T, gold, 0.36, 0.28, 0.06, 0, -0.82, 0.58);
+      // Cầu vai vàng tua rua
+      for (const [sh, s] of [[champ.leftShoulder, -1], [champ.rightShoulder, 1]]) {
+        box(sh, gold, 1.36, 0.22, 1.3, s * 0.08, 0.25, 0, true);
+        for (let i = 0; i < 5; i++) box(sh, gold, 0.08, 0.38, 0.08, s * (0.66 + 0.02), 0.0, -0.5 + i * 0.25);
+      }
+      // Tay áo trắng ngà, cổ tay viền vàng, găng trắng
+      for (const arm of [champ.leftArm, champ.rightArm]) {
+        box(arm, ivory, 1.08, 1.4, 1.08, 0, 0.1, 0);
+        box(arm, gold, 1.1, 0.12, 1.1, 0, -0.62, 0);
+        box(arm, glove, 1.08, 0.5, 1.08, 0, -1.0, 0);
+      }
+      // Quần nâu sẫm sọc vàng + ủng cao bóng
+      for (const th of [champ.leftThigh, champ.rightThigh]) box(th, gold, 0.06, 1.0, 1.08, 0.53, 0, 0);
+      for (const shin of [champ.leftShin, champ.rightShin]) {
+        box(shin, boot, 1.1, 1.0, 1.1, 0, -0.05, 0);
+        box(shin, boot, 1.06, 0.22, 0.42, 0, -0.42, 0.62);
+      }
+      // Khiên tháp vàng trên tay trái: tấm khiên chữ nhật cao, viền nâu, tháp nâu nổi giữa
+      const shield = new THREE.Group();
+      shield.position.set(-0.8, -0.6, 0.45);
+      shield.rotation.y = -0.7;
+      champ.leftArm.add(shield);
+      box(shield, gold, 1.5, 2.2, 0.14, 0, 0, 0, true);
+      box(shield, darkBrown, 1.6, 0.1, 0.16, 0, 1.1, 0);
+      box(shield, darkBrown, 1.6, 0.1, 0.16, 0, -1.1, 0);
+      for (const x of [-0.78, 0.78]) box(shield, darkBrown, 0.1, 2.3, 0.16, x, 0, 0);
+      box(shield, brown, 0.5, 1.1, 0.1, 0, -0.1, 0.1);
+      for (const x of [-0.18, 0, 0.18]) box(shield, brown, 0.13, 0.18, 0.1, x, 0.53, 0.1);
+      box(shield, darkBrown, 0.18, 0.3, 0.12, 0, -0.45, 0.12); // cổng tháp
+    }
+  },
+
+  // Sảnh Venkai: vệ sĩ báo đen của gia tộc "man rợ" mà xa hoa - kỳ giông khoác áo lông thú, tai báo đen, mắt ngọc
+  // lục bảo, vương miện vàng nhỏ, vòng cổ ngọc lục bảo, xích vàng; đuôi khoanh vằn vàng như đuôi báo.
+  // Bậc 2: hiệu ứng chiêu chuyển sang ngọc lục bảo (mực đen ánh xanh, viền lục bảo), hào quang lục bảo.
+  'axolotl-venkai': {
+    id: 'axolotl-venkai', champ: 'axolotl', name: 'Vệ Sĩ Báo Đen Venkai', tier: 2, tags: ['event'], added: '2026-12-11',
+    desc: 'Báo đen đeo vương miện của nhà Venkai. Ngửi thấy mùi lưu huỳnh khi ba gia tộc kia chỉ thấy rượu và hoa.',
+    source: 'Hòm Đại Tiệc (sự kiện Đại Tiệc Thiên Tài)',
+    palette: { torso: 0x101012, legs: 0x0c0c0e, skin: 0x141416, accent: 0x1a5a3a },
+    fxColors: { blood: 0x3fd49a, ink: 0x0a0f0c, gloss: 0x1f3a2c, edge: 0x0d4a30 },
+    build(champ) {
+      const gold = goldMat(champ);
+      const fur = stdMat(champ, 0x2a2420, { roughness: 1, flatShading: true });
+      const furLight = stdMat(champ, 0x4a4038, { roughness: 1, flatShading: true });
+      const black = stdMat(champ, 0x0e0e10, { roughness: 0.5 });
+      const emerald = stdMat(champ, 0x2fe39a, { emissive: 0x0a7a4a, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.3 });
+      const H = champ.head, T = champ.torso;
+      // Ngực + bụng và mang: đỏ sẫm -> lục thẫm
+      for (const m of champ.materials) {
+        const c = m.color?.getHex?.();
+        if (c === 0x5c1420) m.color.setHex(0x0f3326);
+        if (c === 0x5a0a18) { m.color.setHex(0x0f3a2a); m.emissive?.setHex(0x05261a); }
+      }
+      // Tai báo đen trên đầu bè (trong tai lục bảo)
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 4), black);
+        ear.position.set(s * 0.55, 0.62, -0.05);
+        ear.rotation.set(-0.15, Math.PI / 4, s * -0.25);
+        H.add(ear);
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 4), emerald);
+        inner.position.set(s * 0.53, 0.6, 0.06);
+        inner.rotation.set(-0.15, Math.PI / 4, s * -0.25);
+        H.add(inner);
+      }
+      // Vương miện vàng nhỏ giữa 2 tai + ngọc lục bảo
+      box(H, gold, 0.8, 0.14, 0.6, 0, 0.5, 0.1);
+      for (const x of [-0.3, 0, 0.3]) {
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.1, x === 0 ? 0.42 : 0.3, 4), gold);
+        sp.position.set(x, x === 0 ? 0.78 : 0.72, 0.1);
+        H.add(sp);
+      }
+      box(H, emerald, 0.16, 0.16, 0.06, 0, 0.52, 0.41);
+      // Ria mép báo
+      for (const s of [-1, 1]) for (const k of [0, 1]) { const w = box(H, furLight, 0.5, 0.03, 0.03, s * 0.75, -0.18 - k * 0.1, 0.74); w.rotation.z = s * (0.15 - k * 0.25); }
+      // Áo lông thú khoác vai: cổ lông xù nhiều mảng + vạt sau lưng
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        const tuft = box(T, i % 2 ? fur : furLight, 0.7, 0.5, 0.5, Math.sin(a) * 1.0, 0.95, Math.cos(a) * 0.6);
+        tuft.rotation.set(0.3 * Math.cos(a), a, 0.3);
+      }
+      box(T, fur, 2.0, 1.6, 0.14, 0, 0.05, -0.62);
+      for (const [sh, s] of [[champ.leftShoulder, -1], [champ.rightShoulder, 1]]) {
+        box(sh, fur, 1.42, 0.5, 1.4, s * 0.05, 0.2, 0, true);
+        box(sh, furLight, 1.3, 0.25, 1.3, s * 0.1, -0.1, 0);
+        box(sh, gold, 0.3, 0.3, 0.1, s * 0.1, 0.25, 0.72);
+      }
+      // Vòng cổ vàng nạm 3 viên lục bảo + xích vàng quấn eo
+      box(T, gold, 1.5, 0.12, 0.08, 0, 0.72, 0.6);
+      for (const x of [-0.45, 0, 0.45]) {
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(x === 0 ? 0.2 : 0.14, 0), emerald);
+        gem.position.set(x, x === 0 ? 0.45 : 0.55, 0.62);
+        T.add(gem);
+      }
+      wrapChain(champ, gold, -0.85, 0.6);
+      // Vòng tay vàng lục bảo; ống chân lông thú
+      for (const arm of [champ.leftArm, champ.rightArm]) {
+        box(arm, gold, 1.12, 0.16, 1.12, 0, -0.75, 0);
+        box(arm, emerald, 0.16, 0.16, 0.06, 0, -0.75, 0.58);
+      }
+      for (const shin of [champ.leftShin, champ.rightShin]) box(shin, fur, 1.12, 0.35, 1.12, 0, 0.3, 0);
+      // Đuôi như đuôi báo: đốt đen, vằn vàng
+      (champ.tailSegs ?? []).forEach((seg, i) => {
+        const sz = 0.75 - i * 0.12;
+        box(seg, i === 4 ? emerald : gold, sz + 0.04, sz + 0.04, 0.1, 0, 0, -0.62);
+      });
+      // Ngọc lục bảo lấp lánh nhẹ
+      champ.skinTicks ??= [];
+      champ.skinTicks.push((dt, t) => { emerald.emissiveIntensity = 0.8 + 0.35 * Math.sin(t * 3); });
+    },
+    aura: 0x3fd49a
   }
 };
 

@@ -1294,7 +1294,7 @@ function renderInventory() {
             <span class="inv-chest-icon">${T.icon}</span><span class="inv-chest-name">${T.name}</span>
             <span class="inv-chest-from">${c.from}</span><span class="inv-chest-go">${ok ? 'MỞ HÒM' : 'XEM'}</span></button>`;
         }).join('')}</div>`
-      : '<div class="inv-empty">🎒 Kho đồ đang trống.<br>Qua các sảnh của sự kiện <b>Đại Tiệc Thiên Tài</b> để nhận <b>Hòm Đại Tiệc</b>.</div>');
+      : '<div class="inv-empty"><span class="inv-empty-icon">🎒</span>Kho đồ đang trống.<br>Qua các sảnh của sự kiện <b>Đại Tiệc Thiên Tài</b> để nhận <b>Hòm Đại Tiệc</b>.</div>');
     body.querySelectorAll('.inv-chest').forEach(b => b.addEventListener('click', () => { invOpen = b.dataset.uid; invPick = null; invMsg = ''; renderInventory(); }));
     return;
   }

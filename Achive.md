@@ -152,5 +152,10 @@
 - Người đã qua sảnh ở bản cũ: mở game phát bù hòm (`chestsGiven`, không phát trùng).
 - `test_skills` **874/874** (+9), Edge headless: Kho đồ (danh sách, mở hòm), Đấu Danh Dự (3 mạng, 0 lính): ổn.
 
+### 103. Kho đồ toàn màn hình + 4 skin Hòm Đại Tiệc (11/12/2026)
+- Kho đồ phủ kín màn hình; lựa chọn trong hòm thành thẻ lớn (tối đa 260px), giữa màn hình.
+- 4 skin (skins.js, nhãn Sự kiện, nguồn "Hòm Đại Tiệc"): **Ca Sĩ Nhà Leonidas** (Venya, Bậc 3: mặt nạ vàng, hoa hồng, váy nhung 3 tầng, nốt nhạc bay quanh đầu, lông tên hồng) · **Vệ Sĩ Sòng Bài Abihinho** (Fogo, Bậc 3: comple đen gi-lê vàng, kính đen, tai nghe, phỉnh sòng bài, nhẫn đấm vàng, giữ lửa nắm đấm) · **Cận Vệ Oriaris** (Terro, Bậc 3: quân phục lễ trắng ngà, cầu vai tua rua, mũ lễ huy hiệu tháp, khiên tháp vàng tay trái) · **Vệ Sĩ Báo Đen Venkai** (Axo, Bậc 2: tai báo, vương miện, áo lông thú, ngọc lục bảo, đuôi vằn vàng; hiệu ứng chiêu lục bảo qua fxColors + hào quang).
+- `test_skills` 874/874, `test_online` 94/94. Edge headless: 4 skin trên bệ, mở hòm chọn skin -> nhận, còn 2 hòm: ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

@@ -14,7 +14,6 @@
 - [ ] Hồi 4: tăng `OPEN_HALLS` lên 4 trong `galaEvent.js` + luật Đêm Săn (dùng lại "night" của kingTrial). Hồi 1–3 xong (10–11/12).
 - [ ] Chơi thử Đấu Danh Dự: không lính thì vàng ít, 3 mạng có quá nhanh / bot Khó quá mạnh không.
 - [ ] Chơi thử Giao Kèo: vàng x2 cả hai bên, có làm trận quá nhanh / bot Khó quá mạnh không.
-- [ ] **Làm 4 skin trong Hòm Đại Tiệc** (hòm đã phát nhưng chưa mở được tới khi có skin): Ca Sĩ Leonidas (Venya, id `archer-leonidas`), Vệ Sĩ Sòng Bài (Fogo, `flame-abihinho`), Cận Vệ Oriaris (Terro, `brawler-oriaris`), Vệ Sĩ Báo Đen (Axo, `axolotl-venkai`). Thêm vào skins.js đúng id là hòm tự mở được (danh sách ở `src/inventory.js`).
 - [ ] Trận cuối Vocalt (luật Ấn Ký Tím) → phần kết "Hai Mươi Năm Sau" (chọn 1 trong 3 skin thiên tài) → Phiên Đấu Giá.
 - [ ] Tướng mới **Kirra · Liệp Quỷ Sư** (roi xích + báo đen Sable), quà thắng Vocalt. Giật Mặt Nạ: chặn hiệu ứng có lợi mới trong 1.5s (không xoá cái đang có).
 - [ ] Chơi thử Thử Thách Vũ Hội Mặt Nạ: bot Khó +20% máu +10% sát thương có quá khó cho hồi đầu không.

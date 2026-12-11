@@ -907,10 +907,14 @@
     .hs-inv-btn { position: relative; }
     .hs-inv-dot { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; line-height: 16px; font-weight: 800; color: #fff; background: #ff4d6d; box-shadow: 0 0 8px #ff4d6d; display: none; }
     .hs-inv-dot.show { display: block; }
-    .inv-panel { width: min(900px, 100%); max-height: calc(100% - 8px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 22px; color: #fff; font-family: 'Segoe UI', sans-serif;
-      background: radial-gradient(ellipse at 50% 0%, rgba(60, 40, 20, 0.97), rgba(12, 9, 8, 0.98) 75%); border: 1px solid rgba(255, 215, 120, 0.4); border-radius: 6px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7); }
-    .inv-empty { padding: 30px 10px; text-align: center; color: #b8aac8; line-height: 1.6; }
-    .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    /* Kho đồ toàn màn hình */
+    #hs-inventory.show { padding: 0; background: rgba(6, 4, 10, 0.97); backdrop-filter: none; }
+    .inv-panel { width: 100%; height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 22px 36px; color: #fff; font-family: 'Segoe UI', sans-serif;
+      background: radial-gradient(ellipse at 50% 0%, rgba(70, 46, 20, 0.97), rgba(12, 9, 8, 0.99) 70%); }
+    #inv-body { display: flex; flex-direction: column; gap: 16px; flex: 1; }
+    .inv-empty { margin: auto; padding: 30px 10px; text-align: center; color: #b8aac8; line-height: 1.8; font-size: 16px; }
+    .inv-empty-icon { font-size: 64px; display: block; margin-bottom: 8px; opacity: 0.8; }
+    .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
     .inv-chest { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px; text-align: center; cursor: pointer; color: #fff; font-family: inherit;
       background: linear-gradient(160deg, rgba(110, 18, 38, 0.9), rgba(30, 10, 14, 0.95)); border: 1px solid rgba(255, 215, 120, 0.5); border-radius: 8px; transition: transform 0.15s, box-shadow 0.15s; }
     .inv-chest:hover { transform: translateY(-3px); box-shadow: 0 0 22px rgba(255, 215, 120, 0.35); }
@@ -925,7 +929,7 @@
     .inv-open-title { font-size: 18px; font-weight: 900; color: #ffe9a8; }
     .inv-note { font-size: 13px; color: #d8cfe6; }
     .inv-note b { color: #ffd76a; }
-    .inv-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .inv-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 260px)); justify-content: center; gap: 18px; }
     .inv-choice { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px 12px; text-align: center; color: #fff; font-family: inherit; cursor: pointer;
       background: rgba(20, 14, 24, 0.92); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
     .inv-choice:hover:not([disabled]) { transform: translateY(-3px); border-color: #ffd76a; }
@@ -941,7 +945,7 @@
     .inv-choice .pr-try { margin-top: 2px; }
     .inv-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
     .inv-msg { padding: 10px 12px; border-radius: 6px; background: rgba(60, 120, 60, 0.25); border: 1px solid rgba(120, 220, 120, 0.4); color: #c8ffc8; }
-    @media (max-width: 640px) { .inv-choices { grid-template-columns: repeat(2, 1fr); } .inv-panel { padding: 12px; } }
+    @media (max-width: 900px) { .inv-choices { grid-template-columns: repeat(4, 1fr); gap: 8px; } .inv-panel { padding: 10px 14px; gap: 10px; } .inv-chest-icon { font-size: 30px; } .inv-choice-champ { font-size: 10px; } }
     .hs-hot { margin-left: 6px; padding: 1px 6px; font-size: 10px; letter-spacing: 1px; vertical-align: middle; color: #fff; background: linear-gradient(90deg, #ff4d2e, #ff2e7a); border-radius: 3px; }
     .hs-event-sub2 { color: #b9a8d8; }
     /* Màn hình Sự kiện: toàn màn hình, cột trái 2 (chọn sự kiện) : khung phải 8 (sự kiện đang chọn) */
