@@ -120,17 +120,17 @@ export class VFXManager {
   }
 
   // --- CHIÊU 1: THIÊN CHÙY GIÁNG - tiếp đất: hố lún, nứt dung nham, đá văng, vòng bụi, sóng xung kích ---
-  spawnSlamImpact(pos, radius = 5.0) {
+  spawnSlamImpact(pos, radius = 5.0, fx = null) {
     const p = pos.clone().setY(0);
     const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.0, 64), new THREE.MeshBasicMaterial({
-      color: 0xffc04a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending
+      color: fx?.ring ?? 0xffc04a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending
     }));
     ringMesh.rotation.x = -Math.PI / 2;
     ringMesh.position.set(p.x, 0.1, p.z);
     this.scene.add(ringMesh);
     this.shockwaves.push({ mesh: ringMesh, maxRadius: radius * 1.35, currentRadius: 1.0, speed: 18.0, opacity: 0.9, life: 0.4, maxLife: 0.4 });
 
-    this.spawnCracks(p, radius, 0xff8a1a, 10, 1.2);
+    this.spawnCracks(p, radius, fx?.crack ?? 0xff8a1a, 10, 1.2);
     this.spawnDustRing(p, radius * 1.1, 0x9a8a78, 0.8);
     this.spawnRocks(p, 16, { speedMin: 3, speedMax: 10, upMin: 7, upMax: 14 });
     // Cột bụi bốc thẳng lên ở tâm
@@ -145,7 +145,7 @@ export class VFXManager {
   }
 
   // --- CHIÊU 2: ĐỊA LONG CUỐN - hàng cột đá trồi lên lần lượt từ xa về phía người (rồng đất), rãnh nứt dọc đường ---
-  spawnFissureTrail(startPos, endPos) {
+  spawnFissureTrail(startPos, endPos, fx = null) {
     const dir = new THREE.Vector3().subVectors(endPos, startPos).setY(0);
     const length = dir.length();
     if (length < 0.01) return;
@@ -153,7 +153,7 @@ export class VFXManager {
     const side = new THREE.Vector3(dir.z, 0, -dir.x);
 
     // Rãnh nứt phát sáng xanh dọc đường
-    const groove = new THREE.Mesh(BOX_GEO, new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const groove = new THREE.Mesh(BOX_GEO, new THREE.MeshBasicMaterial({ color: fx?.groove ?? 0x00e5ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
     groove.position.copy(startPos).addScaledVector(dir, length / 2).setY(0.06);
     groove.rotation.y = Math.atan2(dir.x, dir.z);
     this.scene.add(groove);
@@ -181,7 +181,7 @@ export class VFXManager {
       body.scale.set(0.55, h, 0.55);
       body.position.y = h / 2;
       rock.add(body);
-      const tip = new THREE.Mesh(SPIKE_GEO, new THREE.MeshBasicMaterial({ color: 0x7ff6ff }));
+      const tip = new THREE.Mesh(SPIKE_GEO, new THREE.MeshBasicMaterial({ color: fx?.tip ?? 0x7ff6ff }));
       tip.scale.set(0.2, h * 0.3, 0.2);
       tip.position.y = h * 0.95;
       rock.add(tip);
@@ -199,7 +199,7 @@ export class VFXManager {
     // Hạt năng lượng xanh cuốn về phía người kéo
     for (let i = 0; i < 14; i++) {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.45), new THREE.MeshBasicMaterial({
-        map: this.particleTexture, transparent: true, opacity: 0.85, color: 0x00ffff, depthWrite: false
+        map: this.particleTexture, transparent: true, opacity: 0.85, color: fx?.groove ?? 0x00ffff, depthWrite: false
       }));
       const spawnP = endPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 0.5 + Math.random() * 1.5, (Math.random() - 0.5) * 3));
       mesh.position.copy(spawnP);
@@ -209,12 +209,12 @@ export class VFXManager {
   }
 
   // Đầu hổ gầm (khối vuông) - biểu tượng chiêu cuối
-  buildTigerHead() {
+  buildTigerHead(fx = null) {
     const g = new THREE.Group();
-    const orange = new THREE.MeshBasicMaterial({ color: 0xff9a1f, transparent: true, opacity: 0.9, depthWrite: false });
-    const white = new THREE.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: 0.9, depthWrite: false });
-    const black = new THREE.MeshBasicMaterial({ color: 0x1a1008, transparent: true, opacity: 0.9, depthWrite: false });
-    const eye = new THREE.MeshBasicMaterial({ color: 0xffef5a, transparent: true, opacity: 1, depthWrite: false });
+    const orange = new THREE.MeshBasicMaterial({ color: fx?.head ?? 0xff9a1f, transparent: true, opacity: 0.9, depthWrite: false });
+    const white = new THREE.MeshBasicMaterial({ color: fx?.muzzle ?? 0xfff1d6, transparent: true, opacity: 0.9, depthWrite: false });
+    const black = new THREE.MeshBasicMaterial({ color: fx?.stripe ?? 0x1a1008, transparent: true, opacity: 0.9, depthWrite: false });
+    const eye = new THREE.MeshBasicMaterial({ color: fx?.eye ?? 0xffef5a, transparent: true, opacity: 1, depthWrite: false });
     const box = (mat, w, h, d, x, y, z) => { const m = new THREE.Mesh(BOX_GEO, mat); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; };
     box(orange, 3.2, 2.6, 2.4, 0, 0, 0);               // đầu
     box(white, 1.8, 1.0, 1.0, 0, -0.7, 1.35);          // mõm
@@ -235,10 +235,10 @@ export class VFXManager {
   }
 
   // --- CHIÊU CUỐI: HỔ KHIẾU SƠN LÂM - đầu hổ gầm, sóng âm dạng vòm, đất nứt, đá bay ---
-  spawnRoarBlast(pos, radius = 10.0) {
+  spawnRoarBlast(pos, radius = 10.0, fx = null) {
     const p = pos.clone().setY(0);
     // Đầu hổ hiện lên phía trên, phóng to rồi tan
-    const tiger = this.buildTigerHead();
+    const tiger = this.buildTigerHead(fx);
     tiger.position.set(p.x, 9, p.z);
     this.scene.add(tiger);
     this.addFx(0.8, (k) => {
@@ -256,7 +256,7 @@ export class VFXManager {
     }, () => { this.scene.remove(tiger); tiger.traverse(o => o.material?.dispose()); });
 
     // 3 vòm sóng âm toả ra (cam -> vàng), cách nhau một nhịp
-    const colors = [0xff5a1f, 0xff9a1f, 0xffd24a];
+    const colors = fx?.domes ?? [0xff5a1f, 0xff9a1f, 0xffd24a];
     colors.forEach((c, i) => {
       const dome = new THREE.Mesh(SPHERE_GEO, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
       dome.position.set(p.x, 0, p.z);
@@ -275,9 +275,9 @@ export class VFXManager {
       }, () => { for (const m of [dome, ring]) { this.scene.remove(m); m.material.dispose(); m.geometry !== SPHERE_GEO && m.geometry.dispose(); } }, i * 0.09);
     });
 
-    this.spawnCracks(p, radius * 0.75, 0xff6a1a, 12, 1.3);
+    this.spawnCracks(p, radius * 0.75, fx?.crack ?? 0xff6a1a, 12, 1.3);
     this.spawnDustRing(p, radius, 0xa08870, 0.9);
-    this.spawnRocks(p, 22, { speedMin: 6, speedMax: 14, upMin: 5, upMax: 12, sizeMin: 0.2, sizeMax: 0.5, life: 1.0, colors: [0x5a5048, 0xff9a1f, 0x3e3833] });
+    this.spawnRocks(p, 22, { speedMin: 6, speedMax: 14, upMin: 5, upMax: 12, sizeMin: 0.2, sizeMax: 0.5, life: 1.0, colors: [0x5a5048, fx?.head ?? 0xff9a1f, 0x3e3833] });
   }
 
   // --- STUN STARS EFFECT (Yellow stars swirling above stunned target) ---
@@ -354,11 +354,11 @@ export class VFXManager {
   }
 
   // Dash Ghost
-  spawnDashGhost(characterGroup) {
+  spawnDashGhost(characterGroup, color = 0x00e5ff) {
     characterGroup.traverse((child) => {
       if (child.isMesh && child.geometry) {
         const ghostMat = new THREE.MeshBasicMaterial({
-          color: 0x00e5ff,
+          color,
           transparent: true,
           opacity: 0.65,
           depthWrite: false

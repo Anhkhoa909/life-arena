@@ -278,6 +278,11 @@ export class WindArcher extends RobloxCharacter {
     return dir.normalize();
   }
 
+  // ---------- MÀU HIỆU ỨNG (skin đổi được qua skin.fxColors) ----------
+  get fxWind() { return this.skin?.fxColors?.wind ?? WIND; }
+  get fxLeaves() { return this.skin?.fxColors?.leaves ?? LEAF_COLORS; }
+  get fxArc() { return this.skin?.fxColors?.arc ?? 0xffffff; }
+
   castSkill(key, aimPoint, vfx, targets, camera) {
     if (key === 'Z') return this.castZone(camera);
     if (key === 'X') return this.castPull(vfx, camera);
@@ -441,18 +446,18 @@ export class WindArcher extends RobloxCharacter {
     const center = this.position.clone().setY(0);
     const group = new THREE.Group();
     group.position.set(center.x, 0.05, center.z);
-    const floor = new THREE.Mesh(circleGeo, glowMat(WIND, 0.14));
+    const floor = new THREE.Mesh(circleGeo, glowMat(this.fxWind, 0.14));
     floor.rotation.x = -Math.PI / 2;
     floor.scale.setScalar(cfg.radius);
     group.add(floor);
-    const edge = new THREE.Mesh(ringGeo, glowMat(WIND, 0.85));
+    const edge = new THREE.Mesh(ringGeo, glowMat(this.fxWind, 0.85));
     edge.rotation.x = -Math.PI / 2;
     edge.scale.setScalar(cfg.radius);
     group.add(edge);
     // Các vệt gió cong xoay vòng
     const swirl = new THREE.Group();
     for (let i = 0; i < 6; i++) {
-      const arc = new THREE.Mesh(arcGeo, glowMat(0xffffff, 0.55));
+      const arc = new THREE.Mesh(arcGeo, glowMat(this.fxArc, 0.55));
       arc.rotation.x = -Math.PI / 2;
       arc.rotation.z = (i / 6) * Math.PI * 2;
       arc.scale.setScalar(cfg.radius * (0.45 + (i % 3) * 0.22));
@@ -463,7 +468,7 @@ export class WindArcher extends RobloxCharacter {
     // Lá bay vòng quanh vùng gió ở nhiều độ cao
     const orbit = new THREE.Group();
     for (let i = 0; i < 14; i++) {
-      const leaf = new THREE.Mesh(leafGeo, new THREE.MeshBasicMaterial({ color: LEAF_COLORS[i % LEAF_COLORS.length], transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+      const leaf = new THREE.Mesh(leafGeo, new THREE.MeshBasicMaterial({ color: this.fxLeaves[i % this.fxLeaves.length], transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
       const a = (i / 14) * Math.PI * 2;
       const r = cfg.radius * (0.35 + (i % 4) * 0.18);
       leaf.position.set(Math.sin(a) * r, 0.6 + (i % 5) * 0.7, Math.cos(a) * r);
@@ -475,7 +480,7 @@ export class WindArcher extends RobloxCharacter {
     // 2 lớp xoáy gió trên cao
     const upper = new THREE.Group();
     for (let i = 0; i < 4; i++) {
-      const arc = new THREE.Mesh(arcGeo, glowMat(WIND, 0.35));
+      const arc = new THREE.Mesh(arcGeo, glowMat(this.fxWind, 0.35));
       arc.rotation.x = -Math.PI / 2;
       arc.rotation.z = (i / 4) * Math.PI * 2;
       arc.scale.setScalar(cfg.radius * (0.4 + (i % 2) * 0.25));
@@ -600,7 +605,7 @@ export class WindArcher extends RobloxCharacter {
 
     // Vùng mưa: chữ nhật phía trước chỗ đứng mới
     const origin = this.position.clone().setY(0).addScaledVector(dir, cfg.rainOffset);
-    const telegraph = new THREE.Mesh(new THREE.PlaneGeometry(cfg.rainWidth, cfg.rainLength), glowMat(WIND, 0.18));
+    const telegraph = new THREE.Mesh(new THREE.PlaneGeometry(cfg.rainWidth, cfg.rainLength), glowMat(this.fxWind, 0.18));
     telegraph.geometry.translate(0, cfg.rainLength / 2, 0);
     telegraph.rotation.order = 'YXZ';
     telegraph.rotation.y = Math.atan2(dir.x, dir.z);
@@ -704,7 +709,7 @@ export class WindArcher extends RobloxCharacter {
   // Lá xanh bay lả tả (bung ra từ pos)
   spawnLeaves(pos, n = 6, spread = 2, life = 0.8) {
     for (let i = 0; i < n; i++) {
-      const leaf = new THREE.Mesh(leafGeo, new THREE.MeshBasicMaterial({ color: LEAF_COLORS[i % LEAF_COLORS.length], transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
+      const leaf = new THREE.Mesh(leafGeo, new THREE.MeshBasicMaterial({ color: this.fxLeaves[i % this.fxLeaves.length], transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
       leaf.scale.setScalar(0.9 + Math.random() * 0.5);
       leaf.position.copy(pos);
       leaf.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
@@ -725,7 +730,7 @@ export class WindArcher extends RobloxCharacter {
 
   // Đốm gió mờ (vệt sau tên)
   spawnWindMote(pos, size = 0.18, life = 0.22) {
-    const m = new THREE.Mesh(moteGeo, glowMat(WIND, 0.6));
+    const m = new THREE.Mesh(moteGeo, glowMat(this.fxWind, 0.6));
     m.position.copy(pos);
     m.scale.setScalar(size);
     this.scene.add(m);
@@ -740,7 +745,7 @@ export class WindArcher extends RobloxCharacter {
     const a = from.clone().setY(2.6), b = to.clone().setY(2.8);
     const seg = b.clone().sub(a);
     const len = Math.max(0.1, seg.length());
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1, 6), glowMat(WIND, 0.9));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1, 6), glowMat(this.fxWind, 0.9));
     beam.position.copy(a).addScaledVector(seg, 0.5);
     beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), seg.clone().normalize());
     beam.scale.y = len;
@@ -748,7 +753,7 @@ export class WindArcher extends RobloxCharacter {
     // Các mắt xích sáng chạy dọc sợi
     const links = [];
     for (let i = 0; i < 6; i++) {
-      const l = new THREE.Mesh(moteGeo, glowMat(0xffffff, 0.9));
+      const l = new THREE.Mesh(moteGeo, glowMat(this.fxArc, 0.9));
       l.scale.setScalar(0.22);
       this.scene.add(l);
       links.push(l);
@@ -768,7 +773,7 @@ export class WindArcher extends RobloxCharacter {
   }
 
   spawnRingFlash(pos, radius, duration) {
-    const ring = new THREE.Mesh(ringGeo, glowMat(WIND, 0.9));
+    const ring = new THREE.Mesh(ringGeo, glowMat(this.fxWind, 0.9));
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(pos.x, 0.08, pos.z);
     ring.scale.setScalar(0.3);

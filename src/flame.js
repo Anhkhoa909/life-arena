@@ -181,7 +181,7 @@ export class FlameFist extends RobloxCharacter {
       flames.position.y = -1.25;
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
-        const f = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 5), glowMat(i % 2 ? FIRE : FIRE_HOT, 0.1));
+        const f = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 5), glowMat(i % 2 ? this.fxFire : this.fxHot, 0.1));
         f.geometry.translate(0, 0.35, 0); // gốc lửa ở đốt tay, lửa vươn ra ngoài
         f.position.set(Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5);
         f.rotation.set(Math.cos(a) * 0.9, 0, -Math.sin(a) * 0.9);
@@ -192,12 +192,17 @@ export class FlameFist extends RobloxCharacter {
     }
 
     // Quầng lửa bao quanh người khi quá nhiệt
-    this.aura = new THREE.Mesh(sphereGeo, glowMat(EMBER, 0));
+    this.aura = new THREE.Mesh(sphereGeo, glowMat(this.fxEmber, 0));
     this.aura.position.y = 3.0;
     this.aura.scale.set(2.4, 3.2, 2.4);
     this.aura.visible = false;
     this.group.add(this.aura);
   }
+
+  // ---------- MÀU HIỆU ỨNG (skin đổi được qua skin.fxColors; rồng lửa: fxColors.dragon) ----------
+  get fxFire() { return this.skin?.fxColors?.fire ?? FIRE; }
+  get fxHot() { return this.skin?.fxColors?.hot ?? FIRE_HOT; }
+  get fxEmber() { return this.skin?.fxColors?.ember ?? EMBER; }
 
   // ---------- NỘI TẠI: NHIỆT HUYẾT ----------
   get isOverheated() {
@@ -231,7 +236,7 @@ export class FlameFist extends RobloxCharacter {
     this.coolTimer = 0;
     this.overheatTimer = P.overheatSeconds;
     this.selfBurnTick = 0;
-    this.spawnBlast(this.position.clone(), 3.2, FIRE_HOT, 0.4);
+    this.spawnBlast(this.position.clone(), 3.2, this.fxHot, 0.4);
     soundFX.playFierceRoar();
   }
 
@@ -248,7 +253,7 @@ export class FlameFist extends RobloxCharacter {
     if (b) { b.timer = Math.max(b.timer, seconds); b.dps = Math.max(b.dps, dps); return; }
     const fx = new THREE.Group();
     for (let i = 0; i < 4; i++) {
-      const f = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 5), glowMat(i % 2 ? FIRE : FIRE_HOT, 0.85));
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 5), glowMat(i % 2 ? this.fxFire : this.fxHot, 0.85));
       const a = (i / 4) * Math.PI * 2;
       f.position.set(Math.sin(a) * 0.7, 0, Math.cos(a) * 0.7);
       fx.add(f);
@@ -385,7 +390,7 @@ export class FlameFist extends RobloxCharacter {
     this.position.lerpVectors(d.start, d.end, k);
     this.position.y = 0;
     d.trailCd -= dt;
-    if (d.trailCd <= 0) { d.trailCd = 0.03; this.spawnEmber(this.position.clone().setY(2.5), FIRE, 0.9); }
+    if (d.trailCd <= 0) { d.trailCd = 0.03; this.spawnEmber(this.position.clone().setY(2.5), this.fxFire, 0.9); }
     // Trúng mọi kẻ địch trên đường lao (mỗi kẻ 1 lần)
     for (const t of this.getSkillTargets(targets)) {
       if (d.hit.has(t) || t.isStructure) continue;
@@ -395,7 +400,7 @@ export class FlameFist extends RobloxCharacter {
       this.strike(t, cfg.damage, 'skill');
       if (!t.isDead) t.knockback?.(d.dir, cfg.knockback, 0);
       this.onHit(t, cfg.heat, false);
-      this.spawnBlast(t.position.clone(), 1.8, FIRE_HOT, 0.25);
+      this.spawnBlast(t.position.clone(), 1.8, this.fxHot, 0.25);
       if (vfx) vfx.spawnHitSparks(t.position.clone().setY(2.6));
       soundFX.playHitImpact(true);
       camera?.addShake?.(0.15);
@@ -416,7 +421,7 @@ export class FlameFist extends RobloxCharacter {
       if (!t.isDead) t.applySlow?.(cfg.slow, cfg.slowDuration);
     }
     const big = this.heat / FLAME_SKILLS.PASSIVE.maxHeat;
-    this.spawnBlast(this.position.clone(), cfg.radius, big > 0.6 ? FIRE_HOT : FIRE, 0.45);
+    this.spawnBlast(this.position.clone(), cfg.radius, big > 0.6 ? this.fxHot : this.fxFire, 0.45);
     // Xả sạch nhiệt: đang quá nhiệt thì tắt luôn (và vào nguội); chưa quá nhiệt thì chỉ về 0
     if (this.isOverheated) this.endOverheat();
     else this.heat = 0;
@@ -431,10 +436,11 @@ export class FlameFist extends RobloxCharacter {
     const g = new THREE.Group();
     const head = new THREE.Group();
     g.add(head);
-    const hot = solidMat(0xffb020, 1);    // màu đặc: cộng sáng trên nền tối bị cháy thành trắng
-    const fire = solidMat(0xff5a10, 1);
-    const dark = solidMat(0x7a1000, 1);
-    const eyeMat = solidMat(0xfff27a, 1);
+    const D = this.skin?.fxColors?.dragon ?? {};
+    const hot = solidMat(D.hot ?? 0xffb020, 1);    // màu đặc: cộng sáng trên nền tối bị cháy thành trắng
+    const fire = solidMat(D.fire ?? 0xff5a10, 1);
+    const dark = solidMat(D.dark ?? 0x7a1000, 1);
+    const eyeMat = solidMat(D.eye ?? 0xfff27a, 1);
     part(head, fire, 1.6, 1.1, 2.0, 0, 0, 0);          // sọ
     part(head, hot, 1.2, 0.5, 1.4, 0, -0.1, 1.2);      // mõm trên
     const jaw = part(head, fire, 1.0, 0.3, 1.3, 0, -0.65, 1.0);
@@ -448,7 +454,7 @@ export class FlameFist extends RobloxCharacter {
     }
     // Thân: các đốt lửa nhỏ dần nối sau đầu (vị trí cập nhật theo đường uốn lượn)
     const segs = [];
-    const halo = glowMat(FIRE, 0.25);
+    const halo = glowMat(this.fxFire, 0.25);
     for (let i = 0; i < 12; i++) {
       const sz = 0.95 - i * 0.055;
       const seg = new THREE.Mesh(sphereGeo, i % 3 === 0 ? dark : (i % 2 ? fire : hot));
@@ -478,7 +484,7 @@ export class FlameFist extends RobloxCharacter {
     this.dragons.push({ ...d, dir, origin, traveled: 0, hit: new Set(), time: 0 });
     // Nhiệt lên đầy -> quá nhiệt ngay (đang quá nhiệt thì làm mới thời gian)
     if (!this.isPuppet) this.startOverheat();
-    this.spawnBlast(origin.clone().addScaledVector(dir, 1.5), 2.2, FIRE_HOT, 0.3);
+    this.spawnBlast(origin.clone().addScaledVector(dir, 1.5), 2.2, this.fxHot, 0.3);
     soundFX.playFierceRoar();
     camera?.addShake?.(0.25);
     return true;
@@ -500,7 +506,7 @@ export class FlameFist extends RobloxCharacter {
         const p = at(Math.max(0, dr.traveled - 0.95 * (k + 1)));
         seg.position.set(p.x - dr.group.position.x, 0.2 + Math.sin(dr.time * 12 + k) * 0.25, p.z - dr.group.position.z);
       });
-      if (Math.random() < 0.6) this.spawnEmber(hp.clone().setY(2.8), Math.random() < 0.5 ? FIRE : FIRE_HOT, 1.2);
+      if (Math.random() < 0.6) this.spawnEmber(hp.clone().setY(2.8), Math.random() < 0.5 ? this.fxFire : this.fxHot, 1.2);
 
       // Trúng mọi kẻ địch trong dải (mỗi kẻ 1 lần) khi đầu rồng lướt qua
       for (const t of this.getSkillTargets(targets)) {
@@ -513,13 +519,13 @@ export class FlameFist extends RobloxCharacter {
         dr.hit.add(t);
         this.strike(t, cfg.damage, 'ult');
         this.applyBurn(t, cfg.burnSeconds);
-        this.spawnBlast(t.position.clone(), 2.0, FIRE_HOT, 0.3);
+        this.spawnBlast(t.position.clone(), 2.0, this.fxHot, 0.3);
         if (vfx) vfx.spawnHitSparks(t.position.clone().setY(2.6));
         soundFX.playHitImpact(true);
         camera?.addShake?.(0.2);
       }
       if (dr.traveled >= cfg.length) {
-        this.spawnBlast(hp.clone(), 2.6, FIRE, 0.35);
+        this.spawnBlast(hp.clone(), 2.6, this.fxFire, 0.35);
         this.scene.remove(dr.group);
         disposeTree(dr.group);
         this.dragons.splice(i, 1);
@@ -542,13 +548,13 @@ export class FlameFist extends RobloxCharacter {
     const floor = new THREE.Mesh(circleGeo, glowMat(color, 0.45));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(pos.x, 0.07, pos.z);
-    const ring = new THREE.Mesh(ringGeo, glowMat(FIRE_HOT, 0.9));
+    const ring = new THREE.Mesh(ringGeo, glowMat(this.fxHot, 0.9));
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(pos.x, 0.1, pos.z);
     const dome = new THREE.Mesh(sphereGeo, glowMat(color, 0.35));
     dome.position.set(pos.x, 0.5, pos.z);
     this.scene.add(floor, ring, dome);
-    for (let i = 0; i < 8; i++) this.spawnEmber(new THREE.Vector3(pos.x + (Math.random() - 0.5) * radius, 0.8, pos.z + (Math.random() - 0.5) * radius), i % 2 ? FIRE : FIRE_HOT, 1.4);
+    for (let i = 0; i < 8; i++) this.spawnEmber(new THREE.Vector3(pos.x + (Math.random() - 0.5) * radius, 0.8, pos.z + (Math.random() - 0.5) * radius), i % 2 ? this.fxFire : this.fxHot, 1.4);
     this.addEffect(duration, (k) => {
       const r = radius * (0.3 + 0.7 * Math.sqrt(k));
       floor.scale.setScalar(r);
@@ -581,7 +587,7 @@ export class FlameFist extends RobloxCharacter {
   spawnPunchFlame(finisher) {
     const dir = new THREE.Vector3(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));
     const p = this.position.clone().addScaledVector(dir, 2.8).setY(2.6);
-    const ball = new THREE.Mesh(sphereGeo, glowMat(this.heat >= FLAME_SKILLS.PASSIVE.burnAt || this.isOverheated ? FIRE_HOT : FIRE, 0.75));
+    const ball = new THREE.Mesh(sphereGeo, glowMat(this.heat >= FLAME_SKILLS.PASSIVE.burnAt || this.isOverheated ? this.fxHot : this.fxFire, 0.75));
     ball.position.copy(p);
     this.scene.add(ball);
     const s = finisher ? 1.3 : 0.8;
@@ -637,7 +643,7 @@ export class FlameFist extends RobloxCharacter {
       this.emberCd -= dt;
       if (this.emberCd <= 0) {
         this.emberCd = 0.06;
-        this.spawnEmber(this.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random() * 3, (Math.random() - 0.5) * 2)), Math.random() < 0.5 ? FIRE : EMBER, 1);
+        this.spawnEmber(this.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random() * 3, (Math.random() - 0.5) * 2)), Math.random() < 0.5 ? this.fxFire : this.fxEmber, 1);
       }
     }
 

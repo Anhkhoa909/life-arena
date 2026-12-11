@@ -163,5 +163,11 @@
 - Hòm Đại Tiệc vẫn xét skin đã sở hữu thật (`ownsSkinSaved`), không bị "Đã có" hết khi đang ở chế độ thử.
 - `test_skills` 874/874. Edge headless: build 0 Ruby + khóa bình thường; dev 999.999 Ruby + nhãn thử + không khóa; chọn tướng ẩn nút: ổn.
 
+### 105. Hiệu ứng chiêu cho 4 skin Hòm Đại Tiệc (11/12/2026)
+- Người dùng: "các skin chưa có hiệu ứng, vẫn cũ". Leonidas, Abihinho, Oriaris lên **Bậc 2** (đổi màu hiệu ứng chiêu + hào quang), Venkai đậm hơn.
+- Móc màu theo `skin.fxColors` (giống Hắc Giông): archer.js `fxWind/fxLeaves/fxArc`; flame.js `fxFire/fxHot/fxEmber` + `fxColors.dragon`; vfx.js `spawnSlamImpact/spawnFissureTrail/spawnRoarBlast/buildTigerHead` nhận `fx`, `spawnDashGhost` nhận màu (Đấu Sĩ truyền `this.skin?.fxColors`). Không có skin thì giữ màu cũ.
+- Leonidas: gió hồng, lá thành cánh hoa hồng, vệt xoáy vàng. Abihinho: lửa vàng kim, tàn lửa đỏ, rồng vàng vảy đen mắt đỏ. Oriaris: nứt / chấn động / bóng lướt vàng, đầu hổ thành sư tử vàng bờm nâu. Venkai: mực lục thẫm + mảnh vụn + tia vàng.
+- `test_skills` 874/874, `test_online` 94/94. Edge headless trong Đấu tập: cả 4 skin đổi màu chiêu rõ, bản gốc không đổi.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

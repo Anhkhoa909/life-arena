@@ -1252,10 +1252,12 @@ export const SKINS = {
   // cài hoa, váy nhung đỏ rượu nhiều tầng viền vàng, cổ áo xếp ly, hoa hồng trên ngực; cung vàng quấn dây hoa hồng,
   // nốt nhạc vàng bay quanh đầu.
   'archer-leonidas': {
-    id: 'archer-leonidas', champ: 'archer', name: 'Ca Sĩ Nhà Leonidas', tier: 3, tags: ['event'], added: '2026-12-11',
+    id: 'archer-leonidas', champ: 'archer', name: 'Ca Sĩ Nhà Leonidas', tier: 2, tags: ['event'], added: '2026-12-11',
     desc: 'Giọng ca của nhà hát Leonidas. Đêm khai tiệc, cô hát dưới chiếc mặt nạ vàng, và mũi tên nào cũng mang theo một cánh hồng.',
     source: 'Hòm Đại Tiệc (sự kiện Đại Tiệc Thiên Tài)',
     palette: { torso: 0x7a1230, legs: 0x4a0a1e, skin: 0xf8d6b8, accent: GOLD, accentEmissive: 0x6a4a00 },
+    // Hiệu ứng chiêu: gió hồng, lá -> cánh hoa hồng, vệt xoáy & mắt xích vàng
+    fxColors: { wind: 0xff7aa0, leaves: [0xff2d55, 0xff6a8a, 0xc8103a, 0xffd0dc], arc: 0xffd86a },
     build(champ) {
       stripGear(champ, [champ.bowPivot]);
       const gold = goldMat(champ);
@@ -1340,17 +1342,20 @@ export const SKINS = {
       champ.skinTicks.push((dt, t) => { notes.rotation.y = t * 1.2; notes.position.y = 0.6 + Math.sin(t * 2.2) * 0.12; });
       // Mũi tên: lông đuôi hồng
       champ.arrowMats?.fletch.color.setHex(0xff2d55);
-    }
+    },
+    aura: 0xff5a8a
   },
 
   // Sảnh Abihinho: vệ sĩ sòng bài của gia tộc tài phiệt - comple đen, gi-lê vàng, sơ mi trắng, cà vạt đỏ,
   // tóc đen vuốt keo một vệt vàng, kính đen, tai nghe dây xoắn, dây chuyền vàng, huy hiệu phỉnh sòng bài trên ngực,
   // nắm đấm đeo nhẫn đấm vàng (vẫn bốc lửa theo nhiệt).
   'flame-abihinho': {
-    id: 'flame-abihinho', champ: 'flame', name: 'Vệ Sĩ Sòng Bài Abihinho', tier: 3, tags: ['event'], added: '2026-12-11',
+    id: 'flame-abihinho', champ: 'flame', name: 'Vệ Sĩ Sòng Bài Abihinho', tier: 2, tags: ['event'], added: '2026-12-11',
     desc: 'Đứng gác bàn cược lớn nhất thế kỷ. Kính đen không bao giờ tháo, và chưa ai thắng được ván nào với nắm đấm vàng của anh.',
     source: 'Hòm Đại Tiệc (sự kiện Đại Tiệc Thiên Tài)',
     palette: { torso: 0x16161c, legs: 0x16161c, accent: GOLD, accentEmissive: 0x6a4a00 },
+    // Hiệu ứng chiêu: lửa vàng kim, tàn lửa đỏ như phỉnh sòng bài; Viêm Long Quyền thành rồng vàng vảy đen mắt đỏ
+    fxColors: { fire: 0xffb627, hot: 0xfff0a8, ember: 0xff2a44, dragon: { hot: 0xffe27a, fire: 0xd8a020, dark: 0x1c1c24, eye: 0xff2a3a } },
     build(champ) {
       stripGear(champ, champ.fistGlows ?? []);
       const gold = goldMat(champ);
@@ -1413,16 +1418,21 @@ export const SKINS = {
         box(shin, suit, 1.06, 0.8, 1.06, 0, 0, 0);
         box(shin, shoe, 1.08, 0.24, 1.3, 0, -0.42, 0.12);
       }
-    }
+    },
+    aura: 0xffc83d
   },
 
   // Sảnh Oriaris: cận vệ trong lễ ban danh - quân phục lễ trắng ngà, cầu vai vàng tua rua, dải băng nâu chéo ngực,
   // hàng khuy vàng, mũ lễ cao màu nâu gắn huy hiệu tháp, găng trắng; khiên tháp vàng to trên tay trái.
   'brawler-oriaris': {
-    id: 'brawler-oriaris', champ: 'brawler', name: 'Cận Vệ Oriaris', tier: 3, tags: ['event'], added: '2026-12-11',
+    id: 'brawler-oriaris', champ: 'brawler', name: 'Cận Vệ Oriaris', tier: 2, tags: ['event'], added: '2026-12-11',
     desc: 'Đứng cạnh chiếc nôi trong lễ ban danh. "One world. One throne. One name." Khiên tháp vàng chưa từng lùi một bước.',
     source: 'Hòm Đại Tiệc (sự kiện Đại Tiệc Thiên Tài)',
     palette: { torso: 0xf2ead8, legs: 0x3a2618, skin: 0xf0c49a, accent: GOLD, accentEmissive: 0x6a4a00 },
+    // Hiệu ứng chiêu: rãnh nứt & cột đá đầu vàng, vòng chấn động vàng, bóng lướt vàng;
+    // chiêu cuối: đầu hổ thành sư tử vàng bờm nâu (màu gia tộc Oriaris), vòm sóng vàng -> trắng ngà
+    fxColors: { groove: 0xffc83d, tip: 0xfff0a0, ring: 0xfff0a0, crack: 0xffc83d, ghost: 0xffd86a,
+      head: 0xffc83d, muzzle: 0xfff4e0, stripe: 0x6b3e1f, eye: 0xffffff, domes: [0xffb627, 0xffd86a, 0xfff2c8] },
     build(champ) {
       stripGear(champ);
       const gold = goldMat(champ);
@@ -1482,7 +1492,8 @@ export const SKINS = {
       box(shield, brown, 0.5, 1.1, 0.1, 0, -0.1, 0.1);
       for (const x of [-0.18, 0, 0.18]) box(shield, brown, 0.13, 0.18, 0.1, x, 0.53, 0.1);
       box(shield, darkBrown, 0.18, 0.3, 0.12, 0, -0.45, 0.12); // cổng tháp
-    }
+    },
+    aura: 0xffd86a
   },
 
   // Sảnh Venkai: vệ sĩ báo đen của gia tộc "man rợ" mà xa hoa - kỳ giông khoác áo lông thú, tai báo đen, mắt ngọc
@@ -1493,7 +1504,7 @@ export const SKINS = {
     desc: 'Báo đen đeo vương miện của nhà Venkai. Ngửi thấy mùi lưu huỳnh khi ba gia tộc kia chỉ thấy rượu và hoa.',
     source: 'Hòm Đại Tiệc (sự kiện Đại Tiệc Thiên Tài)',
     palette: { torso: 0x101012, legs: 0x0c0c0e, skin: 0x141416, accent: 0x1a5a3a },
-    fxColors: { blood: 0x3fd49a, ink: 0x0a0f0c, gloss: 0x1f3a2c, edge: 0x0d4a30 },
+    fxColors: { blood: 0x3fd49a, ink: 0x06140e, gloss: 0x2a5a40, edge: 0x0d4a30, shards: true, spark: 0xffc83d },
     build(champ) {
       const gold = goldMat(champ);
       const fur = stdMat(champ, 0x2a2420, { roughness: 1, flatShading: true });

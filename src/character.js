@@ -817,7 +817,7 @@ export class RobloxCharacter {
     if (vfx) {
       const fissureStart = this.position.clone();
       fissureStart.y = 0;
-      vfx.spawnFissureTrail(fissureStart, fissureEnd);
+      vfx.spawnFissureTrail(fissureStart, fissureEnd, this.skin?.fxColors);
     }
 
     // Kiểm tra trúng: hình chữ nhật dài cfg.length, rộng cfg.width phía trước (nhiều mục tiêu)
@@ -862,7 +862,7 @@ export class RobloxCharacter {
     camera?.addShake?.(0.45);
 
     if (vfx) {
-      vfx.spawnRoarBlast(this.position, cfg.radius);
+      vfx.spawnRoarBlast(this.position, cfg.radius, this.skin?.fxColors);
     }
 
     // Sát thương + hất tung + choáng mọi kẻ địch trong bán kính sóng âm
@@ -892,7 +892,7 @@ export class RobloxCharacter {
     }
 
     soundFX.playDash();
-    if (vfx) vfx.spawnDashGhost(this.root);
+    if (vfx) vfx.spawnDashGhost(this.root, this.skin?.fxColors?.ghost);
   }
 
   // Đòn đánh thường: trúng 1 mục tiêu gần nhất trong hình nón phía trước (kể cả trụ)
@@ -1012,7 +1012,7 @@ export class RobloxCharacter {
       this.position.y = 4 * SKILLS.Z.arcHeight * t * (1 - t);
 
       if (vfx && Math.random() < 0.6) {
-        vfx.spawnDashGhost(this.root);
+        vfx.spawnDashGhost(this.root, this.skin?.fxColors?.ghost);
       }
 
       if (t >= 1.0) {
@@ -1021,7 +1021,7 @@ export class RobloxCharacter {
 
         soundFX.playGroundSlamImpact();
         camera?.addShake?.(0.4);
-        if (vfx) vfx.spawnSlamImpact(this.position, SKILLS.Z.radius);
+        if (vfx) vfx.spawnSlamImpact(this.position, SKILLS.Z.radius, this.skin?.fxColors);
 
         // Dập đất: sát thương + hất văng mọi kẻ địch trong bán kính
         for (const target of this.getSkillTargets(targets)) {
@@ -1053,7 +1053,7 @@ export class RobloxCharacter {
       this.dashTimer -= dt;
       const dashSpeed = 40.0;
       this.position.addScaledVector(this.dashDirection, dashSpeed * dt);
-      if (vfx && Math.random() < 0.5) vfx.spawnDashGhost(this.root);
+      if (vfx && Math.random() < 0.5) vfx.spawnDashGhost(this.root, this.skin?.fxColors?.ghost);
       if (this.dashTimer <= 0) this.isDashing = false;
     }
 
@@ -1165,17 +1165,17 @@ export class RobloxCharacter {
     if (this.roarTimer > 0) { this.roarTimer -= dt; if (this.roarTimer <= 0) this.isRoaring = false; }
     if (this.isDashing) {
       this.dashTimer -= dt;
-      if (vfx && Math.random() < 0.5) vfx.spawnDashGhost(this.root);
+      if (vfx && Math.random() < 0.5) vfx.spawnDashGhost(this.root, this.skin?.fxColors?.ghost);
       if (this.dashTimer <= 0) this.isDashing = false;
     }
     if (this.isLeaping) {
       // Nhảy bổ: vị trí theo chủ phòng, ở đây chỉ chạy thời gian để tư thế & hiệu ứng tiếp đất đúng lúc
       this.leapTimer += dt;
-      if (vfx && Math.random() < 0.6) vfx.spawnDashGhost(this.root);
+      if (vfx && Math.random() < 0.6) vfx.spawnDashGhost(this.root, this.skin?.fxColors?.ghost);
       if (this.leapTimer >= this.leapDuration) {
         this.isLeaping = false;
         soundFX.playGroundSlamImpact();
-        if (vfx) vfx.spawnSlamImpact(this.position.clone().setY(0), SKILLS.Z.radius);
+        if (vfx) vfx.spawnSlamImpact(this.position.clone().setY(0), SKILLS.Z.radius, this.skin?.fxColors);
       }
     }
     this.isGrounded = this.position.y < 0.05 || this.isLeaping;
