@@ -5,7 +5,7 @@ import { viewport, tryLockLandscape } from './viewport.js';
 // ========================================================
 // ĐIỀU KHIỂN CẢM ỨNG (ĐIỆN THOẠI)
 // - Joystick nổi bên trái: chạm vào đâu ở nửa trái màn hình thì joystick hiện ở đó.
-//   Đẩy sát mép = chạy nhanh.
+//   (11/12/2026: luôn chạy nhanh, không cần đẩy sát mép nữa)
 // - Nút chiêu xếp chéo góc phải (dùng lại các ô chiêu của thanh chiêu, CSS xếp lại):
 //   * Chạm nhanh: tự nhắm kẻ địch gần nhất (chiêu quanh người thì tung ngay).
 //   * Giữ & kéo: ngắm theo hướng / khoảng cách kéo, có vùng chỉ báo; thả để tung.

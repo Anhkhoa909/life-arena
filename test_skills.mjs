@@ -822,6 +822,9 @@ console.log('\n[Trận] Bot né chiêu');
     ['tyrant', 'C', 4], ['golem', 'X', 8], ['archer', 'C', 8]];
   for (const [kind, key, dist] of CASES) {
     check(`không né: ${kind} ${key} trúng`, shot(kind, key, dist, 0).hit);
+    // Mặt Trời (Bạo Quân C) làm chậm 35% + khoá lướt lúc nạp: từ 11/12/2026 tốc chạy chung 12 (bỏ chạy nước rút 14.5)
+    // nên ở 4m chạy bộ không thoát kịp nữa -> chỉ kiểm "không né thì trúng"
+    if (kind === 'tyrant' && key === 'C') continue;
     let hits = 0;
     for (let i = 0; i < 5; i++) if (shot(kind, key, dist, 1).hit) hits++;
     check(`luôn né (Khó): ${kind} ${key} không trúng`, hits === 0, `(trúng ${hits}/5)`);
@@ -1495,12 +1498,12 @@ console.log('\n[Hộ Vệ] Z - Cõng Chạy');
   check('dùng được Z', g.castSkill('Z', null, null, world, null));
   const z0 = g.position.z;
   g.applyMovement(new THREE.Vector3(0, 0, -1), true, false, 1);
-  check(`tăng tốc +${GZ.speedBonus * 100}%`, Math.abs((z0 - g.position.z) - GOLEM_STATS.walkSpeed * (1 + GZ.speedBonus)) < 1e-6);
+  check(`tăng tốc +${GZ.speedBonus * 100}%`, Math.abs((z0 - g.position.z) - g.runSpeed * (1 + GZ.speedBonus)) < 1e-6);
   check('1v1 không có đồng đội: không cõng ai', g.carried === null);
   runAll(world, [g], GZ.duration + 0.1);
   const z1 = g.position.z;
   g.applyMovement(new THREE.Vector3(0, 0, -1), true, false, 1);
-  check('hết thời gian thì về tốc độ thường', Math.abs((z1 - g.position.z) - GOLEM_STATS.walkSpeed) < 1e-6);
+  check('hết thời gian thì về tốc độ thường', Math.abs((z1 - g.position.z) - g.runSpeed) < 1e-6);
 }
 {
   const { scene, world, g } = golemArena();
@@ -1833,7 +1836,7 @@ console.log('\n[Tiễn Nữ] X - Câu Hồn Tiễn');
   check(`bị làm chậm ${AX.slow * 100}%`, foe.isSlowed && Math.abs(foe.slowFactor - (1 - AX.slow)) < 1e-9);
   const z0 = foe.position.z;
   foe.applyMovement(new THREE.Vector3(0, 0, -1), true, false, 0.5);
-  check('chạy chậm hơn bình thường', Math.abs((z0 - foe.position.z) - CHAMPION.walkSpeed * 0.5 * (1 - AX.slow)) < 1e-6);
+  check('chạy chậm hơn bình thường', Math.abs((z0 - foe.position.z) - foe.runSpeed * 0.5 * (1 - AX.slow)) < 1e-6);
   runAll(world, [ar, foe], AX.slowDuration);
   check('hết làm chậm', !foe.isSlowed && foe.slowFactor === 1);
 }
@@ -3035,7 +3038,7 @@ console.log('\n[Ảnh Sát] Nguyệt Ảnh Phi Tiêu: 2 dạng trăng, tốc bi�
     // Trăng Tròn chạy nhanh hơn thật
     const p0 = sh.position.clone();
     sh.applyMovement(new THREE.Vector3(1, 0, 0), true, false, 1);
-    check('Trăng Tròn: chạy nhanh hơn 20%', Math.abs((sh.position.x - p0.x) - sh.walkSpeed * (1 + S.MOON.fullSpeedBonus)) < 1e-6);
+    check('Trăng Tròn: chạy nhanh hơn 20%', Math.abs((sh.position.x - p0.x) - sh.runSpeed * (1 + S.MOON.fullSpeedBonus)) < 1e-6);
     run(world, [sh], S.C.cooldown + 0.1);
     check('C: hết hồi chiêu đổi về Trăng Khuất', sh.castSkill('C', null, null, world, null) && sh.form === 'dark');
     sh.die(null); sh.respawn();

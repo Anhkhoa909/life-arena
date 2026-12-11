@@ -185,5 +185,11 @@
 - Xong 4 hồi: nút sự kiện ghi "trận cuối Vị Khách Không Mời sắp mở" (thay "đã khép lại").
 - `test_skills` 880/880 (+6 test Hồi 4 / Đêm Săn). Edge headless: bản đồ Hồi 4, địch 20m ẩn / 8m hiện, xong 4 hồi: ổn.
 
+### 109. Bỏ phím Shift (chạy nhanh) + Space (nhảy), một tốc chạy chung (11/12/2026)
+- controls.js bỏ Shift / Space; joystick không còn "đẩy sát mép = chạy nhanh".
+- Mọi tướng (người, bot, điện thoại) chạy `runSpeed = walk + RUN_BLEND·(sprint - walk)`, `RUN_BLEND = 0.5` -> 12.0 (13.0 bị chê nhanh quá). Tướng nhanh / chậm giữ tỉ lệ. Hắc Giông lặn vẫn 2.5x tốc đi bộ.
+- Hệ quả: Bạo Quân C (chậm 35% + khoá lướt) ở 4m bot Khó chạy không thoát nữa -> test chỉ kiểm "không né thì trúng"; ghi TODO chơi thử.
+- `test_skills` 879/879, `test_online` 94/94.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

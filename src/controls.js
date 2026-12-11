@@ -58,11 +58,7 @@ export class InputManager {
       if (code === 'KeyS' || code === 'ArrowDown') this.keys.backward = true;
       if (code === 'KeyA' || code === 'ArrowLeft') this.keys.left = true;
       if (code === 'KeyD' || code === 'ArrowRight') this.keys.right = true;
-      if (code === 'ShiftLeft' || code === 'ShiftRight') this.keys.sprint = true;
-      if (code === 'Space') {
-        this.keys.jump = true;
-        this.character.jump();
-      }
+      // 11/12/2026: bỏ phím Shift (chạy nhanh: giờ luôn chạy nhanh) và Space (nhảy)
       if (code === 'KeyQ') {
         this.handleDash();
       }
@@ -91,8 +87,6 @@ export class InputManager {
       if (code === 'KeyS' || code === 'ArrowDown') this.keys.backward = false;
       if (code === 'KeyA' || code === 'ArrowLeft') this.keys.left = false;
       if (code === 'KeyD' || code === 'ArrowRight') this.keys.right = false;
-      if (code === 'ShiftLeft' || code === 'ShiftRight') this.keys.sprint = false;
-      if (code === 'Space') this.keys.jump = false;
       if (code === 'KeyF') {
         this.keys.block = false;
         this.character.isBlocking = false;
@@ -271,12 +265,11 @@ export class InputManager {
     if (this.keys.right) moveDir.add(camRight);
     if (this.keys.left) moveDir.sub(camRight);
 
-    // Joystick cảm ứng: đẩy sát mép thì chạy nhanh
+    // Joystick cảm ứng (luôn chạy nhanh như bàn phím)
     const stick = this.touchMove.length();
-    let sprint = this.keys.sprint;
+    const sprint = true;
     if (stick > 0.15) {
       moveDir.addScaledVector(camForward, this.touchMove.y).addScaledVector(camRight, this.touchMove.x);
-      if (stick > 0.92) sprint = true;
     }
 
     const hasInput = (moveDir.lengthSq() > 0.001);

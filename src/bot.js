@@ -128,7 +128,7 @@ export class BotController {
     // Chạy bộ không kịp thì lướt
     const need = horizontalDistance(c.position, this.dodgeGoal);
     const soonest = Math.min(...threats.map(h => h.timeTo(c.position)));
-    const runSpeed = c.sprintSpeed * (c.moveSpeedMultiplier ?? 1) * (c.slowFactor ?? 1);
+    const runSpeed = (c.runSpeed ?? c.sprintSpeed) * (c.moveSpeedMultiplier ?? 1) * (c.slowFactor ?? 1);
     if (need / runSpeed > soonest && c.dashCooldown <= 0 && !c.isDashing && !c.isMobilityLocked) {
       const dir = new THREE.Vector3(this.dodgeGoal.x - c.position.x, 0, this.dodgeGoal.z - c.position.z);
       if (dir.lengthSq() > 0.01) c.dash(dir.normalize(), vfx);

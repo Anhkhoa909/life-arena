@@ -22,6 +22,9 @@ export const CHAMPION = {
   walkSpeed: 9.5,
   sprintSpeed: 14.5
 };
+// 11/12/2026 (người dùng): bỏ phím chạy nhanh -> mọi tướng chạy 1 tốc độ cố định.
+// walk + 50% khoảng (sprint - walk) = 12.0 với tướng thường (13.0 bị chê "nhanh quá"); tướng nhanh / chậm giữ tỉ lệ riêng
+export const RUN_BLEND = 0.5;
 
 // --- LUẬT TRẬN 1v1 ---
 export const MATCH = {

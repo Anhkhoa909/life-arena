@@ -269,9 +269,9 @@ export class BlackAxolotl extends RobloxCharacter {
   get stackCount() { return this.isDragon ? Math.ceil(this.dragonTimer) : Math.floor(this.rage); }
   get stackSlot() { return 'C'; }
 
-  // Lặn: x2.5 tốc ĐI BỘ (chạy nước rút không cộng thêm) · Xoáy: chậm lại · Rồng: nhanh hơn chút
+  // Lặn: x2.5 tốc ĐI BỘ (tốc chạy chung không cộng thêm) · Xoáy: chậm lại · Rồng: nhanh hơn chút
   get moveSpeedMultiplier() {
-    if (this.isSubmerged) return K.Z.speedMultiplier * this.walkSpeed / (this.isSprinting ? this.sprintSpeed : this.walkSpeed);
+    if (this.isSubmerged) return K.Z.speedMultiplier * this.walkSpeed / this.runSpeed;
     if (this.isSpinning) return K.X.spinSpeedFactor;
     if (this.isDragon) return 1.1;
     return 1;

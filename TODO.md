@@ -40,6 +40,7 @@
 - [ ] 3 mức độ khó: chỉnh lại số nếu cần.
 
 ## Cân bằng / chỉnh số
+- [ ] Tốc chạy chung 12 (11/12, bỏ Shift chạy nhanh + Space nhảy): chơi thử nhịp trận; Bạo Quân C (chậm 35% + khoá lướt) ở gần giờ khó né hơn - xem có quá mạnh không. Chỉnh `RUN_BLEND` trong skillConfig.js.
 - [ ] Xem lại sát thương đấm thường của Đấu Sĩ.
 - [ ] Tăng hồi chiêu cuối (lưu ý quy tắc hồi chiêu ≤ 8s).
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { soundFX } from './audio.js';
-import { SKILLS, CHAMPION } from './skillConfig.js';
+import { SKILLS, CHAMPION, RUN_BLEND } from './skillConfig.js';
 import { Vital } from './vitals.js';
 import { UnitStatus } from './status.js';
 import { horizontalDistance } from './world.js';
@@ -289,14 +289,18 @@ export class RobloxCharacter {
   }
 
   // --- DI CHUYỂN (dùng chung cho người chơi & bot) ---
-  applyMovement(moveDir, hasInput, sprint, dt) {
+  // 11/12/2026 (người dùng): bỏ phím chạy nhanh (Shift) -> mọi tướng (người, bot, điện thoại) chạy 1 tốc độ cố định
+  // runSpeed (xem RUN_BLEND). Tham số sprint giữ lại cho khỏi đổi chỗ gọi, không dùng nữa.
+  get runSpeed() { return this.walkSpeed + (this.sprintSpeed - this.walkSpeed) * RUN_BLEND; }
+
+  applyMovement(moveDir, hasInput, _sprint, dt) {
     if (this.carriedBy) { this.isMoving = false; return; } // đang được cõng: người cõng lo di chuyển
     this.isMoving = hasInput && this.canAct;
-    this.isSprinting = this.isMoving && sprint;
+    this.isSprinting = this.isMoving; // hoạt ảnh chạy
     if (!this.isMoving || this.isDashing || this.isLeaping || this.isRoaring || this.isStomping ||
         this.isCharging || this.castPoseTimer > 0) return;
 
-    const speed = (sprint ? this.sprintSpeed : this.walkSpeed) * this.moveSpeedMultiplier * this.slowFactor * (1 + (this.bonus?.speed || 0));
+    const speed = this.runSpeed * this.moveSpeedMultiplier * this.slowFactor * (1 + (this.bonus?.speed || 0));
     this.position.x += moveDir.x * speed * dt;
     this.position.z += moveDir.z * speed * dt;
     this.facingAngle = Math.atan2(moveDir.x, moveDir.z);
