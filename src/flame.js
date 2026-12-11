@@ -31,7 +31,11 @@ const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 const ringGeo = new THREE.RingGeometry(0.9, 1, 40);
 const circleGeo = new THREE.CircleGeometry(1, 36);
 const sphereGeo = new THREE.SphereGeometry(1, 14, 10);
-const SHARED = new Set([boxGeo, ringGeo, circleGeo, sphereGeo]);
+// Jackpot (skin Abihinho): cột sáng (trụ hở đáy) + phỉnh / đồng xu dẹt
+const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
+beamGeo.translate(0, 0.5, 0);
+const chipGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.12, 14);
+const SHARED = new Set([boxGeo, ringGeo, circleGeo, sphereGeo, beamGeo, chipGeo]);
 
 function glowMat(color, opacity) {
   return new THREE.MeshBasicMaterial({
@@ -422,6 +426,7 @@ export class FlameFist extends RobloxCharacter {
     }
     const big = this.heat / FLAME_SKILLS.PASSIVE.maxHeat;
     this.spawnBlast(this.position.clone(), cfg.radius, big > 0.6 ? this.fxHot : this.fxFire, 0.45);
+    if (this.skin?.fxColors?.jackpot) this.spawnJackpot(this.position.clone(), cfg.radius, big);
     // Xả sạch nhiệt: đang quá nhiệt thì tắt luôn (và vào nguội); chưa quá nhiệt thì chỉ về 0
     if (this.isOverheated) this.endOverheat();
     else this.heat = 0;
@@ -564,6 +569,52 @@ export class FlameFist extends RobloxCharacter {
       ring.material.opacity = 0.9 * (1 - k * k);
       dome.material.opacity = 0.35 * (1 - k);
     }, () => { for (const m of [floor, ring, dome]) { this.scene.remove(m); m.material.dispose(); } });
+  }
+
+  // Skin Abihinho - "Jackpot": tia lửa vàng bắn thẳng lên trời, rồi phỉnh đỏ / đen & đồng vàng rơi lả tả
+  // xuống khắp vùng Xả Nhiệt (chỉ là hình ảnh; nhiệt càng cao tia càng to, rơi càng nhiều)
+  spawnJackpot(pos, radius, big) {
+    const w = 0.55 + 0.6 * big;
+    const beam = new THREE.Mesh(beamGeo, glowMat(this.fxHot, 0.8));
+    const core = new THREE.Mesh(beamGeo, glowMat(0xffffff, 0.9));
+    beam.position.set(pos.x, 0, pos.z);
+    core.position.copy(beam.position);
+    this.scene.add(beam, core);
+    this.addEffect(0.7, (k) => {
+      const up = Math.min(1, k / 0.18);            // vút lên rất nhanh
+      const fade = k < 0.35 ? 1 : 1 - (k - 0.35) / 0.65;
+      beam.scale.set(w * (1 + 0.3 * k), 26 * up, w * (1 + 0.3 * k));
+      core.scale.set(w * 0.2 * fade, 26 * up, w * 0.2 * fade);
+      beam.material.opacity = 0.8 * fade;
+      core.material.opacity = 0.6 * fade;
+    }, () => { for (const m of [beam, core]) { this.scene.remove(m); m.material.dispose(); } });
+
+    const colors = [0xffc83d, 0xffc83d, 0xd41c34, 0xd41c34, 0x1c1c24];
+    const n = Math.round(10 + 18 * big);
+    for (let i = 0; i < n; i++) {
+      const mat = solidMat(colors[i % colors.length], 1);
+      const chip = new THREE.Mesh(chipGeo, mat);
+      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * radius;
+      const gx = pos.x + Math.sin(a) * rr, gz = pos.z + Math.cos(a) * rr;
+      const y0 = 13 + Math.random() * 5;
+      const delay = 0.12 + Math.random() * 0.35;     // bắt đầu rơi sau khi tia bắn lên
+      const fall = 0.4 + Math.random() * 0.15;
+      const spin = (Math.random() - 0.5) * 0.5, tilt = Math.random() * 3;
+      chip.position.set(gx, y0, gz);
+      chip.visible = false;
+      chip.scale.setScalar(0.8 + 0.4 * Math.random());
+      this.scene.add(chip);
+      const total = delay + fall + 0.45;
+      this.addEffect(total, (k) => {
+        const t = k * total - delay;
+        if (t < 0) return;
+        chip.visible = true;
+        const f = Math.min(1, t / fall);
+        chip.position.y = THREE.MathUtils.lerp(y0, 0.12, f * f);
+        if (f < 1) { chip.rotation.x = tilt + t * 9; chip.rotation.z += spin; }
+        else { chip.rotation.x = 0; chip.rotation.z = 0; mat.opacity = Math.max(0, 1 - (t - fall) / 0.45); }
+      }, () => { this.scene.remove(chip); mat.dispose(); });
+    }
   }
 
   // Tàn lửa bay lên

@@ -1354,8 +1354,9 @@ export const SKINS = {
     desc: 'Đứng gác bàn cược lớn nhất thế kỷ. Kính đen không bao giờ tháo, và chưa ai thắng được ván nào với nắm đấm vàng của anh.',
     source: 'Hòm Đại Tiệc (sự kiện Đại Tiệc Thiên Tài)',
     palette: { torso: 0x16161c, legs: 0x16161c, accent: GOLD, accentEmissive: 0x6a4a00 },
-    // Hiệu ứng chiêu: lửa vàng kim, tàn lửa đỏ như phỉnh sòng bài; Viêm Long Quyền thành rồng vàng vảy đen mắt đỏ
-    fxColors: { fire: 0xffb627, hot: 0xfff0a8, ember: 0xff2a44, dragon: { hot: 0xffe27a, fire: 0xd8a020, dark: 0x1c1c24, eye: 0xff2a3a } },
+    // Hiệu ứng chiêu: lửa vàng kim, tàn lửa đỏ như phỉnh sòng bài; Viêm Long Quyền thành rồng vàng vảy đen mắt đỏ;
+    // Xả Nhiệt thành JACKPOT: tia vàng bắn lên trời, phỉnh & đồng vàng rơi khắp vùng nổ (flame.js spawnJackpot)
+    fxColors: { jackpot: true, fire: 0xffb627, hot: 0xfff0a8, ember: 0xff2a44, dragon: { hot: 0xffe27a, fire: 0xd8a020, dark: 0x1c1c24, eye: 0xff2a3a } },
     build(champ) {
       stripGear(champ, champ.fistGlows ?? []);
       const gold = goldMat(champ);

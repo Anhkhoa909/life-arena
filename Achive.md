@@ -169,5 +169,9 @@
 - Leonidas: gió hồng, lá thành cánh hoa hồng, vệt xoáy vàng. Abihinho: lửa vàng kim, tàn lửa đỏ, rồng vàng vảy đen mắt đỏ. Oriaris: nứt / chấn động / bóng lướt vàng, đầu hổ thành sư tử vàng bờm nâu. Venkai: mực lục thẫm + mảnh vụn + tia vàng.
 - `test_skills` 874/874, `test_online` 94/94. Edge headless trong Đấu tập: cả 4 skin đổi màu chiêu rõ, bản gốc không đổi.
 
+### 106. Abihinho: Xả Nhiệt thành "Jackpot" (11/12/2026)
+- Người dùng chê "chỉ thay màu", gợi ý chiêu 2 của Fogo bắn tia lên trời. Làm: `fxColors.jackpot` -> flame.js `spawnJackpot`: tia lửa vàng vút lên trời (trụ sáng cao 26), rồi 10-28 phỉnh đỏ / đen + đồng vàng rơi lộn vòng khắp vùng Xả Nhiệt, nằm trên sàn rồi mờ dần. Nhiệt càng cao tia càng to, rơi càng nhiều. Chỉ hình ảnh, không đổi sát thương / vùng.
+- `test_skills` 874/874. Edge headless: thấy tia + phỉnh rơi, nằm sàn: ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.
