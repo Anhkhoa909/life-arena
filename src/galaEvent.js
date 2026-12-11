@@ -1,5 +1,6 @@
 import { addRuby } from './wallet.js';
 import { addChest, CHEST_TYPES } from './inventory.js';
+import { COSMETICS, grantCosmetic } from './profile.js';
 
 // ========================================================
 // SỰ KIỆN ĐẠI TIỆC THIÊN TÀI (thiết kế: docs/su-kien-dai-tiec-nam-thien-tai.md, 10/12/2026)
@@ -76,6 +77,22 @@ export const GALA_TRIALS = [
   { name: 'Đấu Danh Dự', icon: '⚔', rule: 'honor', deaths: 3, desc: 'Không có lính. Ai hạ đối thủ 3 lần trước thì thắng.' },
   { name: 'Đêm Săn', icon: '🌑', rule: 'night', desc: 'Bạn chỉ nhìn thấy trong vòng 13 mét quanh mình.' }
 ];
+
+// TRẬN CUỐI: Vị Khách Không Mời (mở khi xong cả 4 hồi). Vào trận: ?mode=1v1&gala=final
+// Đối thủ: quỷ Vocalt = bot Khó Noxa mặc skin "Vua Đen Vocalt", mạnh như linh hồn vua.
+// Luật Ấn Ký Tím (galaFinal.js): cứ `every` giây gieo ấn lên bạn, `fuse` giây sau ấn nổ, trừ khi bạn đánh trúng hắn trước.
+export const GALA_FINAL = {
+  name: 'Vị Khách Không Mời', icon: '🟣', rule: 'mark',
+  champ: 'vampire', skin: 'vampire-vocalt',
+  botHp: 1.3, botDamage: 1.15, deaths: 5,
+  loseInvites: 1,
+  title: 'title-gala-guest',
+  desc: 'Cứ 10 giây Vocalt gieo ấn tím lên bạn. 3 giây sau ấn nổ (mất 12% máu tối đa, chậm 40%), trừ khi bạn đánh trúng hắn trước khi ấn nổ.',
+  story: 'Venkai Morra giật phăng chiếc mặt nạ đen. Bên dưới là quỷ Vocalt. Hắn đã gieo ấn ký lên những thiên tài để sau này chiếm lấy họ, và bé Aris là món mồi hắn thèm nhất.',
+  ending: 'Vocalt tháo chạy vào bóng đêm, nhưng ấn ký trên tay bé Aris không xoá được. Ba gia tộc cúi đầu xin lỗi nhà Venkai.',
+  epilogue: 'Đêm ấy, nhà Venkai không còn bị gọi là man rợ. Còn ấn ký tím trên tay đứa bé nhà Oriaris thì cứ lặng lẽ chờ, suốt bảy mươi năm.'
+};
+export const MARK_RULE = { every: 10, fuse: 3, damage: 0.12, slow: 0.4, slowDur: 1.5, range: 18, first: 6 };
 
 // Nhiệm vụ hằng ngày -> Thiệp Mời. Giờ Khiêu Vũ (20h-22h): nhân đôi.
 export const GALA_DAILY = [
@@ -204,6 +221,25 @@ export function completeGalaTrial(i, win) {
   if (i === st.done) {
     for (const m of HALLS[i].missions) st.progress[m.id] = m.target;
     finishHalls(st, out);
+  }
+  saveGala(st);
+  return out;
+}
+
+// Trận cuối: mở khi xong cả 4 hồi; thắng lần đầu nhận danh hiệu (tướng Kirra phát khi ra mắt: st.finalWon)
+export const galaFinalOpen = (st) => st.done >= HALLS.length;
+export function completeGalaFinal(win) {
+  const st = loadGala();
+  const out = [];
+  if (!galaFinalOpen(st)) return out;
+  if (!win) {
+    st.invites += GALA_FINAL.loseInvites;
+    out.push({ type: 'gala-final', win: false, invites: GALA_FINAL.loseInvites });
+  } else {
+    const first = !st.finalWon;
+    st.finalWon = true;
+    const title = first && grantCosmetic(GALA_FINAL.title) ? COSMETICS[GALA_FINAL.title].name : null;
+    out.push({ type: 'gala-final', win: true, first, title });
   }
   saveGala(st);
   return out;

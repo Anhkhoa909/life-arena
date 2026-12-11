@@ -1022,6 +1022,18 @@
     .gl-quote { color: #ffb8c6; text-shadow: 0 0 20px rgba(255, 90, 130, 0.5); }
     #trial-banner.gala b { color: #ffb8c6; }
     .ge-title.ge-gala { color: #ffb8c6; }
+    #trial-banner.final b { color: #d6a8ff; }
+    /* Trận cuối Đại Tiệc: ấn ký tím đang cháy trên người (đếm ngược) */
+    #final-mark { position: fixed; left: 50%; bottom: 168px; transform: translateX(-50%); z-index: 20; display: none; min-width: 260px; padding: 6px 12px 8px;
+      background: rgba(40, 10, 70, 0.88); border: 1px solid #a64dff; border-radius: 10px; box-shadow: 0 0 18px rgba(166, 77, 255, 0.55); text-align: center;
+      color: #ecd8ff; font-weight: 800; font-size: 14px; pointer-events: none; }
+    #final-mark.show { display: block; }
+    #final-mark.hot { animation: fm-pulse 0.3s ease-in-out infinite alternate; }
+    @keyframes fm-pulse { from { box-shadow: 0 0 10px rgba(166, 77, 255, 0.5); } to { box-shadow: 0 0 28px rgba(220, 120, 255, 0.95); } }
+    #final-mark .fm-bar { height: 6px; margin-top: 5px; background: rgba(255, 255, 255, 0.12); border-radius: 3px; overflow: hidden; }
+    #final-mark .fm-fill { height: 100%; background: linear-gradient(90deg, #ff4fd8, #a64dff); }
+    body.device-mobile #final-mark { bottom: auto; top: 96px; font-size: 12px; min-width: 200px; }
+    .go-event .ge-story { font-style: italic; color: #d9c8ee; }
     /* Vũ Hội Mặt Nạ: đối thủ chỉ còn cái tên ẩn */
     .overhead-bars.ov-masked .ov-name { color: #e0b0ff; text-shadow: 0 0 6px rgba(160, 80, 255, 0.8); }
 
@@ -1955,6 +1967,7 @@
   <div id="white-flash"></div>
   <!-- Thử Thách Vua: băng luật đang áp dụng -->
   <div id="trial-banner"></div>
+  <div id="final-mark"><span id="final-mark-text"></span><div class="fm-bar"><div class="fm-fill" id="final-mark-fill"></div></div></div>
 
   <!-- RỜI TRẬN -->
   <button id="leave-btn" title="Rời trận, về sảnh luyện tập">🏠 Về sảnh</button>
@@ -2265,7 +2278,7 @@
         <div class="ms-row"><span class="ms-label">Giao diện</span><div class="hs-seg wrap" id="pf-themes"></div></div>
         <div class="ms-row"><span class="ms-label">Danh hiệu</span><div class="hs-seg wrap" id="pf-titles"></div></div>
         <div class="ms-row"><span class="ms-label">Hạ gục</span><div class="hs-seg wrap" id="pf-killfx"></div></div>
-        <div class="ps-note">Khung tên, giao diện, danh hiệu và hiệu ứng hạ gục nhận từ sự kiện Ngục Linh Hồn (Cửa hàng Ngục, Thử Thách Vua, giải phóng Hoàng đế).</div>
+        <div class="ps-note">Khung tên, giao diện, danh hiệu và hiệu ứng hạ gục nhận từ sự kiện Ngục Linh Hồn (Cửa hàng Ngục, Thử Thách Vua, giải phóng Hoàng đế) và Đại Tiệc Thiên Tài (thắng trận cuối).</div>
         <div class="ms-actions"><button id="hs-profile-close" class="btn-ghost">Xong</button></div>
       </div>
     </div>

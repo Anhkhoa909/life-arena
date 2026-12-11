@@ -11,12 +11,13 @@
 - [ ] Ruby: làm cửa hàng (skin / tướng) khi người dùng muốn.
 
 ## Sự kiện Đại Tiệc Thiên Tài (thiết kế: [docs/su-kien-dai-tiec-nam-thien-tai.md](docs/su-kien-dai-tiec-nam-thien-tai.md))
-- Hồi 1–4 xong (10–11/12). Còn lại: trận cuối.
+- Hồi 1–4 + trận cuối Vocalt xong (10–11/12).
 - [ ] Chơi thử Đêm Săn: chỉ thấy 13m mà bot Khó +20% máu có quá khó không (bot vẫn thấy người chơi).
 - [ ] Chơi thử Đấu Danh Dự: không lính thì vàng ít, 3 mạng có quá nhanh / bot Khó quá mạnh không.
 - [ ] Chơi thử Giao Kèo: vàng x2 cả hai bên, có làm trận quá nhanh / bot Khó quá mạnh không.
-- [ ] Trận cuối Vocalt (luật Ấn Ký Tím) → phần kết "Hai Mươi Năm Sau" (chọn 1 trong 3 skin thiên tài) → Phiên Đấu Giá.
-- [ ] Tướng mới **Kirra · Liệp Quỷ Sư** (roi xích + báo đen Sable), quà thắng Vocalt. Giật Mặt Nạ: chặn hiệu ứng có lợi mới trong 1.5s (không xoá cái đang có).
+- [ ] Chơi thử trận cuối Vocalt: Ấn Ký Tím 10s / nổ 12% máu có quá gắt không; tướng tầm gần có kịp đánh trúng trong 3s không (chỉnh `MARK_RULE` trong galaEvent.js).
+- [ ] Phần kết "Hai Mươi Năm Sau" (chọn 1 trong 3 skin thiên tài) → Phiên Đấu Giá.
+- [ ] Tướng mới **Kirra · Liệp Quỷ Sư** (roi xích + báo đen Sable), quà thắng Vocalt: ra mắt thì phát cho ai có `finalWon` trong lifeArena.event.gala. Giật Mặt Nạ: chặn hiệu ứng có lợi mới trong 1.5s (không xoá cái đang có).
 - [ ] Chơi thử Thử Thách Vũ Hội Mặt Nạ: bot Khó +20% máu +10% sát thương có quá khó cho hồi đầu không.
 - [ ] Skin Bậc 1 "Venkai Morra · Nữ Chúa Dạ Tiệc" cho Kirra: ra sau (sự kiện / bán riêng).
 

@@ -24,6 +24,11 @@ export const COSMETICS = {
   'title-liberator': {
     id: 'title-liberator', kind: 'title', name: 'Người Giải Phóng',
     desc: 'Đã giải phóng Hoàng đế khỏi Ngục Linh Hồn Các Vị Vua.'
+  },
+  // Danh hiệu: thắng trận cuối Đại Tiệc Thiên Tài (quỷ Vocalt)
+  'title-gala-guest': {
+    id: 'title-gala-guest', kind: 'title', name: 'Khách Quý Đại Tiệc',
+    desc: 'Đã lột mặt nạ quỷ Vocalt trong Đại Tiệc Thiên Tài.'
   }
 };
 

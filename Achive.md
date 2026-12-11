@@ -196,5 +196,11 @@
 - Sàn đá cẩm thạch ca-rô + viền vàng, thảm đỏ giữa đường, hoa văn vàng giữa sân (vòng + tia + 4 viên kim cương màu gia tộc), tường cung điện kem + cột + rèm đỏ, đuốc thành cột đèn vàng, bàn tiệc trắng có nến, bụi cỏ thành rèm nhung.
 - Dùng cho Thử Thách Gia Tộc của Đại Tiệc và `?map=ballroom` (vd `?mode=1v1&map=ballroom`). Map thường không đổi.
 
+### 111. Đại Tiệc: trận cuối "Vị Khách Không Mời" (11/12/2026)
+- Mở khi xong 4 hồi (`?mode=1v1&gala=final`), ô Trận cuối ở bản đồ sự kiện (tự cuộn tới, bấm chiếc nôi cũng tới). Đối thủ quỷ Vocalt = bot Khó Noxa mặc Vua Đen Vocalt, +30% máu +15% sát thương, 5 mạng, map Sảnh Khiêu Vũ.
+- Luật 🟣 Ấn Ký Tím (`galaFinal.js`, số trong `MARK_RULE`): lần đầu sau 6s rồi cứ 10s gieo ấn (Vocalt phải trong 18m), 3s sau nổ: mất 12% máu tối đa + chậm 40% 1.5s; bạn đánh trúng Vocalt trước thì ấn tan. Vòng tím dưới chân + thanh đếm ngược trên HUD.
+- Thắng: `finalWon` + danh hiệu "Khách Quý Đại Tiệc" (lần đầu), kể đoạn kết + lời kết. Kirra phát khi tướng ra mắt (dựa vào `finalWon`). Thua: +1 Thiệp Mời.
+- `test_skills` 891/891 (+12), `test_online` 94/94. Edge headless: ô trận cuối, bấm chuột thật vào trận, ấn gieo / nổ (−264 = 12%), màn thắng, sau khi thắng: ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

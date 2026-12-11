@@ -4159,6 +4159,53 @@ console.log('\n[Sự kiện] Đại Tiệc Thiên Tài: sảnh, nhiệm vụ, Th
   check('thắng Thử Thách Đấu Danh Dự: qua hồi 3 ngay', (G.completeGalaTrial(2, true), G.loadGala().done === 3));
   check('thắng Thử Thách Đêm Săn: qua hồi 4 ngay', (G.completeGalaTrial(3, true), G.loadGala().done === 4));
   check('Thử Thách sảnh chưa ra mắt không tính', G.completeGalaTrial(G.OPEN_HALLS, true).length === 0);
+  // Trận cuối: Vị Khách Không Mời
+  {
+    const PF = await import('./src/profile.js');
+    const S = await import('./src/skins.js');
+    check('trận cuối: Vocalt = Noxa mặc skin Vua Đen Vocalt, 5 mạng, luật Ấn Ký Tím', G.GALA_FINAL.champ === 'vampire' && S.SKINS[G.GALA_FINAL.skin]?.champ === 'vampire' && G.GALA_FINAL.deaths === 5 && G.GALA_FINAL.rule === 'mark');
+    const st3 = G.loadGala(); st3.done = 3; store.set('lifeArena.event.gala', JSON.stringify(st3));
+    check('chưa xong 4 hồi: trận cuối khoá, kết quả không tính', !G.galaFinalOpen(G.loadGala()) && G.completeGalaFinal(true).length === 0);
+    st3.done = 4; st3.invites = 0; store.set('lifeArena.event.gala', JSON.stringify(st3));
+    const fl = G.completeGalaFinal(false);
+    check('thua trận cuối: +1 Thiệp Mời, chưa thắng', fl[0]?.win === false && G.loadGala().invites === 1 && !G.loadGala().finalWon);
+    const fw = G.completeGalaFinal(true);
+    check('thắng trận cuối: ghi finalWon + danh hiệu Khách Quý Đại Tiệc (tự dùng)', fw[0]?.win && fw[0].title === 'Khách Quý Đại Tiệc' && G.loadGala().finalWon && PF.loadProfile().owned.includes('title-gala-guest'));
+    const fw2 = G.completeGalaFinal(true);
+    check('thắng lại: không nhận danh hiệu lần 2', fw2[0]?.win && !fw2[0].first && !fw2[0].title);
+    // Luật Ấn Ký Tím trong trận
+    const { VocaltMark } = await import('./src/galaFinal.js');
+    const M = G.MARK_RULE;
+    const mk = (dist) => {
+      const scene = new THREE.Scene(), world = new World();
+      const me = world.add(new RobloxCharacter(scene, { team: 'blue' }));
+      const foe = world.add(new RobloxCharacter(scene, { team: 'red' }));
+      me.position.set(0, 0, 0); foe.position.set(0, 0, -dist);
+      const ev = [];
+      const rule = new VocaltMark({ scene, character: me, enemy: foe, vfx: null, ui: { announce: (t) => ev.push(t), shake: () => {} } });
+      const run = (sec) => { for (let t = 0; t < sec; t += 1 / 60) rule.afterStep(1 / 60); };
+      return { me, foe, rule, ev, run };
+    };
+    let o = mk(8);
+    o.run(M.first - 0.1);
+    check(`Ấn Ký Tím: ấn đầu tiên sau ${M.first}s`, !o.rule.active && (o.run(0.2), o.rule.active));
+    const hp0 = o.me.health.current;
+    o.run(M.fuse + 0.05);
+    check(`ấn nổ sau ${M.fuse}s: mất ${M.damage * 100}% máu tối đa + bị chậm`, !o.rule.active && Math.abs(hp0 - o.me.health.current - Math.round(o.me.health.max * M.damage)) <= 1 && o.me.slowFactor < 1 && o.rule.stats.burst === 1);
+    o.run(M.every - M.fuse - 0.6);
+    check(`ấn tiếp theo: ${M.every}s sau lần gieo trước`, !o.rule.active && (o.run(0.8), o.rule.active));
+    const hp1 = o.me.health.current;
+    o.rule.onDamage(o.foe, { team: 'red' });
+    check('đòn của người khác trúng Vocalt: ấn không tan', o.rule.active);
+    o.rule.onDamage(o.foe, o.me);
+    o.run(M.fuse + 0.5);
+    check('bạn đánh trúng Vocalt trước khi nổ: ấn tan, không mất máu', o.rule.stats.cleansed === 1 && o.rule.stats.burst === 1 && o.me.health.current >= hp1);
+    o = mk(M.range + 5);
+    o.run(M.every + 1);
+    check(`Vocalt ở xa hơn ${M.range}m: chờ, không gieo ấn`, !o.rule.active && (o.foe.position.set(0, 0, -6), o.run(0.05), o.rule.active));
+    o.foe.isDead = true; o.run(0.1);
+    check('Vocalt chết: ấn đang cháy tự tan', !o.rule.active && o.rule.stats.burst === 0);
+  }
   // Giao Kèo: goldMult x2 cho cả vàng thưởng lẫn vàng theo giây
   {
     const { Economy } = await import('./src/economy.js');

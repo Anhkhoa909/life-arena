@@ -40,7 +40,8 @@ import { FREE_ALL } from './devFree.js';
 import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen, PRISON_SHOP, RUBY_PER_SEAL, shopOwned as prisonOwned, buyShopItem, exchangeRuby, completeTrial, trialOpen, redeemGiftCode, lifequestCode } from './prisonEvent.js';
 import { COSMETICS, loadProfile, equipCosmetic, setPlayerName, profileLabel } from './profile.js';
 import { TrialRules, TRIALS, TRIAL, nightCanSee, nightScreen } from './kingTrial.js';
-import { HALLS, GALA_TRIAL, GALA_TRIALS, GALA_DAILY, DANCE_HOUR, isDanceHour, loadGala, galaMissionProgress, hallState, currentHall, recordGalaMatch, checkInGala, completeGalaTrial, galaTrialOpen, takeNewHalls, markGalaIntroSeen } from './galaEvent.js';
+import { HALLS, GALA_TRIAL, GALA_TRIALS, GALA_DAILY, DANCE_HOUR, isDanceHour, loadGala, galaMissionProgress, hallState, currentHall, recordGalaMatch, checkInGala, completeGalaTrial, galaTrialOpen, takeNewHalls, markGalaIntroSeen, GALA_FINAL, MARK_RULE, galaFinalOpen, completeGalaFinal } from './galaEvent.js';
+import { VocaltMark } from './galaFinal.js';
 import { ChainBursts } from './chainBurst.js';
 import { MobileControls } from './mobileControls.js';
 import { viewport } from './viewport.js';
@@ -111,8 +112,12 @@ const GALA_RULE = GALA_HALL !== null ? GALA_TRIALS[GALA_HALL] : null;
 const GALA_DEATHS = GALA_RULE?.deaths ?? GALA_TRIAL.deathsToLose; // Đấu Danh Dự: 3 mạng
 const NO_MINIONS = GALA_RULE?.rule === 'honor'; // Đấu Danh Dự: không có lính
 const GALA_NIGHT = GALA_RULE?.rule === 'night'; // Đêm Săn: chỉ thấy địch trong 13m (dùng chung luật Đêm Đen)
+// TRẬN CUỐI ĐẠI TIỆC (?mode=1v1&gala=final, mở khi xong 4 hồi): đấu quỷ Vocalt, luật Ấn Ký Tím
+const IS_FINAL = MODE === 'match' && !IS_2V2 && TRIAL_ROOM === null && GALA_HALL === null && params.get('gala') === 'final' && galaFinalOpen(loadGala());
+if (IS_FINAL) DIFF_ID = 'hard';
+let finalRules = null;
 // Bản đồ Sảnh Khiêu Vũ (map.js theme 'ballroom'): trận Thử Thách Gia Tộc của Đại Tiệc; ?map=ballroom để thử ở trận khác
-const MAP_THEME = GALA_HALL !== null || params.get('map') === 'ballroom' ? 'ballroom' : null;
+const MAP_THEME = GALA_HALL !== null || IS_FINAL || params.get('map') === 'ballroom' ? 'ballroom' : null;
 // Thoát HTML cho chữ người chơi tự đặt (tên hiện cho đối thủ)
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 if (!BOT_DIFFICULTY[DIFF_ID]) DIFF_ID = DEFAULT_BOT_DIFFICULTY;
@@ -225,7 +230,7 @@ container.appendChild(renderer.domElement);
 
 // --- Thế giới ---
 const world = new World();
-const match = new Match(TRIAL_ROOM !== null ? TRIAL.deathsToLose : GALA_HALL !== null ? GALA_DEATHS : IS_TEAM ? MATCH.teamDeathsToLose : MATCH.deathsToLose);
+const match = new Match(TRIAL_ROOM !== null ? TRIAL.deathsToLose : GALA_HALL !== null ? GALA_DEATHS : IS_FINAL ? GALA_FINAL.deaths : IS_TEAM ? MATCH.teamDeathsToLose : MATCH.deathsToLose);
 const vfx = new VFXManager(scene);
 const projectiles = new ProjectileManager(scene);
 
@@ -347,15 +352,18 @@ if (IS_ONLINE) {
   healthPacks = new HealthPackManager(scene, world);
   // Bot chọn ngẫu nhiên 1 tướng trong BOT_CHAMPION_POOL (hoặc ép bằng ?bot=brawler|mage)
   const forcedBot = params.get('bot');
-  const BOT_CHAMP = BOT_CHAMPION_POOL.includes(forcedBot)
+  const BOT_CHAMP = IS_FINAL ? GALA_FINAL.champ
+    : BOT_CHAMPION_POOL.includes(forcedBot)
     ? forcedBot
     : BOT_CHAMPION_POOL[Math.floor(Math.random() * BOT_CHAMPION_POOL.length)];
   enemy = world.add(createChampion(BOT_CHAMP, {
     team: 'red',
     name: TRIAL_ROOM !== null ? `Linh hồn ${KINGS[TRIAL_ROOM].name} · ${CHAMPIONS[BOT_CHAMP].name}`
       : GALA_HALL !== null ? `Khách nhà ${HALLS[GALA_HALL].house} · ${CHAMPIONS[BOT_CHAMP].name}`
+      : IS_FINAL ? 'Quỷ Vocalt · Vị Khách Không Mời'
       : `${CHAMPIONS[BOT_CHAMP].name} (Bot ${BOT_DIFFICULTY[DIFF_ID].label})`,
-    spawnPoint: new THREE.Vector3(0, 0, -MAP.spawnZ)
+    spawnPoint: new THREE.Vector3(0, 0, -MAP.spawnZ),
+    skin: IS_FINAL ? SKINS[GALA_FINAL.skin] : null
   }));
   bot = new BotController(enemy, world, DIFF_ID);
   towers = [
@@ -422,7 +430,40 @@ if (GALA_HALL !== null && enemy) {
     tb.classList.add('show', 'gala');
   }
 }
+if (IS_FINAL && enemy) {
+  // Quỷ Vocalt: mạnh như linh hồn vua
+  enemy.powerMult = GALA_FINAL.botDamage;
+  enemy.baseMaxHp = Math.round(enemy.baseMaxHp * GALA_FINAL.botHp);
+  enemy.applyItems?.();
+  enemy.health.current = enemy.health.max;
+  finalRules = new VocaltMark({
+    scene, character, enemy, vfx,
+    ui: { announce: (text, color) => showAnnounce(text, color), shake: (n) => mobaCam.addShake(n) }
+  });
+  const tb = document.getElementById('trial-banner');
+  if (tb) {
+    tb.innerHTML = `<b>${GALA_FINAL.icon} Trận cuối Đại Tiệc · ${GALA_FINAL.name}</b> 🟣 Luật Ấn Ký Tím<small>${GALA_FINAL.desc} · Vocalt: +${Math.round((GALA_FINAL.botHp - 1) * 100)}% máu, +${Math.round((GALA_FINAL.botDamage - 1) * 100)}% sát thương · ${GALA_FINAL.deaths} mạng</small>`;
+    tb.classList.add('show', 'gala', 'final');
+  }
+}
 window.__trial = trialRules;
+window.__final = finalRules;
+// Thanh đếm ngược ấn ký tím (HUD): hiện khi ấn đang cháy
+const finalMarkEl = document.getElementById('final-mark');
+let finalMarkLeft = -1;
+function renderFinalMark() {
+  const m = finalRules.mark;
+  finalMarkEl?.classList.toggle('show', !!m);
+  if (!m || !finalMarkEl) { finalMarkLeft = -1; return; }
+  const left = Math.max(0, MARK_RULE.fuse - m.t);
+  const shown = Math.ceil(left * 10) / 10;
+  if (shown !== finalMarkLeft) {
+    finalMarkLeft = shown;
+    setText($('final-mark-text'), `🟣 Ấn Ký Tím nổ sau ${shown.toFixed(1)}s · đánh trúng Vocalt!`);
+    $('final-mark-fill').style.width = `${(left / MARK_RULE.fuse) * 100}%`;
+    finalMarkEl.classList.toggle('hot', left < 1);
+  }
+}
 
 // Expose globals for debugging/verification
 window.__mode = MODE;
@@ -1233,7 +1274,7 @@ function renderTryBar() {
 const galaStatus = (st) => {
   const cur = currentHall(st);
   return cur >= 0 ? `Hồi ${cur + 1}/${HALLS.length} · ${HALLS[cur].name}`
-    : st.done >= HALLS.length ? 'Xong 4 hồi · trận cuối Vị Khách Không Mời sắp mở' : `Xong ${st.done}/${HALLS.length} hồi · hồi ${st.done + 1} sắp mở`;
+    : st.done >= HALLS.length ? (st.finalWon ? 'Đã lột mặt nạ Vocalt ✓' : 'Trận cuối · Vị Khách Không Mời') : `Xong ${st.done}/${HALLS.length} hồi · hồi ${st.done + 1} sắp mở`;
 };
 const prisonStatus = (st) => allFreed(st) ? 'Đã giải thoát cả 7 vị vua ✓' : `Phòng ${st.freed + 1}/${KINGS.length} · ${KINGS[st.freed].name}`;
 // Chấm đỏ: chưa xem lời mở đầu, hoặc có hồi / phòng mới xong chưa xem
@@ -1388,8 +1429,24 @@ function renderGala(fresh = new Set()) {
     return `<div class="pr-m${done ? ' done' : ''}"><div class="pr-m-top"><span>${done ? '✓ ' : ''}${d.text}</span><span>${n}/${d.target} · +${d.invites * (dance && !done ? 2 : 1)} ✉</span></div>
       <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / d.target) * 100}%"></div></div></div>`;
   }).join('');
-  $('gl-final').innerHTML = `🎭 <b>Trận cuối: Vị Khách Không Mời</b> ${st.done >= HALLS.length ? '<b>sắp mở</b> (bạn đã qua cả 4 hồi, chờ đợt sau nhé)' : `mở khi xong cả ${HALLS.length} hồi`}. Thắng sẽ nhận <b>tướng mới Kirra · Liệp Quỷ Sư</b> và danh hiệu <b>Khách Quý Đại Tiệc</b>.
-    <div class="pr-d-note" style="margin:6px 0 0">Sau đại tiệc: <b>Hai Mươi Năm Sau</b>, chọn 1 skin thiên tài đã lớn (Ivra · Mirou · Kaelo). Phiên Đấu Giá tiêu Thiệp Mời sẽ mở ở đợt sau.</div>`;
+  renderGalaFinal(st);
+}
+// Ô Trận cuối: chưa xong 4 hồi thì khoá; mở rồi thì có nút vào trận; thắng rồi thì kể đoạn kết
+function renderGalaFinal(st) {
+  const F = GALA_FINAL;
+  const open = galaFinalOpen(st);
+  const after = '<div class="pr-d-note" style="margin:6px 0 0">Sau đại tiệc: <b>Hai Mươi Năm Sau</b>, chọn 1 skin thiên tài đã lớn (Ivra · Mirou · Kaelo). Phiên Đấu Giá tiêu Thiệp Mời sẽ mở ở đợt sau.</div>';
+  const prize = `Thắng: <b>tướng mới Kirra · Liệp Quỷ Sư</b> (về tay khi ra mắt) + danh hiệu <b>Khách Quý Đại Tiệc</b>.`;
+  if (!open) {
+    $('gl-final').innerHTML = `${F.icon} <b>Trận cuối: ${F.name}</b> mở khi xong cả ${HALLS.length} hồi. ${prize}${after}`;
+    return;
+  }
+  $('gl-final').innerHTML = `<div class="pr-trial-name">${F.icon} Trận cuối: ${F.name}${st.finalWon ? ' <span class="pr-trial-won">✓ Đã thắng</span>' : ''}</div>
+    <div class="gl-story">${st.finalWon ? `${F.ending}<br><i>"${F.epilogue}"</i>` : F.story}</div>
+    <div class="pr-trial-desc"><b>Luật Ấn Ký Tím:</b> ${F.desc}</div>
+    <div class="pr-d-note">Đối thủ: quỷ Vocalt (Noxa · Vua Đen Vocalt), bot Khó +${Math.round((F.botHp - 1) * 100)}% máu, +${Math.round((F.botDamage - 1) * 100)}% sát thương · ${F.deaths} mạng. ${st.finalWon ? 'Đấu lại cho vui.' : `${prize} Thua: vẫn +${F.loseInvites} Thiệp Mời.`}</div>
+    <button class="btn-primary pr-trial-go" id="gl-final-go"><span class="bp-main">Lột mặt nạ Vocalt · ${CHAMP.name}</span><span class="bp-arrow">›</span></button>${after}`;
+  $('gl-final-go').addEventListener('click', () => gotoGalaTrial('final'));
 }
 function renderGalaDetail(st) {
   const i = galaSel, h = HALLS[i];
@@ -1461,6 +1518,11 @@ function openGala() {
   galaSel = cur >= 0 ? cur : Math.min(st.done, HALLS.length - 1);
   renderGala(new Set(Array.from({ length: st.done - (st.seenDone ?? 0) }, (_, k) => (st.seenDone ?? 0) + k)));
   $('hs-gala').classList.add('show');
+  // Xong 4 hồi: cuộn tới ô Trận cuối; bấm chiếc nôi cũng nhảy tới đó
+  const toFinal = () => $('gl-final')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  $('gl-cradle').onclick = galaFinalOpen(st) ? toFinal : null;
+  $('gl-cradle').style.cursor = galaFinalOpen(st) ? 'pointer' : '';
+  if (galaFinalOpen(st)) setTimeout(toFinal, 200);
   if (!st.introSeen) $('gl-intro').classList.add('show');
   else playHallReveals();
 }
@@ -1912,6 +1974,7 @@ function announceDeath(team, isChampion, pos, who = null) {
 
 world.onDamage = (target, amount, kind, source) => {
   trialRules?.onDamage(target);
+  finalRules?.onDamage(target, source);
   showDamage(target, amount, kind, source);
   hostSync?.onDamage(target, amount, kind, source);
 };
@@ -1973,6 +2036,7 @@ function endMatch() {
       champDamage: Math.round(matchStats.champDamage), towers: matchStats.towers, items: character.items?.length ?? 0
     });
     if (GALA_HALL !== null) gala.rewards.unshift(...completeGalaTrial(GALA_HALL, win));
+    if (IS_FINAL) gala.rewards.unshift(...completeGalaFinal(win));
     total = getRuby();
   }
   setTimeout(() => {
@@ -1997,6 +2061,9 @@ function endMatch() {
         if (r.type === 'gala-trial') gl.push(r.win
           ? `<div class="ge-line ge-big">🎭 Thắng Thử Thách Gia Tộc "${r.trial}"!</div>`
           : `<div class="ge-line">🎭 Thử Thách Gia Tộc chưa thành · an ủi <b>+${r.invites} Thiệp Mời</b></div>`);
+        if (r.type === 'gala-final') gl.push(r.win
+          ? `<div class="ge-line ge-big">🟣 Vocalt tháo chạy! ${r.title ? `Nhận danh hiệu <b>${r.title}</b>. ` : ''}Tướng <b>Kirra · Liệp Quỷ Sư</b> sẽ về tay bạn khi ra mắt.</div><div class="ge-line ge-story">${GALA_FINAL.ending}</div>`
+          : `<div class="ge-line">🟣 Vocalt vẫn còn đó · an ủi <b>+${r.invites} Thiệp Mời</b>, đấu lại thoải mái</div>`);
       }
       galaHtml = `<div class="ge-title ge-gala">Sự kiện · Đại Tiệc Thiên Tài</div>${gl.join('')}`;
     }
@@ -2342,6 +2409,7 @@ function simulate(dt) {
     world.update(dt);
     world.resolveCollisions();
     trialRules?.afterStep(dt); // Thử Thách Vua: luật riêng của vị vua
+    finalRules?.afterStep(dt); // Trận cuối Đại Tiệc: Ấn Ký Tím
 
     // Đồng bộ mô hình sau khi va chạm đã đẩy vị trí
     for (const u of world.units) {
@@ -2368,6 +2436,7 @@ function animate() {
   vfx.update(dt, camera);
   chainBursts.update(dt);
   trialRules?.updateScreen(camera, trialNight, window.innerWidth, window.innerHeight);
+  if (finalRules) renderFinalMark();
   if (GALA_NIGHT) nightScreen(character, camera, trialNight, window.innerWidth, window.innerHeight);
   map?.update(dt, character.position, character.isDead ? -1 : character.bushIndex);
   // Ngắm chiêu tầm xa (không phải chiêu quanh người): camera lia nhẹ về điểm ngắm
