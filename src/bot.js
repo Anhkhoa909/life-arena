@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, FLAME_SKILLS, FROST_SKILLS, SHADOW_SKILLS, AXOLOTL_SKILLS, BELL_SKILLS, BOT_BUILDS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
+import { SKILLS, MAGE_SKILLS, TYRANT_SKILLS, GOLEM_SKILLS, ARCHER_SKILLS, VAMPIRE_SKILLS, BEAST_SKILLS, FLAME_SKILLS, FROST_SKILLS, SHADOW_SKILLS, AXOLOTL_SKILLS, BELL_SKILLS, HUNTER_SKILLS, BOT_BUILDS, TOWER, MAP, BOT_DIFFICULTY, DEFAULT_BOT_DIFFICULTY } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { missingParts } from './economy.js';
 
@@ -379,6 +379,7 @@ export class BotController {
         else if (this.kind === 'shadow') this.fightShadow(opp, oppDist, vfx);
         else if (this.kind === 'axolotl') this.fightAxolotl(opp, oppDist, vfx);
         else if (this.kind === 'bell') this.fightBell(opp, oppDist, vfx);
+        else if (this.kind === 'hunter') this.fightHunter(opp, oppDist, vfx);
         else this.fight(opp, oppDist, vfx);
         return;
       }
@@ -1028,6 +1029,40 @@ export class BotController {
         if (this.willCast()) cast = this.cast('C', center, vfx);
       } else if (c.canCast('Z') && dist <= K.Z.range + 1) {
         if (this.willCast()) cast = this.cast('Z', this.leadAim(opp, K.Z.speed), vfx);
+      }
+      if (cast) this.skillGap = randRange(cfg.skillGap);
+    }
+
+    if (dist <= this.attackRange(opp)) this.wantPunch = opp;
+  }
+
+  // ---------- KIRRA ----------
+  // Áp sát giữ ~4-5m quất roi. Z: thả Sable vồ đón đầu (ghìm chân), đối thủ chạy khỏi tầm roi thì Xích Kéo đuổi theo.
+  // X: ưu tiên lúc đối thủ sắp bật / đang dựa vào buff, hoặc khi đã có dấu. C: mở vòng săn khi đứng gần và còn Z / X
+  // để dồn dấu cho tiếng gầm.
+  fightHunter(opp, dist, vfx) {
+    const c = this.champ;
+    const cfg = this.cfg;
+    const K = HUNTER_SKILLS;
+    this.trackOpp(opp);
+    this.moveGoal = opp.position;
+    this.stopDistance = K.M1.range - 2.5;
+    this.sprint = dist > K.M1.range;
+
+    if (this.skillGap <= 0 && this.reactTimer <= 0) {
+      let cast = false;
+      const marks = c.marksOn(opp);
+      if (c.isRecast('Z')) {
+        // Xích Kéo: đối thủ lùi ra khỏi tầm quất thoải mái thì kéo mình tới (cắt đường chạy)
+        if (dist > 3.5 && this.willCast(cfg.comboChance + 0.3)) cast = this.cast('Z', opp.position.clone(), vfx);
+      } else if (c.canCast('C') && dist <= K.C.radius * 0.75 && (c.canCast('Z') || c.canCast('X') || dist > K.M1.range) && opp.health.ratio > 0.2) {
+        if (this.willCast()) cast = this.cast('C', c.position.clone(), vfx);
+      } else if (c.canCast('X') && dist <= K.X.length * 0.85 && (opp.isUnstoppable || opp.isUndying || marks >= 1 || opp.health.ratio < 0.4 || c.hunt)) {
+        if (this.willCast(cfg.comboChance + 0.2)) cast = this.cast('X', opp.position.clone(), vfx);
+      } else if (c.canCast('Z') && dist <= K.Z.range) {
+        if (this.willCast()) cast = this.cast('Z', this.leadAim(opp, K.Z.speed), vfx);
+      } else if (c.canCast('X') && dist <= K.X.length * 0.85) {
+        if (this.willCast()) cast = this.cast('X', opp.position.clone(), vfx);
       }
       if (cast) this.skillGap = randRange(cfg.skillGap);
     }

@@ -107,11 +107,11 @@ Dựng trên khung của sự kiện Ngục: phòng, nhiệm vụ, thử thách,
 |---|---|---|---|
 | Nội tại | **Dấu Săn** | Đòn trúng tướng địch để lại 1 dấu. Đủ 3 dấu thì Sable tự vồ (sát thương + làm chậm). Kẻ mang dấu bị lộ vị trí, kể cả trong bụi | — |
 | M1 | **Roi Xích** | Quất roi tầm trung ~7m | — |
-| Z | **Vồ Mồi** | Sable lao theo hướng ngắm, trúng thì ghìm chân 1s. Bấm lại thì Kirra quăng roi kéo mình tới mục tiêu | 6s |
-| X | **Giật Mặt Nạ** | Quất roi hình quạt: trong 1.5s kẻ trúng **không nhận được hiệu ứng có lợi mới** (miễn khống chế, bất tử, tăng tốc). Hiệu ứng đang có thì giữ nguyên | 7s |
+| Z | **Vồ Mồi** | Sable lao theo hướng ngắm, trúng thì ghìm chân 1s. Bấm lại thì Kirra quăng roi kéo mình tới mục tiêu | 4.5s |
+| X | **Giật Mặt Nạ** | Quất roi hình quạt: trong 1.5s kẻ trúng **không nhận được hiệu ứng có lợi mới** (miễn khống chế, bất tử, tăng tốc). Hiệu ứng đang có thì giữ nguyên | 4.5s |
 | C | **Cuộc Săn Đêm** | Vòng săn 12m trong 4s: địch bị lộ, Kirra + Sable nhanh hơn 30%, mỗi đòn để 2 dấu. Hết giờ Sable gầm, choáng 0.75s kẻ mang ≥ 3 dấu | 8s |
 
-- Chỉ số: máu 2800, năng lượng 450, tốc chạy thường. Gây thêm 15% sát thương lên Noxa (thân xác của Vocalt).
+- Chỉ số: máu 3600 (bản đầu 2800: bot chỉ thắng 6%), năng lượng 450, tốc chạy thường. Gây thêm 15% sát thương lên Noxa (thân xác của Vocalt).
 - Skin Bậc 1 **"Venkai Morra · Nữ Chúa Dạ Tiệc"** cho Kirra (váy lông thú, Sable đeo vương miện, hoạt cảnh giật mặt nạ trên bệ): **ra sau**, ở sự kiện khác hoặc bán riêng.
 
 ### 3c. Phần kết: Hai Mươi Năm Sau

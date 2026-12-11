@@ -1,0 +1,965 @@
+import * as THREE from 'three';
+import { RobloxCharacter } from './character.js';
+import { HUNTER_SKILLS, HUNTER_STATS, CHAMPION, TOWER } from './skillConfig.js';
+import { horizontalDistance } from './world.js';
+import { soundFX } from './audio.js';
+import { box, stdMat, addFace, addBoots } from './modelParts.js';
+
+// ========================================================
+// TƯỚNG 13: KIRRA · LIỆP QUỶ SƯ (quà thắng trận cuối Đại Tiệc Thiên Tài, 11/12/2026)
+// Đấu sĩ săn đuổi: roi xích ngọc lục bảo + báo đen SABLE luôn chạy cạnh (khác Fera: thú chỉ hiện lúc tung chiêu).
+//  Đánh thường - Roi Xích   : quất tầm trung, trúng kẻ địch đầu tiên trên đường roi
+//  Nội tại Dấu Săn          : đòn trúng tướng địch để dấu; đủ 3 dấu thì Sable tự vồ (sát thương + chậm).
+//                             Kẻ mang dấu bị lộ vị trí, kể cả trong bụi
+//  Z - Vồ Mồi               : Sable lao theo hướng ngắm, trúng thì ghìm chân; bấm lại: Xích Kéo - Kirra quăng roi kéo mình tới
+//  X - Giật Mặt Nạ          : quất roi hình quạt; kẻ trúng không nhận được hiệu ứng có lợi mới (character.applyMaskBreak)
+//  C - Cuộc Săn Đêm         : vòng săn: địch bị lộ, Kirra nhanh hơn, đòn để 2 dấu (dồn lại); hết giờ Sable gầm choáng + vồ
+// Sable không phải đơn vị riêng (không bị chọn làm mục tiêu): chỉ là hình + vị trí để vẽ chiêu.
+// Máy khách chơi qua mạng (isPuppet) chỉ vẽ: không gây sát thương / khống chế / dấu; dấu & lượt vồ theo netExt.
+// Hiệu ứng KHÔNG gắn đèn (thêm/bớt đèn làm Three.js biên dịch lại shader -> khựng hình).
+// ========================================================
+
+const K = HUNTER_SKILLS;
+
+// Áo da săn xanh rêu sẫm, viền màu phe; roi & mắt báo luôn ngọc lục bảo (dấu hiệu riêng của tướng)
+const HUNTER_PALETTES = {
+  blue: { torso: 0x24372f, legs: 0x1a2420, accent: 0x3a8dff, accentEmissive: 0x0a2f66, skin: 0xf5cd30, hair: 0x15161c, fur: 0x5a4636 },
+  red: { torso: 0x2f2a26, legs: 0x221a18, accent: 0xff4d5e, accentEmissive: 0x661018, skin: 0xf5cd30, hair: 0x15161c, fur: 0x5a4636 }
+};
+
+const EMERALD = 0x2fd68a;
+const EMERALD_HOT = 0xa8ffd6;
+const SABLE_FUR = 0x15151c;
+const SABLE_SHEEN = 0x2a2a3a;
+
+const ringGeo = new THREE.RingGeometry(0.9, 1, 48);
+const circleGeo = new THREE.CircleGeometry(1, 48);
+const linkGeo = new THREE.BoxGeometry(0.16, 0.16, 0.34);
+const shardGeo = new THREE.OctahedronGeometry(1, 0);
+const SHARED = new Set([ringGeo, circleGeo, linkGeo, shardGeo]);
+
+function glowMat(color, opacity) {
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+}
+function solidMat(color, opacity = 1) {
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+}
+function disposeTree(obj) {
+  const mats = new Set();
+  obj.traverse(o => {
+    if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose();
+    if (o.material) mats.add(o.material);
+  });
+  for (const m of mats) m.dispose();
+}
+function flatMesh(geo, mat, y = 0.06) {
+  const m = new THREE.Mesh(geo, mat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = y;
+  return m;
+}
+
+export class KirraHunter extends RobloxCharacter {
+  constructor(scene, opts = {}) {
+    const team = opts.team || 'blue';
+    super(scene, {
+      name: 'Kirra',
+      ...opts,
+      kit: HUNTER_SKILLS,
+      stats: HUNTER_STATS,
+      championId: 'hunter',
+      palette: HUNTER_PALETTES[team] || HUNTER_PALETTES.blue
+    });
+    this.marks = new Map();   // kẻ địch -> { n, timer } (Dấu Săn)
+    this.markFx = new Map();  // kẻ địch -> nhóm hình dấu trên đầu
+    this.zRecast = null;      // { target, timer }: được Xích Kéo
+    this.pull = null;         // { target, timer }: đang bị roi kéo tới mục tiêu
+    this.hunt = null;         // { center, timer, group, ... }: vòng Cuộc Săn Đêm
+    this.pounceQueue = [];    // { target, damage } chờ Sable vồ
+    this.pounceCount = 0;     // số lần Sable đã vồ (máy khách so để vẽ cú vồ)
+    this.effects = [];
+    this.buildSable();
+  }
+
+  // ---------- MÔ HÌNH KIRRA: tóc đen buộc đuôi ngựa cao, áo da săn, vai lông thú, mặt nạ quỷ đeo hông, roi xích ----------
+  buildModel() {
+    super.buildModel();
+    const P = this.palette;
+    const hairMat = stdMat(this, P.hair, { roughness: 0.5 });
+    const coatMat = stdMat(this, P.torso, { roughness: 0.75 });
+    const legMat = stdMat(this, P.legs, { roughness: 0.75 });
+    const furMat = stdMat(this, P.fur, { roughness: 0.95 });
+    const accentMat = stdMat(this, P.accent, { emissive: P.accentEmissive, roughness: 0.4 });
+    const emeraldMat = stdMat(this, EMERALD, { emissive: 0x0a5a34, roughness: 0.3, metalness: 0.4 });
+    const steelMat = stdMat(this, 0xb8c4c0, { roughness: 0.3, metalness: 0.6 });
+    const maskMat = stdMat(this, 0xf2ece0, { roughness: 0.4 });
+
+    addFace(this, this.head, { eye: 0x0f5a3a, brow: 0x111116, mood: 'fierce', eyeGlow: EMERALD });
+
+    // Tóc: đỉnh + mái lệch + 2 bên, đuôi ngựa cao buông sau lưng (lắc theo nhịp chạy)
+    box(this.head, hairMat, 1.4, 0.32, 1.4, 0, 0.73, 0);
+    box(this.head, hairMat, 0.9, 0.24, 0.16, -0.24, 0.5, 0.63);
+    for (const s of [-1, 1]) box(this.head, hairMat, 0.14, 0.9, 1.2, s * 0.66, 0.2, -0.05);
+    box(this.head, hairMat, 1.4, 1.0, 0.24, 0, 0.25, -0.6);
+    box(this.head, accentMat, 0.36, 0.2, 0.36, 0, 0.85, -0.55); // dây buộc tóc màu phe
+    this.ponytail = new THREE.Group();
+    this.ponytail.position.set(0, 0.8, -0.7);
+    this.head.add(this.ponytail);
+    for (let i = 0; i < 4; i++) box(this.ponytail, hairMat, 0.4 - i * 0.06, 0.5, 0.36, 0, -0.1 - i * 0.45, -0.12 - i * 0.05);
+
+    // Áo da: vạt áo dài sau lưng (xẻ đôi), thắt lưng da + khoá ngọc, đai chéo ngực
+    box(this.torso, coatMat, 2.06, 2.06, 1.06, 0, 0, 0);
+    for (const s of [-1, 1]) {
+      const tail = box(this.torso, coatMat, 0.9, 1.6, 0.1, s * 0.5, -1.65, -0.5);
+      tail.rotation.x = 0.12;
+    }
+    box(this.torso, legMat, 2.1, 0.28, 1.1, 0, -0.8, 0);
+    box(this.torso, emeraldMat, 0.34, 0.34, 0.08, 0, -0.8, 0.56);
+    const strap = box(this.torso, legMat, 0.24, 2.6, 0.08, 0, 0.05, 0.55);
+    strap.rotation.z = 0.7;
+    box(this.torso, accentMat, 2.1, 0.16, 1.1, 0, 0.98, 0); // cổ áo màu phe
+    // Vai lông thú (nhà Venkai) - nhìn từ camera cao vẫn thấy rõ
+    box(this.torso, furMat, 2.5, 0.42, 1.3, 0, 1.0, 0);
+    for (const s of [-1, 1]) box(this.torso, furMat, 0.7, 0.36, 1.25, s * 1.15, 0.85, 0);
+    // Mặt nạ quỷ đã giật được đeo bên hông trái
+    const mask = new THREE.Group();
+    mask.position.set(-1.08, -1.0, 0.2);
+    mask.rotation.y = -0.5;
+    this.torso.add(mask);
+    box(mask, maskMat, 0.12, 0.62, 0.5, 0, 0, 0);
+    for (const s of [-1, 1]) box(mask, solidMat(0x111111), 0.14, 0.1, 0.12, 0.01, 0.1, s * 0.13);
+    box(mask, emeraldMat, 0.14, 0.24, 0.06, 0.01, -0.16, 0);
+
+    // Găng da + bao cổ tay thép
+    for (const arm of [this.leftArm, this.rightArm]) {
+      box(arm, legMat, 1.04, 0.5, 1.04, 0, -0.75, 0);
+      box(arm, steelMat, 1.06, 0.12, 1.06, 0, -0.48, 0);
+    }
+    addBoots(this, legMat);
+
+    // Roi xích: cán ở tay phải, cuộn xích treo bên hông phải (lúc quất thì vẽ dây roi riêng)
+    this.whipHandle = new THREE.Group();
+    this.whipHandle.position.set(0, -1.05, 0.2);
+    this.rightArm.add(this.whipHandle);
+    box(this.whipHandle, legMat, 0.2, 0.6, 0.2, 0, -0.15, 0.1);
+    box(this.whipHandle, emeraldMat, 0.26, 0.12, 0.26, 0, -0.48, 0.1);
+    this.coil = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.09, 6, 16), emeraldMat);
+    this.coil.position.set(1.15, -0.95, 0.1);
+    this.coil.rotation.y = Math.PI / 2;
+    this.torso.add(this.coil);
+  }
+
+  // ---------- SABLE: báo đen dạng khối, mắt ngọc lục bảo, vòng cổ màu phe ----------
+  buildSable() {
+    const g = new THREE.Group();
+    const fur = stdMat(this, SABLE_FUR, { roughness: 0.6 });
+    const sheen = stdMat(this, SABLE_SHEEN, { roughness: 0.4, metalness: 0.2 });
+    const collar = stdMat(this, this.palette.accent, { emissive: this.palette.accentEmissive, roughness: 0.4 });
+    const eye = new THREE.MeshBasicMaterial({ color: EMERALD_HOT });
+    const fang = stdMat(this, 0xf4f0e6, { roughness: 0.4 });
+    this.materials.push(eye);
+
+    const body = new THREE.Group();
+    body.position.y = 1.15;
+    g.add(body);
+    box(body, fur, 0.85, 0.75, 2.1, 0, 0, -0.05);
+    box(body, sheen, 0.6, 0.12, 1.7, 0, 0.42, -0.05);     // lưng bóng
+    box(body, fur, 0.95, 0.85, 0.75, 0, 0.08, 0.75);       // ngực / vai
+    box(body, collar, 1.0, 0.18, 0.3, 0, 0.28, 1.05);      // vòng cổ
+    const head = new THREE.Group();
+    head.position.set(0, 0.42, 1.35);
+    body.add(head);
+    box(head, fur, 0.72, 0.6, 0.66, 0, 0, 0);
+    box(head, sheen, 0.42, 0.3, 0.42, 0, -0.12, 0.45);     // mõm ngắn
+    const jaw = box(head, fur, 0.38, 0.12, 0.36, 0, -0.32, 0.38);
+    for (const s of [-1, 1]) {
+      box(head, fur, 0.16, 0.24, 0.12, s * 0.24, 0.4, -0.08); // tai tròn nhỏ
+      box(head, eye, 0.14, 0.08, 0.05, s * 0.19, 0.08, 0.34);
+      box(head, fang, 0.05, 0.12, 0.05, s * 0.1, -0.28, 0.6);
+    }
+    const legs = [];
+    for (const [x, z] of [[-0.3, 0.75], [0.3, 0.75], [-0.3, -0.85], [0.3, -0.85]]) {
+      const hip = new THREE.Group();
+      hip.position.set(x, 0.95, z);
+      g.add(hip);
+      box(hip, fur, 0.26, 0.95, 0.3, 0, -0.45, 0);
+      box(hip, sheen, 0.3, 0.12, 0.38, 0, -0.9, 0.06);
+      legs.push(hip);
+    }
+    // Đuôi dài cong lên, 4 đốt
+    const tail = new THREE.Group();
+    tail.position.set(0, 0.2, -1.15);
+    body.add(tail);
+    let seg = tail;
+    const tailSegs = [];
+    for (let i = 0; i < 4; i++) {
+      const piece = new THREE.Group();
+      piece.position.z = i === 0 ? 0 : -0.42;
+      piece.rotation.x = 0.3;
+      seg.add(piece);
+      box(piece, fur, 0.16, 0.16, 0.46, 0, 0, -0.2);
+      tailSegs.push(piece);
+      seg = piece;
+    }
+    this.scene.add(g);
+    const side = this.sideVec();
+    g.position.copy(this.position).addScaledVector(side, 1.7);
+    this.sable = {
+      group: g, body, head, jaw, legs, tailSegs,
+      state: 'follow', pos: g.position.clone(), vel: new THREE.Vector3(),
+      phase: 0, t: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), target: null, dir: new THREE.Vector3(),
+      traveled: 0, roar: 0, bite: 0, hit: null
+    };
+  }
+
+  // ---------- TIỆN ÍCH ----------
+  forwardVec() { return new THREE.Vector3(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle)); }
+  sideVec() { return new THREE.Vector3(-Math.cos(this.facingAngle), 0, Math.sin(this.facingAngle)); }
+
+  forwardTo(aim) {
+    const dir = aim ? new THREE.Vector3(aim.x - this.position.x, 0, aim.z - this.position.z) : new THREE.Vector3();
+    if (dir.lengthSq() < 0.01) dir.copy(this.forwardVec());
+    return dir.normalize();
+  }
+
+  addEffect(duration, tick, dispose, delay = 0) {
+    this.effects.push({ timer: 0, duration, delay, tick, dispose });
+  }
+
+  foes(targets) {
+    return this.getSkillTargets(targets).filter(u => !u.isStructure && !u.isDead);
+  }
+
+  // Gây thêm sát thương lên Noxa (thân xác quỷ Vocalt)
+  damageAgainst(target) {
+    return target?.championId === 'vampire' ? 1 + K.PASSIVE.vsNoxa : 1;
+  }
+
+  dmgTo(target, base) {
+    return Math.round(base * this.damageMultiplier * this.damageAgainst(target));
+  }
+
+  // Cuộc Săn Đêm: Kirra nhanh hơn
+  get moveSpeedMultiplier() {
+    return this.hunt && !this.isDead ? 1 + K.C.speedBonus : 1;
+  }
+
+  get isBusy() {
+    return super.isBusy || !!this.pull;
+  }
+
+  get ignoreCollision() {
+    return super.ignoreCollision || !!this.pull;
+  }
+
+  // Z ở dạng Xích Kéo: còn thời gian, mục tiêu còn sống, trong tầm roi và thấy được
+  isRecast(key) {
+    const r = this.zRecast;
+    if (key !== 'Z' || !r || r.timer <= 0 || !r.target || r.target.isDead) return false;
+    if (this.world && !this.world.canSee(this.team, r.target)) return false;
+    return horizontalDistance(this.position, r.target.position) <= K.Z.recastRange;
+  }
+
+  // Xích Kéo: không tính hồi chiêu, không tốn năng lượng
+  getCooldown(key) {
+    if (this.isRecast(key)) return 0;
+    return super.getCooldown(key);
+  }
+
+  hasManaFor(key) {
+    if (this.isRecast(key)) return true;
+    return super.hasManaFor(key);
+  }
+
+  recastCost() { return 0; }
+
+  // Ô Z sáng khi được Xích Kéo; ô C hiện tổng số dấu đang có trên kẻ địch
+  get zEmpowered() { return this.isRecast('Z'); }
+  get totalMarks() {
+    let n = 0;
+    for (const [u, m] of this.marks) if (!u.isDead && m.timer > 0) n += m.n;
+    return n;
+  }
+  get stackSlot() { return 'C'; }
+  get isEmpowered() { return !!this.hunt; }
+
+  marksOn(u) {
+    const m = this.marks.get(u);
+    return m && m.timer > 0 && !u.isDead ? m.n : 0;
+  }
+
+  castSkill(key, aimPoint, vfx, targets, camera) {
+    if (key === 'Z') return this.isRecast('Z') ? this.castPull(targets, camera) : this.castLunge(aimPoint, vfx, targets, camera);
+    if (key === 'X') return this.castMaskRip(aimPoint, vfx, targets, camera);
+    if (key === 'C') return this.castHunt(aimPoint, vfx, targets, camera);
+    return false;
+  }
+
+  castSkillZ(aim, vfx, targets, camera) { return this.castSkill('Z', aim, vfx, targets, camera); }
+  castSkillX(aim, vfx, targets, camera) { return this.castSkill('X', aim, vfx, targets, camera); }
+  castSkillC(vfx, targets, camera, aim = null) { return this.castSkill('C', aim, vfx, targets, camera); }
+
+  cancelActions() {
+    super.cancelActions();
+    this.pull = null;
+  }
+
+  die(killer = null) {
+    super.die(killer);
+    this.pull = null;
+    this.zRecast = null;
+    this.endHunt(false);
+    this.pounceQueue = [];
+  }
+
+  respawn() {
+    super.respawn();
+    const s = this.sable;
+    s.state = 'follow';
+    s.target = null;
+    s.pos.copy(this.position).addScaledVector(this.sideVec(), 1.7);
+  }
+
+  // ---------- NỘI TẠI: DẤU SĂN ----------
+  // Để n dấu lên tướng địch u. Đang Cuộc Săn Đêm: dồn tới huntMaxMarks, không tự vồ (chờ tiếng gầm).
+  addMarks(u, n = 1) {
+    if (this.isPuppet || !u || !u.isChampion || u.isDead || u.team === this.team) return;
+    const P = K.PASSIVE;
+    const m = this.marks.get(u) ?? { n: 0, timer: 0 };
+    if (m.timer <= 0) m.n = 0;
+    m.n += this.hunt ? n * K.C.marksPerHit : n;
+    m.timer = P.markDuration;
+    this.marks.set(u, m);
+    if (this.hunt) m.n = Math.min(m.n, K.C.huntMaxMarks);
+    else if (m.n >= P.marksToPounce) this.queuePounce(u, P.pounceDamage, false);
+  }
+
+  queuePounce(u, damage, stun) {
+    this.marks.delete(u);
+    if (!this.pounceQueue.some(p => p.target === u)) this.pounceQueue.push({ target: u, damage, stun });
+  }
+
+  updateMarks(dt) {
+    for (const [u, m] of this.marks) {
+      if (u.isDead || (m.timer -= dt) <= 0) { this.marks.delete(u); continue; }
+      // Kẻ mang dấu bị lộ vị trí, kể cả trong bụi
+      if (!this.isPuppet) this.world?.reveal(u, 0.25);
+    }
+    // Hình dấu: các mảnh ngọc lục bảo xoay quanh trên đầu kẻ bị đánh dấu (1 mảnh / dấu)
+    for (const [u, fx] of this.markFx) {
+      if (!this.marks.has(u)) { this.scene.remove(fx.group); disposeTree(fx.group); this.markFx.delete(u); }
+    }
+    for (const [u, m] of this.marks) {
+      let fx = this.markFx.get(u);
+      if (!fx) {
+        const group = new THREE.Group();
+        const shards = [];
+        for (let i = 0; i < K.C.huntMaxMarks; i++) {
+          const s = new THREE.Mesh(shardGeo, solidMat(EMERALD, 0.95));
+          s.scale.set(0.16, 0.3, 0.16);
+          group.add(s);
+          shards.push(s);
+        }
+        const ring = flatMesh(ringGeo, glowMat(EMERALD, 0.5), 0);
+        ring.scale.setScalar(0.85);
+        group.add(ring);
+        this.scene.add(group);
+        fx = { group, shards, ring };
+        this.markFx.set(u, fx);
+      }
+      fx.group.visible = !this.world || this.world.canSee(this.team, u) || u.team === this.team;
+      fx.group.position.set(u.position.x, u.position.y + 5.3, u.position.z);
+      fx.group.rotation.y += dt * 2.5;
+      const full = m.n >= K.PASSIVE.marksToPounce;
+      fx.shards.forEach((s, i) => {
+        s.visible = i < m.n;
+        const a = (i / Math.max(1, m.n)) * Math.PI * 2;
+        s.position.set(Math.sin(a) * 0.7, 0.1 * Math.sin(this.animTime * 6 + i), Math.cos(a) * 0.7);
+        s.material.color.setHex(full ? EMERALD_HOT : EMERALD);
+      });
+      fx.ring.material.opacity = full ? 0.5 + 0.4 * Math.abs(Math.sin(this.animTime * 10)) : 0.35;
+    }
+  }
+
+  // ---------- ĐÁNH THƯỜNG: ROI XÍCH ----------
+  // Quất ngay theo hướng nhìn (hỗ trợ ngắm như Campa): trúng kẻ địch đầu tiên trên đường roi (kể cả trụ trong tầm công thành)
+  punch(vfx, targets) {
+    if (!this.canAct || this.isPunching || this.isBusy || this.attackCooldown > 0) return false;
+    if (this.isParalyzed && !this.replaying) return false;
+    const cfg = K.M1;
+    const dir = this.forwardVec();
+    let best = null;
+    let bestAngle = cfg.aimAssist;
+    for (const t of this.getAttackTargets(targets)) {
+      if (this.world && !this.world.canSee(this.team, t)) continue;
+      const to = new THREE.Vector3(t.position.x - this.position.x, 0, t.position.z - this.position.z);
+      const d = to.length();
+      if (d - (t.hitRadius ?? 1) > cfg.range || d < 0.01) continue;
+      const ang = Math.acos(THREE.MathUtils.clamp(dir.dot(to.normalize()), -1, 1));
+      if (ang < bestAngle) { bestAngle = ang; best = t; }
+    }
+    if (best) {
+      dir.set(best.position.x - this.position.x, 0, best.position.z - this.position.z).normalize();
+      this.faceTowards(best.position);
+    }
+
+    // Có mục tiêu ngắm (hỗ trợ ngắm) thì roi quấn thẳng vào nó, như cú đấm của Terro (lính đứng giữa không đỡ đòn);
+    // không có thì trúng kẻ địch đầu tiên trên đường roi
+    let hit = best && !(best.isStructure && horizontalDistance(this.position, best.position) > TOWER.siegeReach) ? best : null;
+    let hitAlong = hit ? horizontalDistance(this.position, hit.position) : Infinity;
+    for (const t of hit ? [] : this.getAttackTargets(targets)) {
+      const r = t.hitRadius ?? CHAMPION.hitRadius;
+      const x = t.position.x - this.position.x, z = t.position.z - this.position.z;
+      const along = x * dir.x + z * dir.z;
+      const lat = Math.abs(x * dir.z - z * dir.x);
+      if (along < -r || along > cfg.range + r || lat > cfg.width + r) continue;
+      if (t.isStructure && along > TOWER.siegeReach) continue; // không quất trụ từ ngoài tầm trụ
+      if (along < hitAlong) { hitAlong = along; hit = t; }
+    }
+    const finisher = this.comboIndex === 3;
+    const reach = hit ? Math.max(1.5, hitAlong) : cfg.range;
+    this.spawnWhip(dir, reach, finisher);
+    if (hit && !this.isPuppet) {
+      hit.takeDamage(this.dmgTo(hit, finisher ? cfg.finisherDamage : cfg.damage), finisher ? 'crit' : 'basic', this);
+      this.addMarks(hit, 1);
+    }
+    if (hit) {
+      soundFX.playHitImpact(finisher);
+      if (vfx) vfx.spawnHitSparks(hit.position.clone().setY(2.4));
+    }
+
+    this.isPunching = true;
+    this.punchTimer = 0.22;
+    this.attackCooldown = cfg.interval;
+    this.whipPose = 0.22;
+    soundFX.playPunchWhoosh(this.comboIndex);
+    this.comboIndex = (this.comboIndex + 1) % 4;
+    this.comboTimer = 1.5;
+    return true;
+  }
+
+  // Dây roi xích: các mắt xích xếp theo đường cong từ tay ra, vụt ra rồi tan
+  spawnWhip(dir, reach, big = false) {
+    const g = new THREE.Group();
+    const n = Math.max(6, Math.round(reach / 0.42));
+    const links = [];
+    for (let i = 0; i < n; i++) {
+      const l = new THREE.Mesh(linkGeo, solidMat(i % 2 ? EMERALD : 0x1f8a5a, 0.95));
+      if (big) l.scale.setScalar(1.3);
+      g.add(l);
+      links.push(l);
+    }
+    const tip = new THREE.Mesh(shardGeo, glowMat(EMERALD_HOT, 0.9));
+    tip.scale.setScalar(big ? 0.45 : 0.32);
+    g.add(tip);
+    this.scene.add(g);
+    const side = new THREE.Vector3(dir.z, 0, -dir.x);
+    const start = this.position.clone().addScaledVector(side, -0.9).addScaledVector(dir, 0.6);
+    const yaw = Math.atan2(dir.x, dir.z);
+    this.addEffect(0.26, (k) => {
+      const out = Math.min(1, k / 0.45);              // vụt ra
+      const len = reach * out;
+      const sway = (1 - out) * 1.6;                   // lúc đầu cong, duỗi thẳng khi chạm
+      links.forEach((l, i) => {
+        const f = (i + 1) / n;
+        l.position.copy(start).addScaledVector(dir, len * f).addScaledVector(side, Math.sin(f * Math.PI) * sway);
+        l.position.y = 2.5 - 0.9 * f + Math.sin(f * Math.PI) * 0.6 * (1 - out);
+        l.rotation.y = yaw;
+        l.material.opacity = 0.95 * (1 - Math.max(0, k - 0.6) / 0.4);
+      });
+      tip.position.copy(links[n - 1].position);
+      tip.rotation.y += 0.4;
+      tip.material.opacity = 0.9 * (1 - k);
+    }, () => { this.scene.remove(g); disposeTree(g); });
+  }
+
+  // Dây xích thẳng nối 2 điểm (Xích Kéo), cập nhật mỗi khung hình bằng getter
+  spawnChainLine(getFrom, getTo, life) {
+    const g = new THREE.Group();
+    const links = [];
+    for (let i = 0; i < 24; i++) {
+      const l = new THREE.Mesh(linkGeo, solidMat(i % 2 ? EMERALD : 0x1f8a5a, 0.95));
+      g.add(l);
+      links.push(l);
+    }
+    this.scene.add(g);
+    this.addEffect(life, (k) => {
+      const a = getFrom(), b = getTo();
+      const len = Math.max(0.1, horizontalDistance(a, b));
+      const n = Math.min(links.length, Math.max(2, Math.round(len / 0.45)));
+      const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+      links.forEach((l, i) => {
+        l.visible = i < n;
+        const f = (i + 1) / n;
+        l.position.set(a.x + (b.x - a.x) * f, 2.3, a.z + (b.z - a.z) * f);
+        l.rotation.y = yaw;
+        l.material.opacity = 0.95 * (1 - k * k);
+      });
+    }, () => { this.scene.remove(g); disposeTree(g); });
+  }
+
+  // ---------- Z: VỒ MỒI ----------
+  castLunge(aim, vfx, targets, camera) {
+    if (!this.beginCast('Z')) return false;
+    const dir = this.forwardTo(aim);
+    this.faceTowards(this.position.clone().add(dir));
+    this.castPoseTimer = 0.15;
+    const s = this.sable;
+    s.state = 'lunge';
+    s.dir.copy(dir);
+    s.pos.copy(this.position).addScaledVector(dir, 0.8).setY(0);
+    s.traveled = 0;
+    s.hit = null;
+    s.lungeTargets = targets;
+    this.zRecast = null;
+    soundFX.playFierceRoar();
+    soundFX.playDash();
+    camera?.addShake?.(0.06);
+    return true;
+  }
+
+  // Sable đang lao: trúng kẻ địch đầu tiên thì cắn + ghìm chân
+  updateLunge(dt, vfx) {
+    const s = this.sable;
+    const step = K.Z.speed * dt;
+    s.pos.addScaledVector(s.dir, step);
+    s.traveled += step;
+    s.ghostCd = (s.ghostCd ?? 0) - dt;
+    if (s.ghostCd <= 0) { s.ghostCd = 0.04; this.spawnMote(s.pos.clone().setY(1.3), EMERALD, 0.14, 0.3); }
+    for (const u of this.foes(s.lungeTargets)) {
+      if (horizontalDistance(s.pos, u.position) > K.Z.hitRadius + (u.hitRadius ?? CHAMPION.hitRadius)) continue;
+      s.hit = u;
+      break;
+    }
+    if (s.hit) {
+      const u = s.hit;
+      if (!this.isPuppet) {
+        u.takeDamage(this.dmgTo(u, K.Z.damage), 'skill', this);
+        if (!u.isDead) u.applyRoot?.(K.Z.root);
+        this.addMarks(u, 1);
+        if (u.isChampion && !u.isDead) this.zRecast = { target: u, timer: K.Z.recastWindow };
+      }
+      this.spawnRootFx(u, K.Z.root);
+      if (vfx) vfx.spawnHitSparks(u.position.clone().setY(1.6));
+      soundFX.playHitImpact(true);
+      s.state = 'bite';
+      s.bite = 0.25;
+      s.target = u;
+      return;
+    }
+    if (s.traveled >= K.Z.range) s.state = 'return';
+  }
+
+  // Vòng xích ngọc dưới chân kẻ bị ghìm
+  spawnRootFx(u, duration) {
+    const ring = flatMesh(ringGeo, glowMat(EMERALD, 0.9), 0.1);
+    const ring2 = flatMesh(ringGeo, solidMat(0x1f8a5a, 0.7), 0.09);
+    this.scene.add(ring, ring2);
+    this.addEffect(duration, (k) => {
+      for (const r of [ring, ring2]) { r.position.x = u.position.x; r.position.z = u.position.z; }
+      ring.scale.setScalar(1.3 + 0.1 * Math.sin(this.animTime * 12));
+      ring2.scale.setScalar(1.05);
+      ring.rotation.z += 0.08;
+      ring.material.opacity = 0.9 * (1 - k * k);
+      ring2.material.opacity = 0.7 * (1 - k * k);
+    }, () => { for (const r of [ring, ring2]) { this.scene.remove(r); r.material.dispose(); } });
+  }
+
+  // Z lần 2: XÍCH KÉO - quăng roi kéo mình tới mục tiêu
+  castPull(targets, camera) {
+    const t = this.zRecast?.target;
+    if (!t || (!this.replaying && !this.canAct)) return false;
+    if (!this.replaying && (this.isBusy || this.isParalyzed)) return false;
+    this.zRecast = null;
+    this.faceTowards(t.position);
+    this.pull = { target: t, timer: 0.7, targets };
+    this.spawnChainLine(() => this.position, () => t.position, 0.45);
+    soundFX.playPullWhoosh();
+    camera?.addShake?.(0.08);
+    return true;
+  }
+
+  updatePull(dt, vfx) {
+    const p = this.pull;
+    const t = p.target;
+    p.timer -= dt;
+    if (t.isDead || p.timer <= 0) { this.pull = null; return; }
+    const d = horizontalDistance(this.position, t.position);
+    const stop = K.Z.pullStop + (t.hitRadius ?? CHAMPION.hitRadius) * 0.5;
+    if (!this.isPuppet && !this.isMobilityLocked) {
+      const step = Math.min(K.Z.pullSpeed * dt, Math.max(0, d - stop));
+      const dir = new THREE.Vector3(t.position.x - this.position.x, 0, t.position.z - this.position.z).normalize();
+      this.position.addScaledVector(dir, step);
+      this.faceTowards(t.position);
+    }
+    if (Math.random() < 0.5 && vfx) vfx.spawnDashGhost(this.root, EMERALD);
+    if (d <= stop + 0.05 || this.isMobilityLocked) {
+      this.pull = null;
+      if (!this.isPuppet && !this.isMobilityLocked) {
+        t.takeDamage(this.dmgTo(t, K.Z.pullDamage), 'skill', this);
+        this.addMarks(t, 1);
+      }
+      this.spawnClaw(t.position.clone(), 1.4);
+      soundFX.playHitImpact(false);
+    }
+  }
+
+  // ---------- X: GIẬT MẶT NẠ ----------
+  castMaskRip(aim, vfx, targets, camera) {
+    if (!this.beginCast('X')) return false;
+    const cfg = K.X;
+    const dir = this.forwardTo(aim);
+    this.faceTowards(this.position.clone().add(dir));
+    this.castPoseTimer = 0.2;
+    this.whipPose = 0.3;
+    // Roi quét hình quạt: 5 nhát roi toả ra
+    for (let i = 0; i < 5; i++) {
+      const a = -cfg.angle / 2 + (i / 4) * cfg.angle;
+      const d = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
+      this.spawnWhip(d, cfg.length, i === 2);
+    }
+    this.spawnFan(dir, cfg.length, cfg.angle);
+    for (const u of this.foes(targets)) {
+      const r = u.hitRadius ?? CHAMPION.hitRadius;
+      const to = new THREE.Vector3(u.position.x - this.position.x, 0, u.position.z - this.position.z);
+      const dist = to.length();
+      if (dist > cfg.length + r) continue;
+      if (dist > 0.5 && Math.acos(THREE.MathUtils.clamp(dir.dot(to.normalize()), -1, 1)) > cfg.angle / 2 + Math.atan2(r, Math.max(dist, 0.1))) continue;
+      if (!this.isPuppet) {
+        u.takeDamage(this.dmgTo(u, cfg.damage), 'skill', this);
+        if (!u.isDead) u.applyMaskBreak?.(cfg.maskBreak);
+        this.addMarks(u, 1);
+      }
+      if (u.isChampion) this.spawnBrokenMask(u, cfg.maskBreak);
+      if (vfx) vfx.spawnHitSparks(u.position.clone().setY(2.4));
+    }
+    soundFX.playPunchWhoosh(3);
+    soundFX.playHitImpact(true);
+    camera?.addShake?.(0.12);
+    return true;
+  }
+
+  // Vệt quạt mờ trên đất theo đường roi
+  spawnFan(dir, length, angle) {
+    const start = -Math.PI / 2 - angle / 2;
+    const fan = flatMesh(new THREE.CircleGeometry(length, 32, start, angle), glowMat(EMERALD, 0.35), 0.08);
+    const g = new THREE.Group();
+    g.add(fan);
+    g.position.set(this.position.x, 0, this.position.z);
+    g.rotation.y = Math.atan2(dir.x, dir.z);
+    this.scene.add(g);
+    this.addEffect(0.35, (k) => { fan.material.opacity = 0.35 * (1 - k); }, () => { this.scene.remove(g); disposeTree(g); });
+  }
+
+  // Mặt nạ vỡ đôi lơ lửng trên đầu kẻ trúng X trong suốt thời gian bị giật
+  spawnBrokenMask(u, duration) {
+    const g = new THREE.Group();
+    const white = solidMat(0xf2ece0, 0.95);
+    const dark = solidMat(0x111111, 0.95);
+    const halves = [];
+    for (const s of [-1, 1]) {
+      const h = new THREE.Group();
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.7, 0.1), white);
+      plate.position.x = s * 0.21;
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.12), dark);
+      eye.position.set(s * 0.2, 0.1, 0.02);
+      h.add(plate, eye);
+      g.add(h);
+      halves.push({ h, s });
+    }
+    const crack = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.8, 0.12), glowMat(EMERALD_HOT, 0.9));
+    g.add(crack);
+    this.scene.add(g);
+    this.addEffect(duration, (k) => {
+      g.visible = !this.world || this.world.canSee(this.team, u);
+      g.position.set(u.position.x, u.position.y + 6.4, u.position.z);
+      const open = Math.min(1, k * 6);
+      for (const { h, s } of halves) { h.position.x = s * 0.18 * open; h.rotation.z = -s * 0.35 * open; }
+      g.rotation.y = this.animTime * 1.5;
+      const fade = k > 0.8 ? 1 - (k - 0.8) / 0.2 : 1;
+      white.opacity = dark.opacity = 0.95 * fade;
+      crack.material.opacity = 0.9 * fade * (0.6 + 0.4 * Math.sin(this.animTime * 14));
+    }, () => { this.scene.remove(g); disposeTree(g); });
+  }
+
+  // ---------- C: CUỘC SĂN ĐÊM ----------
+  castHunt(aim, vfx, targets, camera) {
+    if (!this.beginCast('C')) return false;
+    const cfg = K.C;
+    this.castPoseTimer = 0.25;
+    this.endHunt(false);
+    const center = this.position.clone().setY(0);
+    const group = new THREE.Group();
+    group.position.copy(center);
+    const floor = flatMesh(circleGeo, solidMat(0x06140e, 0), 0.04);
+    floor.scale.setScalar(cfg.radius);
+    const edge = flatMesh(ringGeo, glowMat(EMERALD, 0), 0.08);
+    edge.scale.setScalar(cfg.radius);
+    // 12 vuốt cào quanh mép vòng
+    const claws = new THREE.Group();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const c = new THREE.Group();
+      c.position.set(Math.sin(a) * cfg.radius * 0.9, 0.09, Math.cos(a) * cfg.radius * 0.9);
+      c.rotation.y = a;
+      for (let j = -1; j <= 1; j++) {
+        const mark = flatMesh(new THREE.PlaneGeometry(0.16, 1.1), glowMat(EMERALD, 0), 0);
+        mark.position.x = j * 0.32;
+        c.add(mark);
+      }
+      claws.add(c);
+    }
+    group.add(floor, edge, claws);
+    this.scene.add(group);
+    this.hunt = { center, timer: 0, group, floor, edge, claws, targets, moteCd: 0 };
+    this.spawnClaw(center.clone(), 3);
+    soundFX.playFierceRoar();
+    camera?.addShake?.(0.18);
+    return true;
+  }
+
+  updateHunt(dt) {
+    const h = this.hunt;
+    const cfg = K.C;
+    h.timer += dt;
+    const appear = Math.min(1, h.timer / 0.3);
+    const fade = Math.min(1, Math.max(0, (cfg.duration - h.timer) / 0.4));
+    const v = appear * fade;
+    h.floor.material.opacity = 0.28 * v;
+    h.edge.material.opacity = (0.7 + 0.2 * Math.sin(this.animTime * 5)) * v;
+    h.claws.rotation.y -= dt * 0.25;
+    h.claws.traverse(o => { if (o.material) o.material.opacity = 0.8 * v; });
+    // Kẻ địch trong vòng săn bị lộ
+    if (!this.isPuppet) {
+      for (const u of this.foes(h.targets)) {
+        if (horizontalDistance(u.position, h.center) <= cfg.radius + (u.hitRadius ?? CHAMPION.hitRadius)) this.world?.reveal(u, 0.25);
+      }
+    }
+    h.moteCd -= dt;
+    if (h.moteCd <= 0) {
+      h.moteCd = 0.07;
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * cfg.radius;
+      this.spawnMote(new THREE.Vector3(h.center.x + Math.sin(a) * r, 0.3, h.center.z + Math.cos(a) * r), EMERALD, 0.1, 0.8, new THREE.Vector3(0, 2.5, 0));
+    }
+    if (h.timer >= cfg.duration) this.endHunt(true);
+  }
+
+  // Hết vòng săn: roar = Sable gầm (choáng + vồ kẻ mang >= 3 dấu trong vòng). Kẻ ngoài vòng đủ dấu: vồ thường.
+  endHunt(roar) {
+    const h = this.hunt;
+    if (!h) return;
+    this.hunt = null;
+    const cfg = K.C;
+    if (roar && !this.isDead) {
+      this.sable.roar = 0.6;
+      this.spawnClaw(h.center.clone(), cfg.radius * 0.6);
+      soundFX.playFierceRoar();
+      for (const [u, m] of [...this.marks]) {
+        if (u.isDead || m.n < K.PASSIVE.marksToPounce) continue;
+        const inside = horizontalDistance(u.position, h.center) <= cfg.radius + (u.hitRadius ?? CHAMPION.hitRadius);
+        if (inside && !this.isPuppet) u.applyStun(cfg.roarStun);
+        this.queuePounce(u, inside ? cfg.roarDamage : K.PASSIVE.pounceDamage, inside);
+      }
+    }
+    this.scene.remove(h.group);
+    disposeTree(h.group);
+  }
+
+  // ---------- SABLE: đi theo / lao / cắn / vồ / về ----------
+  updateSable(dt, vfx) {
+    const s = this.sable;
+    const prev = s.pos.clone();
+    if (s.roar > 0) s.roar -= dt;
+
+    // Hàng chờ vồ: Sable đang rảnh thì nhảy tới mục tiêu kế tiếp
+    if ((s.state === 'follow' || s.state === 'return') && this.pounceQueue.length && !this.isDead) {
+      const p = this.pounceQueue.shift();
+      if (!p.target.isDead) {
+        s.state = 'pounce';
+        s.t = 0;
+        s.from.copy(s.pos);
+        s.target = p.target;
+        s.pounce = p;
+        this.pounceCount++;
+      }
+    }
+
+    if (s.state === 'lunge') this.updateLunge(dt, vfx);
+    else if (s.state === 'bite') {
+      s.bite -= dt;
+      if (s.target) s.pos.lerp(new THREE.Vector3(s.target.position.x, 0, s.target.position.z), Math.min(1, dt * 10));
+      if (s.bite <= 0) s.state = 'return';
+    } else if (s.state === 'pounce') {
+      const T = 0.32;
+      s.t += dt;
+      const k = Math.min(1, s.t / T);
+      const tp = s.target.position;
+      s.pos.set(s.from.x + (tp.x - s.from.x) * k, 0, s.from.z + (tp.z - s.from.z) * k);
+      s.lift = 2.6 * 4 * k * (1 - k);
+      if (k >= 1) {
+        const u = s.target, p = s.pounce;
+        if (!this.isPuppet && !u.isDead) {
+          u.takeDamage(this.dmgTo(u, p.damage), 'skill', this);
+          if (!u.isDead) u.applySlow(K.PASSIVE.pounceSlow, K.PASSIVE.pounceSlowDuration);
+        }
+        this.spawnClaw(u.position.clone(), 1.6);
+        if (vfx) vfx.spawnHitSparks(u.position.clone().setY(1.6));
+        soundFX.playHitImpact(true);
+        s.lift = 0;
+        s.state = 'bite';
+        s.bite = 0.2;
+      }
+    } else {
+      // follow / return: chạy tới chỗ cạnh Kirra (bên phải, lùi sau một chút)
+      const want = this.position.clone().addScaledVector(this.sideVec(), 1.7).addScaledVector(this.forwardVec(), -0.6).setY(0);
+      const d = horizontalDistance(s.pos, want);
+      const speed = s.state === 'return' ? 30 : Math.max(this.runSpeed * this.moveSpeedMultiplier * 1.15, d * 4);
+      if (d > 0.05) {
+        const step = Math.min(d, speed * dt);
+        s.pos.add(new THREE.Vector3(want.x - s.pos.x, 0, want.z - s.pos.z).normalize().multiplyScalar(step));
+      }
+      if (d > 25) s.pos.copy(want); // Kirra hồi sinh / bị kéo xa: về ngay
+      if (s.state === 'return' && d < 0.8) s.state = 'follow';
+    }
+
+    // Vẽ: hướng theo chiều chạy, chân bước theo tốc độ, đuôi vẫy
+    const g = s.group;
+    const mv = new THREE.Vector3(s.pos.x - prev.x, 0, s.pos.z - prev.z);
+    const sp = mv.length() / Math.max(dt, 1e-4);
+    if (sp > 0.6) s.yaw = Math.atan2(mv.x, mv.z);
+    else if (s.state === 'follow') s.yaw = this.currentYaw;
+    let dy = (s.yaw ?? 0) - g.rotation.y;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    g.rotation.y += dy * Math.min(1, dt * 14);
+    g.position.set(s.pos.x, (s.lift ?? 0), s.pos.z);
+    s.phase += dt * Math.min(22, sp * 1.2);
+    const run = Math.min(1, sp / 6);
+    s.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(s.phase + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.9 * run; });
+    s.body.rotation.x = s.state === 'pounce' || s.state === 'lunge' ? -0.25 : Math.sin(s.phase * 2) * 0.04 * run;
+    s.tailSegs.forEach((t, i) => { t.rotation.y = Math.sin(this.animTime * 3 + i * 0.6) * 0.25; });
+    s.jaw.rotation.x = s.roar > 0 || s.state === 'bite' || s.state === 'pounce' ? 0.6 : 0;
+    s.head.rotation.x = s.roar > 0 ? -0.5 : 0;
+    const sc = s.roar > 0 ? 1 + 0.08 * Math.sin(this.animTime * 40) : 1;
+    g.scale.setScalar(sc);
+    // Đồng bộ hiện / ẩn theo chủ (bụi cỏ, sương mù chiến trường)
+    g.visible = this.group.visible;
+  }
+
+  // ---------- HIỆU ỨNG ----------
+  // 3 vết cào ngọc lục bảo toả ra trên đất
+  spawnClaw(pos, size) {
+    const g = new THREE.Group();
+    g.position.set(pos.x, 0.12, pos.z);
+    g.rotation.y = Math.random() * Math.PI;
+    const mats = [];
+    for (let j = -1; j <= 1; j++) {
+      const m = glowMat(EMERALD_HOT, 0.95);
+      mats.push(m);
+      const mark = flatMesh(new THREE.PlaneGeometry(0.22 * size, 1.7 * size), m, 0);
+      mark.position.x = j * 0.45 * size;
+      mark.rotation.z = 0.25;
+      g.add(mark);
+    }
+    this.scene.add(g);
+    this.addEffect(0.45, (k) => {
+      g.scale.setScalar(0.7 + 0.5 * Math.sqrt(k));
+      for (const m of mats) m.opacity = 0.95 * (1 - k);
+    }, () => { this.scene.remove(g); disposeTree(g); });
+  }
+
+  spawnMote(pos, color, size, life, vel = null) {
+    const d = new THREE.Mesh(shardGeo, solidMat(color, 0.9));
+    d.scale.setScalar(size);
+    d.position.copy(pos);
+    this.scene.add(d);
+    const v = vel ? vel.clone() : null;
+    let last = 0;
+    this.addEffect(life, (k) => {
+      const step = (k - last) * life;
+      last = k;
+      if (v) d.position.addScaledVector(v, step);
+      d.scale.setScalar(size * (1 - 0.5 * k));
+      d.material.opacity = 0.9 * (1 - k);
+    }, () => { this.scene.remove(d); d.material.dispose(); });
+  }
+
+  // ---------- CẬP NHẬT MỖI KHUNG HÌNH ----------
+  updateSkills(dt, vfx, targets, camera) {
+    if (this.zRecast && (this.zRecast.timer -= dt) <= 0) this.zRecast = null;
+    if (this.pull) this.updatePull(dt, vfx);
+    if (this.hunt) this.updateHunt(dt);
+    if (!this.hunt) {
+      // Hết vòng săn mà vẫn còn kẻ đủ dấu (vd. vòng bị huỷ khi chết): vồ thường
+      for (const [u, m] of [...this.marks]) if (m.n >= K.PASSIVE.marksToPounce && !this.isPuppet) this.queuePounce(u, K.PASSIVE.pounceDamage, false);
+    }
+    this.updateMarks(dt);
+    this.updateSable(dt, vfx);
+    if (this.whipPose > 0) this.whipPose = Math.max(0, this.whipPose - dt);
+    if (this.coil) this.coil.visible = !(this.whipPose > 0);
+
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const e = this.effects[i];
+      if (e.delay > 0) { e.delay -= dt; continue; }
+      e.timer += dt;
+      const k = Math.min(1, e.timer / e.duration);
+      e.tick(k);
+      if (k >= 1) {
+        e.dispose();
+        this.effects.splice(i, 1);
+      }
+    }
+  }
+
+  // ---------- TƯ THẾ: vung roi ----------
+  updateAnimations(dt) {
+    super.updateAnimations(dt);
+    if (this.whipPose > 0) {
+      const k = Math.min(1, 25 * dt);
+      const swing = this.whipPose > 0.12 ? -2.8 : -0.6;
+      this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, swing, k);
+    } else if (this.castPoseTimer > 0) {
+      const k = Math.min(1, 20 * dt);
+      this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, -1.6, k);
+    }
+    if (this.ponytail) this.ponytail.rotation.x = 0.15 + (this.isMoving ? 0.25 + 0.1 * Math.sin(this.animTime * 14) : 0.05 * Math.sin(this.animTime * 2));
+  }
+
+  // ---------- CHƠI QUA MẠNG ----------
+  // Lúc tung chiêu: Z là Vồ Mồi hay Xích Kéo
+  netCastState() {
+    return { zx: this.isRecast('Z') ? 1 : 0 };
+  }
+
+  applyNetCastState(v, key) {
+    if (!v || key !== 'Z') return;
+    if (!v.zx) { this.zRecast = null; return; }
+    if (!this.zRecast) {
+      // Máy khách: mục tiêu là kẻ địch gần nhất
+      const foes = this.world ? this.world.units.filter(u => u.isChampion && u.team !== this.team && !u.isDead) : [];
+      foes.sort((a, b) => horizontalDistance(a.position, this.position) - horizontalDistance(b.position, this.position));
+      if (foes[0]) this.zRecast = { target: foes[0], timer: 0.5 };
+    }
+  }
+
+  // Trạng thái riêng theo từng kẻ địch: số dấu, còn được Xích Kéo không; chung: vòng săn còn bao lâu, số lần vồ
+  netExt(opp) {
+    const r2 = (v) => Math.round(v * 100) / 100;
+    return {
+      m: this.marksOn(opp),
+      zr: this.zRecast && this.zRecast.target === opp ? r2(this.zRecast.timer) : 0,
+      pc: this.pounceCount
+    };
+  }
+
+  applyNetExt(ext, opp) {
+    if (!opp) return;
+    if (ext.m > 0) this.marks.set(opp, { n: ext.m, timer: 0.5 });
+    else this.marks.delete(opp);
+    if (ext.zr > 0) this.zRecast = { target: opp, timer: ext.zr };
+    else if (this.zRecast?.target === opp) this.zRecast = null;
+    // Chủ phòng vừa cho Sable vồ: máy khách vẽ cú vồ lên đối thủ
+    if (ext.pc > (this.netPounces ?? ext.pc)) this.pounceQueue.push({ target: opp, damage: 0, stun: false });
+    this.netPounces = Math.max(this.netPounces ?? 0, ext.pc);
+  }
+}

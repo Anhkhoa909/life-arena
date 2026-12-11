@@ -17,6 +17,35 @@ const PALETTES = {
   red: { torso: 0x6e2232, legs: 0x2a1016, accent: 0xff3355, accentEmissive: 0x550015, skin: 0xf5cd30 }
 };
 
+// Getter gốc (theo chuỗi prototype) của một thuộc tính - bỏ qua lớp bọc Giật Mặt Nạ đặt trên đối tượng
+function protoGetter(obj, name) {
+  for (let p = Object.getPrototypeOf(obj); p; p = Object.getPrototypeOf(p)) {
+    const d = Object.getOwnPropertyDescriptor(p, name);
+    if (d) return d.get ?? (() => d.value);
+  }
+  return null;
+}
+function rawGet(obj, name) {
+  const g = protoGetter(obj, name);
+  return g ? g.call(obj) : undefined;
+}
+// Bọc 1 lần cho mỗi đối tượng (Giật Mặt Nạ): xem RobloxCharacter.applyMaskBreak
+function installMaskWrappers(u) {
+  if (u.maskWrapped) return;
+  u.maskWrapped = true;
+  const on = () => u.maskBreakTimer > 0 && !u.isDead && u.maskSnap;
+  for (const name of ['isUnstoppable', 'isUndying']) {
+    Object.defineProperty(u, name, {
+      configurable: true,
+      get() { const v = rawGet(u, name); return on() && v && !u.maskSnap[name] ? false : v; }
+    });
+  }
+  Object.defineProperty(u, 'moveSpeedMultiplier', {
+    configurable: true,
+    get() { const v = rawGet(u, 'moveSpeedMultiplier') ?? 1; return on() && v > u.maskSnap.speed ? u.maskSnap.speed : v; }
+  });
+}
+
 export class RobloxCharacter {
   constructor(scene, { team = 'blue', name = 'Terro', spawnPoint = null, palette = null, kit = SKILLS, championId = 'brawler', stats = null, skin = null } = {}) {
     const S = { ...CHAMPION, ...(stats || {}) }; // chỉ số riêng của tướng ghi đè chỉ số chung
@@ -42,6 +71,8 @@ export class RobloxCharacter {
     this.paralyzeFx = null;
     this.carriedBy = null;            // đang được tướng đồng đội cõng trên lưng (Cõng Chạy)
     this.armorBuffs = {};             // giáp từ buff theo nguồn: { key: { ratio, timer } } (Campa: hào quang / chuông / thánh ca)
+    this.maskBreakTimer = 0;          // > 0: bị Giật Mặt Nạ (Kirra) - không nhận hiệu ứng có lợi MỚI
+    this.rootTimer = 0;               // > 0: bị ghìm chân (Vồ Mồi của Kirra) - đứng yên, không lướt, vẫn ra đòn
     this.world = null;
     this.bushIndex = -1;
     this.revealTimer = 0;
@@ -295,7 +326,7 @@ export class RobloxCharacter {
 
   applyMovement(moveDir, hasInput, _sprint, dt) {
     if (this.carriedBy) { this.isMoving = false; return; } // đang được cõng: người cõng lo di chuyển
-    this.isMoving = hasInput && this.canAct;
+    this.isMoving = hasInput && this.canAct && !(this.rootTimer > 0); // bị ghìm chân: đứng yên
     this.isSprinting = this.isMoving; // hoạt ảnh chạy
     if (!this.isMoving || this.isDashing || this.isLeaping || this.isRoaring || this.isStomping ||
         this.isCharging || this.castPoseTimer > 0) return;
@@ -331,6 +362,18 @@ export class RobloxCharacter {
     if (this.isDead || this.isUnstoppable || this.isPuppet) return;
     if (this.slowTimer <= 0 || ratio >= this.slowRatio) this.slowRatio = ratio;
     this.slowTimer = Math.max(this.slowTimer, duration * this.ccFactor);
+  }
+
+  // --- GHÌM CHÂN: không chạy, không lướt (khoá lướt cùng lúc), vẫn đánh / dùng chiêu tại chỗ ---
+  applyRoot(duration) {
+    if (this.isDead || this.isUnstoppable || this.isPuppet) return;
+    const d = duration * this.ccFactor;
+    this.rootTimer = Math.max(this.rootTimer, d);
+    this.lockMobility(duration);
+  }
+
+  get isRooted() {
+    return this.rootTimer > 0 && !this.isDead;
   }
 
   get isSlowed() {
@@ -387,7 +430,7 @@ export class RobloxCharacter {
   // --- GIÁP TỪ BUFF (hỗ trợ của đồng đội): mỗi nguồn (key) giữ 1 giá trị, nguồn khác nhau cộng dồn,
   // tổng có trần ARMOR_BUFF.cap. Cùng nguồn: lấy giá trị lớn hơn, thời gian dài hơn. Tính trong itemHit().
   applyArmorBuff(key, ratio, duration) {
-    if (this.isDead || this.isPuppet) return;
+    if (this.isDead || this.isPuppet || this.maskBreakTimer > 0) return; // Giật Mặt Nạ: không nhận giáp mới
     const b = this.armorBuffs[key];
     if (b && b.timer > 0) {
       b.ratio = Math.max(b.ratio, ratio);
@@ -413,7 +456,7 @@ export class RobloxCharacter {
   // --- GIẢI KHỐNG CHẾ: hết choáng / bị kéo / chậm / tê liệt / bị giam. Đang bay vì bị hất thì vẫn rơi xuống
   // (không treo lơ lửng) nhưng hết choáng ngay khi chạm đất.
   cleanseCC() {
-    if (this.isDead || this.isPuppet) return;
+    if (this.isDead || this.isPuppet || this.maskBreakTimer > 0) return; // Giật Mặt Nạ: không được giải khống chế
     const s = this.status;
     s.stunTimer = 0;
     s.pull.active = false;
@@ -421,6 +464,28 @@ export class RobloxCharacter {
     this.slowTimer = 0;
     this.paralyzeTimer = 0;
     this.mobilityLockTimer = 0;
+    this.rootTimer = 0;
+  }
+
+  // --- GIẬT MẶT NẠ (Kirra X): trong `duration` giây không nhận hiệu ứng có lợi MỚI. Cái đang có giữ nguyên.
+  // Giáp từ buff & giải khống chế: chặn thẳng ở applyArmorBuff / cleanseCC.
+  // Miễn khống chế (isUnstoppable), bất tử (isUndying), tăng tốc (moveSpeedMultiplier > 1) do từng lớp con tự tính
+  // -> bọc getter ngay trên đối tượng: lúc bị giật mà chưa có thì coi như không có, tăng tốc không vượt mức lúc bị giật.
+  applyMaskBreak(duration) {
+    if (this.isDead || this.isPuppet) return;
+    installMaskWrappers(this);
+    if (!(this.maskBreakTimer > 0)) {
+      this.maskSnap = {
+        isUnstoppable: !!rawGet(this, 'isUnstoppable'),
+        isUndying: !!rawGet(this, 'isUndying'),
+        speed: Math.max(1, rawGet(this, 'moveSpeedMultiplier') ?? 1)
+      };
+    }
+    this.maskBreakTimer = Math.max(this.maskBreakTimer, duration);
+  }
+
+  get isMaskBroken() {
+    return this.maskBreakTimer > 0 && !this.isDead;
   }
 
   // Hệ số sát thương gây ra (lớp con ghi đè khi có hiệu ứng tăng sát thương)
@@ -545,6 +610,8 @@ export class RobloxCharacter {
     this.slowTimer = 0;
     this.paralyzeTimer = 0;
     this.armorBuffs = {};
+    this.maskBreakTimer = 0;
+    this.rootTimer = 0;
     this.updateParalyzeFx(0);
 
     // Hủy mọi trạng thái đang dở
@@ -990,6 +1057,8 @@ export class RobloxCharacter {
       const b = this.armorBuffs[k];
       if (b.timer > 0) b.timer = Math.max(0, b.timer - dt);
     }
+    if (this.maskBreakTimer > 0) this.maskBreakTimer = Math.max(0, this.maskBreakTimer - dt);
+    if (this.rootTimer > 0) this.rootTimer = Math.max(0, this.rootTimer - dt);
     this.updateParalyzeFx(dt);
     if (this.cdZ > 0) this.cdZ = Math.max(0, this.cdZ - dt);
     if (this.cdX > 0) this.cdX = Math.max(0, this.cdX - dt);

@@ -105,11 +105,13 @@ export const CHAMP_SHOP = {
   free: ['brawler', 'mage', 'golem', 'archer'],
   firstWin: 'vampire',
   prices: { tyrant: 200, beast: 1400, flame: 1400, frost: 1400, shadow: 1400, axolotl: 1400, bell: 1400 },
-  starter: ['tyrant']     // nhãn "Tân thủ" trong cửa hàng
+  starter: ['tyrant'],    // nhãn "Tân thủ" trong cửa hàng
+  // Tướng quà sự kiện: không bán, chỉ nhận khi đạt điều kiện (galaEvent.js phát)
+  event: { hunter: 'Thắng trận cuối Đại Tiệc' }
 };
 
 // Tướng bot được chọn ngẫu nhiên mỗi trận (cả 6 tướng đều có AI)
-export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow', 'axolotl', 'bell'];
+export const BOT_CHAMPION_POOL = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow', 'axolotl', 'bell', 'hunter'];
 
 // --- BẢN ĐỒ 1 ĐƯỜNG (đường chạy dọc trục Z) ---
 // Phe Xanh (người chơi) ở +Z, phe Đỏ (bot) ở -Z
@@ -1122,6 +1124,84 @@ export const BELL_STATS = {
 };
 
 // ========================================================
+// TƯỚNG 13: KIRRA · LIỆP QUỶ SƯ - đấu sĩ săn đuổi, roi xích ngọc lục bảo + báo đen Sable luôn đi cạnh
+// (quà thắng trận cuối Đại Tiệc Thiên Tài, 11/12/2026; thiết kế: docs/su-kien-dai-tiec-nam-thien-tai.md mục 3b)
+// Dấu Săn là trục bộ chiêu: đòn trúng để dấu, đủ dấu thì Sable tự vồ; C cộng dồn dấu để gầm choáng.
+// ========================================================
+export const HUNTER_SKILLS = {
+  // CHIÊU 1: VỒ MỒI - Sable lao theo hướng ngắm, trúng kẻ địch đầu tiên: sát thương + ghìm chân (đứng yên,
+  // vẫn ra đòn được). Trúng tướng thì trong recastWindow giây bấm Z lần nữa: Kirra quăng roi kéo mình tới nó.
+  Z: {
+    cooldown: 4.5,         // 6 -> 4.5 (bản đầu bot đấu bot chỉ thắng 6%: chiêu quá thưa so với Đấu Sĩ 3s)
+    manaCost: 60,
+    range: 10.0,           // 9 -> 10
+    speed: 32.0,
+    hitRadius: 1.4,       // 1.1 -> 1.4: trượt Z là mất cả Xích Kéo
+    damage: 380,           // 260 -> 380
+    root: 1.0,            // ghìm chân (giây)
+    recastWindow: 3.0,
+    recastRange: 13.0,    // mục tiêu chạy xa hơn chừng này thì roi không với tới
+    pullSpeed: 38.0,
+    pullStop: 1.8,        // dừng cách mục tiêu
+    pullDamage: 200       // 120 -> 200
+  },
+
+  // CHIÊU 2: GIẬT MẶT NẠ - quất roi hình quạt: sát thương; kẻ trúng trong maskBreak giây không nhận được hiệu ứng
+  // có lợi MỚI (miễn khống chế, bất tử, tăng tốc, giáp, giải khống chế). Hiệu ứng đang có thì giữ nguyên.
+  X: {
+    cooldown: 4.5,         // 7 -> 4.5
+    manaCost: 70,
+    length: 6.5,
+    angle: 1.3,           // góc quạt (rad, ~75°)
+    damage: 420,           // 300 -> 420
+    maskBreak: 1.5
+  },
+
+  // CHIÊU CUỐI: CUỘC SĂN ĐÊM - vòng săn bán kính radius quanh chỗ tung trong duration giây: kẻ địch trong vòng bị lộ,
+  // Kirra (+ Sable) nhanh hơn speedBonus, mỗi đòn trúng để 2 dấu (dấu không tự kích, dồn tới huntMaxMarks).
+  // Hết giờ Sable gầm: choáng roarStun giây mọi kẻ địch trong vòng mang >= 3 dấu, rồi Sable vồ (tiêu hết dấu).
+  C: {
+    cooldown: 8.0,
+    manaCost: 100,
+    radius: 12.0,
+    duration: 4.0,
+    speedBonus: 0.3,
+    marksPerHit: 2,
+    huntMaxMarks: 6,
+    roarStun: 0.75,
+    roarDamage: 500       // 200 -> 500
+  },
+
+  // ĐÁNH THƯỜNG (M1): ROI XÍCH - quất tầm trung, trúng kẻ địch đầu tiên trên đường roi; đòn thứ 4 đau hơn
+  M1: {
+    range: 7.0,
+    width: 1.0,           // nửa bề rộng đường roi
+    interval: 0.55,       // 0.75 -> 0.55 (DPS roi 247 thấp nhất nhóm đánh gần, Đấu Sĩ 420)
+    aimAssist: 0.4,
+    damage: 210,          // 185 -> 210
+    finisherDamage: 315
+  },
+
+  // NỘI TẠI: DẤU SĂN - đòn trúng tướng địch để 1 dấu (giữ markDuration giây, trúng tiếp thì làm mới).
+  // Đủ marksToPounce dấu: Sable tự vồ (sát thương + chậm), tiêu hết dấu. Kẻ mang dấu bị lộ vị trí, kể cả trong bụi.
+  PASSIVE: {
+    markDuration: 5.0,
+    marksToPounce: 3,
+    pounceDamage: 300,    // 240 -> 300
+    pounceSlow: 0.35,
+    pounceSlowDuration: 1.5,
+    vsNoxa: 0.15          // gây thêm 15% sát thương lên Noxa (thân xác của quỷ Vocalt)
+  }
+};
+
+// Chỉ số riêng (thiết kế: máu 2800, năng lượng 450, tốc chạy thường)
+export const HUNTER_STATS = {
+  maxHp: 3600,          // 2800 -> 3600: đấu sĩ không có chiêu thoát, phải lao vào chịu đòn
+  maxMana: 450,
+  manaRegen: 20
+};
+
+// ========================================================
 // VÀNG & TRANG BỊ (người dùng, 26/11/2026): đánh lính / hạ tướng kiếm vàng, mua đồ Ở BẤT CỨ ĐÂU.
 // Không bắt đánh đòn cuối: lính chết gần mình là có vàng; ai ra đòn cuối được thêm một ít.
 // Mua trùng món được (người dùng), tối đa 4 ô. Bán lại được 60% giá.
@@ -1211,7 +1291,8 @@ export const BOT_BUILDS = {
   frost: ['tome', 'lotus', 'heart', 'crown'],
   shadow: ['bow', 'phoenix', 'bloodgem', 'windblade'],
   axolotl: ['boots', 'blade', 'heart', 'cape'],
-  bell: ['tome', 'lotus', 'heart', 'crown']
+  bell: ['tome', 'lotus', 'heart', 'crown'],
+  hunter: ['boots', 'sword', 'heart', 'blade']
 };
 
 // ========================================================
@@ -1436,6 +1517,34 @@ export const CHAMPIONS = {
       Z: { name: 'Ngân Chuông Chấn', desc: `Rung chuông phát sóng âm bay ${BELL_SKILLS.Z.range}m: kẻ địch trúng mất ${BELL_SKILLS.Z.damage} máu, chậm ${Math.round(BELL_SKILLS.Z.slow * 100)}%; bạn và đồng đội bị sóng đi qua hồi ${BELL_SKILLS.Z.heal} máu`, indicator: { type: 'line', length: BELL_SKILLS.Z.range, width: BELL_SKILLS.Z.widthEnd * 2 } },
       X: { name: 'Hộ Thể Kim Chung', desc: `Úp chuông vàng lên đồng đội gần điểm ngắm (không có thì lên bạn): +${Math.round(BELL_SKILLS.X.armor * 100)}% giáp ${BELL_SKILLS.X.duration}s, giải khống chế. Chuông chạm đất đẩy lùi kẻ địch sát cạnh, ${BELL_SKILLS.X.ringDamage} sát thương, chậm ${Math.round(BELL_SKILLS.X.ringSlow * 100)}%`, indicator: { type: 'point', range: BELL_SKILLS.X.range, radius: BELL_SKILLS.X.pickRadius } },
       C: { name: 'Thánh Ca Vạn Hưởng', desc: `Vùng thánh ca bán kính ${BELL_SKILLS.C.radius}m trong ${BELL_SKILLS.C.duration}s: tiếng chuông mở màn ${BELL_SKILLS.C.burstDamage} sát thương. Phe mình trong vùng +${Math.round(BELL_SKILLS.C.armor * 100)}% giáp, hồi ${Math.round(BELL_SKILLS.C.healPerTick * 100 / BELL_SKILLS.C.tick)}% máu/giây; kẻ địch chậm ${Math.round(BELL_SKILLS.C.slow * 100)}%, mất ${Math.round(BELL_SKILLS.C.damagePerTick / BELL_SKILLS.C.tick)} máu/giây`, indicator: { type: 'point', range: BELL_SKILLS.C.range, radius: BELL_SKILLS.C.radius } }
+    }
+  },
+  hunter: {
+    id: 'hunter',
+    name: 'Kirra',
+    title: 'Liệp Quỷ Sư',
+    role: 'Đấu sĩ săn đuổi · roi xích + báo đen Sable',
+    color: '#2fd68a',
+    kit: HUNTER_SKILLS,
+    basic: { name: 'Roi Xích', desc: `Quất roi tầm ${HUNTER_SKILLS.M1.range}m. Nội tại Dấu Săn: đòn trúng tướng địch để 1 dấu (${HUNTER_SKILLS.PASSIVE.markDuration}s); đủ ${HUNTER_SKILLS.PASSIVE.marksToPounce} dấu thì báo đen Sable tự vồ: ${HUNTER_SKILLS.PASSIVE.pounceDamage} sát thương, chậm ${Math.round(HUNTER_SKILLS.PASSIVE.pounceSlow * 100)}%. Kẻ mang dấu bị lộ vị trí, kể cả trong bụi. Gây thêm ${Math.round(HUNTER_SKILLS.PASSIVE.vsNoxa * 100)}% sát thương lên Noxa` },
+    skills: {
+      Z: {
+        name: 'Vồ Mồi',
+        desc: `Sable lao ${HUNTER_SKILLS.Z.range}m theo hướng ngắm: kẻ trúng mất ${HUNTER_SKILLS.Z.damage} máu, bị ghìm chân ${HUNTER_SKILLS.Z.root}s. Trúng tướng thì trong ${HUNTER_SKILLS.Z.recastWindow}s bấm Z lần nữa: Kirra quăng roi kéo mình tới nó (${HUNTER_SKILLS.Z.pullDamage} sát thương)`,
+        indicator: { type: 'line', length: HUNTER_SKILLS.Z.range, width: HUNTER_SKILLS.Z.hitRadius * 2 },
+        recastName: 'Xích Kéo',
+        recastIndicator: { type: 'circle', radius: 2 }
+      },
+      X: {
+        name: 'Giật Mặt Nạ',
+        desc: `Quất roi hình quạt ${HUNTER_SKILLS.X.length}m: ${HUNTER_SKILLS.X.damage} sát thương; trong ${HUNTER_SKILLS.X.maskBreak}s kẻ trúng không nhận được hiệu ứng có lợi mới (miễn khống chế, bất tử, tăng tốc, giáp, giải khống chế). Hiệu ứng đang có thì giữ nguyên`,
+        indicator: { type: 'sector', length: HUNTER_SKILLS.X.length, angle: HUNTER_SKILLS.X.angle }
+      },
+      C: {
+        name: 'Cuộc Săn Đêm',
+        desc: `Vòng săn ${HUNTER_SKILLS.C.radius}m trong ${HUNTER_SKILLS.C.duration}s: kẻ địch trong vòng bị lộ, Kirra nhanh hơn ${Math.round(HUNTER_SKILLS.C.speedBonus * 100)}%, mỗi đòn trúng để ${HUNTER_SKILLS.C.marksPerHit} dấu (dấu dồn lại, chưa vồ). Hết giờ Sable gầm: choáng ${HUNTER_SKILLS.C.roarStun}s kẻ trong vòng mang từ 3 dấu, rồi vồ (${HUNTER_SKILLS.C.roarDamage} sát thương)`,
+        indicator: { type: 'circle', radius: HUNTER_SKILLS.C.radius }
+      }
     }
   }
 };

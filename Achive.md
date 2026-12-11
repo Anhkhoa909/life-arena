@@ -202,5 +202,11 @@
 - Thắng: `finalWon` + danh hiệu "Khách Quý Đại Tiệc" (lần đầu), kể đoạn kết + lời kết. Kirra phát khi tướng ra mắt (dựa vào `finalWon`). Thua: +1 Thiệp Mời.
 - `test_skills` 891/891 (+12), `test_online` 94/94. Edge headless: ô trận cuối, bấm chuột thật vào trận, ấn gieo / nổ (−264 = 12%), màn thắng, sau khi thắng: ổn.
 
+### 112. Tướng 13: Kirra · Liệp Quỷ Sư (12/12/2026)
+- Quà thắng trận cuối Đại Tiệc (`GALA_FINAL.rewardChamp`, `grantChamp`); ai đã có `finalWon` thì được phát bù lúc vào sự kiện. Không bán: cửa hàng hiện "🎭 Quà sự kiện" (`CHAMP_SHOP.event`).
+- `src/hunter.js`: roi xích 7m, nội tại Dấu Săn (3 dấu thì Sable vồ, kẻ mang dấu bị lộ cả trong bụi), Z Vồ Mồi (ghìm chân, `applyRoot`) + Xích Kéo, X Giật Mặt Nạ (`applyMaskBreak`: chặn buff mới 1.5s), C Cuộc Săn Đêm (dồn dấu, gầm choáng). Bot `fightHunter`.
+- Cân bằng: bản đầu bot chỉ thắng **6%** (roi 247 DPS, chiêu 6-7s). Chỉnh: roi 0.55s/210, Z & X hồi 4.5s (380 / 420), gầm 500, vồ 300, máu 3600; bot kéo khi địch cách > 3.5m, dùng C để đuổi. Giờ **41%** (+6 hoà / 96 trận); thua trắng Tiễn Nữ, Ma Quân, Hỏa Quyền (khắc cứng, chấp nhận).
+- `test_skills` 920/920, `test_online` 96/96. Edge headless: thẻ Kirra trong cửa hàng ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

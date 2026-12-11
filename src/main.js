@@ -31,6 +31,7 @@ import { FrostHealer } from './frost.js';
 import { MoonShadow } from './shadow.js';
 import { BlackAxolotl } from './axolotl.js';
 import { BellPriestess } from './bell.js';
+import { KirraHunter } from './hunter.js';
 import { HomeStage } from './homeStage.js';
 import { getRuby, addRuby, rubyReward } from './wallet.js';
 import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin, buySkin, tierName, tierClass, tierBadges, onSale, daysLeft } from './skins.js';
@@ -208,6 +209,7 @@ function createChampion(id, opts, sc = scene) {
   if (id === 'shadow') return new MoonShadow(sc, opts);
   if (id === 'axolotl') return new BlackAxolotl(sc, opts);
   if (id === 'bell') return new BellPriestess(sc, opts);
+  if (id === 'hunter') return new KirraHunter(sc, opts);
   return new RobloxCharacter(sc, { ...opts, name: opts.name || CHAMPIONS.brawler.name });
 }
 
@@ -745,6 +747,7 @@ setText($('guide-m1'), CHAMP.basic.desc);
 function lockText(id) {
   const u = champUnlock(id);
   if (u.kind === 'firstWin') return '🔒 Thắng 1 trận để mở';
+  if (u.kind === 'event') return `🔒 Quà sự kiện · ${u.label}`;
   if (u.kind === 'buy') return `🔒 ${u.price.toLocaleString('vi-VN')} Ruby${u.starter ? ' · Tân thủ' : ''}`;
   return '';
 }
@@ -1076,6 +1079,7 @@ function renderChampShop() {
     const price = u.kind === 'free' ? '<span class="cs-price owned">Miễn phí</span>'
       : u.kind === 'owned' ? '<span class="cs-price owned">✓ Đã có</span>'
       : u.kind === 'firstWin' ? '<span class="cs-price">🏆 Thắng 1 trận</span>'
+      : u.kind === 'event' ? `<span class="cs-price" title="${u.label}">🎭 Quà sự kiện</span>`
       : `<button class="cs-price" data-buy="${c.id}"${ruby < u.price ? ' disabled' : ''}><span class="ruby-gem"></span>${u.price.toLocaleString('vi-VN')}</button>`;
     // Thẻ góc vát: lớp ngoài = viền màu tướng, lớp trong = nền tối; tên in hoa đè lên chân ảnh
     return `<div class="cs-card${c.id === champShopFocus ? ' focus' : ''}${ownsChamp(c.id) ? '' : ' locked'}" style="--champ-color:${c.color}" title="${c.name} · ${c.title} · ${c.role}">
@@ -1436,7 +1440,7 @@ function renderGalaFinal(st) {
   const F = GALA_FINAL;
   const open = galaFinalOpen(st);
   const after = '<div class="pr-d-note" style="margin:6px 0 0">Sau đại tiệc: <b>Hai Mươi Năm Sau</b>, chọn 1 skin thiên tài đã lớn (Ivra · Mirou · Kaelo). Phiên Đấu Giá tiêu Thiệp Mời sẽ mở ở đợt sau.</div>';
-  const prize = `Thắng: <b>tướng mới Kirra · Liệp Quỷ Sư</b> (về tay khi ra mắt) + danh hiệu <b>Khách Quý Đại Tiệc</b>.`;
+  const prize = `Thắng: <b>tướng mới Kirra · Liệp Quỷ Sư</b> + danh hiệu <b>Khách Quý Đại Tiệc</b>.`;
   if (!open) {
     $('gl-final').innerHTML = `${F.icon} <b>Trận cuối: ${F.name}</b> mở khi xong cả ${HALLS.length} hồi. ${prize}${after}`;
     return;
@@ -2062,7 +2066,7 @@ function endMatch() {
           ? `<div class="ge-line ge-big">🎭 Thắng Thử Thách Gia Tộc "${r.trial}"!</div>`
           : `<div class="ge-line">🎭 Thử Thách Gia Tộc chưa thành · an ủi <b>+${r.invites} Thiệp Mời</b></div>`);
         if (r.type === 'gala-final') gl.push(r.win
-          ? `<div class="ge-line ge-big">🟣 Vocalt tháo chạy! ${r.title ? `Nhận danh hiệu <b>${r.title}</b>. ` : ''}Tướng <b>Kirra · Liệp Quỷ Sư</b> sẽ về tay bạn khi ra mắt.</div><div class="ge-line ge-story">${GALA_FINAL.ending}</div>`
+          ? `<div class="ge-line ge-big">🟣 Vocalt tháo chạy! ${r.champ ? `🎉 Nhận tướng mới <b>${CHAMPIONS[r.champ].name} · ${CHAMPIONS[r.champ].title}</b>. ` : ''}${r.title ? `Nhận danh hiệu <b>${r.title}</b>.` : ''}</div><div class="ge-line ge-story">${GALA_FINAL.ending}</div>`
           : `<div class="ge-line">🟣 Vocalt vẫn còn đó · an ủi <b>+${r.invites} Thiệp Mời</b>, đấu lại thoải mái</div>`);
       }
       galaHtml = `<div class="ge-title ge-gala">Sự kiện · Đại Tiệc Thiên Tài</div>${gl.join('')}`;

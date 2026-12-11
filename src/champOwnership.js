@@ -59,6 +59,7 @@ export function champUnlock(id) {
   if (isFree(id)) return { kind: 'free' };
   if (ownsChamp(id)) return { kind: 'owned' };
   if (id === CHAMP_SHOP.firstWin) return { kind: 'firstWin' };
+  if (CHAMP_SHOP.event?.[id]) return { kind: 'event', label: CHAMP_SHOP.event[id] }; // quà sự kiện: không bán
   return { kind: 'buy', price: CHAMP_SHOP.prices[id] ?? 0, starter: CHAMP_SHOP.starter.includes(id) };
 }
 
@@ -73,11 +74,17 @@ function grant(id) {
 // Mua bằng Ruby. Trả về { ok, reason? }
 export function buyChamp(id) {
   const u = champUnlock(id);
-  if (u.kind !== 'buy') return { ok: false, reason: u.kind === 'firstWin' ? 'Thắng 1 trận để nhận tướng này' : 'Đã có tướng này' };
+  if (u.kind !== 'buy') return { ok: false, reason: u.kind === 'firstWin' ? 'Thắng 1 trận để nhận tướng này' : u.kind === 'event' ? `${u.label} để nhận tướng này` : 'Đã có tướng này' };
   if (getRuby() < u.price) return { ok: false, reason: `Cần ${u.price.toLocaleString('vi-VN')} Ruby` };
   addRuby(-u.price);
   grant(id);
   return { ok: true };
+}
+
+// Quà sự kiện (Kirra: thắng trận cuối Đại Tiệc). Trả về true nếu là tướng mới.
+export function grantChamp(id) {
+  if (!CHAMPIONS[id]) return false;
+  return grant(id);
 }
 
 // Thắng trận: tặng tướng thắng trận đầu nếu chưa có. Trả về id tướng vừa nhận hoặc null.

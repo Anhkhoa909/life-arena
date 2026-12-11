@@ -1,6 +1,7 @@
 import { addRuby } from './wallet.js';
 import { addChest, CHEST_TYPES } from './inventory.js';
 import { COSMETICS, grantCosmetic } from './profile.js';
+import { grantChamp } from './champOwnership.js';
 
 // ========================================================
 // SỰ KIỆN ĐẠI TIỆC THIÊN TÀI (thiết kế: docs/su-kien-dai-tiec-nam-thien-tai.md, 10/12/2026)
@@ -87,6 +88,7 @@ export const GALA_FINAL = {
   botHp: 1.3, botDamage: 1.15, deaths: 5,
   loseInvites: 1,
   title: 'title-gala-guest',
+  rewardChamp: 'hunter',  // tướng quà: Kirra · Liệp Quỷ Sư
   desc: 'Cứ 10 giây Vocalt gieo ấn tím lên bạn. 3 giây sau ấn nổ (mất 12% máu tối đa, chậm 40%), trừ khi bạn đánh trúng hắn trước khi ấn nổ.',
   story: 'Venkai Morra giật phăng chiếc mặt nạ đen. Bên dưới là quỷ Vocalt. Hắn đã gieo ấn ký lên những thiên tài để sau này chiếm lấy họ, và bé Aris là món mồi hắn thèm nhất.',
   ending: 'Vocalt tháo chạy vào bóng đêm, nhưng ấn ký trên tay bé Aris không xoá được. Ba gia tộc cúi đầu xin lỗi nhà Venkai.',
@@ -150,6 +152,7 @@ export function checkInGala() {
   const out = [];
   bumpDaily(st, 'login', 1, out);
   giveChests(st);
+  if (st.finalWon) grantChamp(GALA_FINAL.rewardChamp); // thắng Vocalt trước khi Kirra ra mắt: phát bù
   saveGala(st);
   return out;
 }
@@ -239,7 +242,8 @@ export function completeGalaFinal(win) {
     const first = !st.finalWon;
     st.finalWon = true;
     const title = first && grantCosmetic(GALA_FINAL.title) ? COSMETICS[GALA_FINAL.title].name : null;
-    out.push({ type: 'gala-final', win: true, first, title });
+    const champ = grantChamp(GALA_FINAL.rewardChamp) ? GALA_FINAL.rewardChamp : null;
+    out.push({ type: 'gala-final', win: true, first, title, champ });
   }
   saveGala(st);
   return out;

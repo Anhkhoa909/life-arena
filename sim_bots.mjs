@@ -29,6 +29,7 @@ const { FrostHealer } = await import('./src/frost.js');
 const { MoonShadow } = await import('./src/shadow.js');
 const { BlackAxolotl } = await import('./src/axolotl.js');
 const { BellPriestess } = await import('./src/bell.js');
+const { KirraHunter } = await import('./src/hunter.js');
 const { World, Match } = await import('./src/world.js');
 const { CrystalTower } = await import('./src/tower.js');
 const { MinionSpawner } = await import('./src/minion.js');
@@ -59,8 +60,8 @@ const FOCUS = process.env.SIM_FOCUS ? process.env.SIM_FOCUS.split(',') : null;
 const N = Number(process.argv[2] || 20);
 const DIFF = process.argv[3] || 'hard';
 const MAX_MIN = Number(process.argv[4] || 8);
-const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow', 'axolotl', 'bell'];
-const SHORT = { brawler: 'Đấu Sĩ', mage: 'Pháp Sư', tyrant: 'Bạo Quân', golem: 'Hộ Vệ', archer: 'Tiễn Nữ', vampire: 'Ma Quân', beast: 'Vạn Thú', flame: 'Hỏa Quyền', frost: 'Băng Tâm', shadow: 'Ảnh Sát', axolotl: 'Hắc Giông', bell: 'Campa' };
+const IDS = ['brawler', 'mage', 'tyrant', 'golem', 'archer', 'vampire', 'beast', 'flame', 'frost', 'shadow', 'axolotl', 'bell', 'hunter'];
+const SHORT = { brawler: 'Đấu Sĩ', mage: 'Pháp Sư', tyrant: 'Bạo Quân', golem: 'Hộ Vệ', archer: 'Tiễn Nữ', vampire: 'Ma Quân', beast: 'Vạn Thú', flame: 'Hỏa Quyền', frost: 'Băng Tâm', shadow: 'Ảnh Sát', axolotl: 'Hắc Giông', bell: 'Campa', hunter: 'Kirra' };
 
 function create(scene, id, opts) {
   if (id === 'mage') return new EraserMage(scene, opts);
@@ -74,6 +75,7 @@ function create(scene, id, opts) {
   if (id === 'shadow') return new MoonShadow(scene, opts);
   if (id === 'axolotl') return new BlackAxolotl(scene, opts);
   if (id === 'bell') return new BellPriestess(scene, opts);
+  if (id === 'hunter') return new KirraHunter(scene, opts);
   return new RobloxCharacter(scene, opts);
 }
 
