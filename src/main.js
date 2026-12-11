@@ -36,6 +36,7 @@ import { getRuby, addRuby, rubyReward } from './wallet.js';
 import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin, buySkin, tierName, tierClass, tierBadges, onSale, daysLeft } from './skins.js';
 import { skinPortrait } from './skinPortrait.js';
 import { CHEST_TYPES, listChests, chestCount, chestChoices, canOpen, openChest } from './inventory.js';
+import { FREE_ALL } from './devFree.js';
 import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen, PRISON_SHOP, RUBY_PER_SEAL, shopOwned as prisonOwned, buyShopItem, exchangeRuby, completeTrial, trialOpen, redeemGiftCode, lifequestCode } from './prisonEvent.js';
 import { COSMETICS, loadProfile, equipCosmetic, setPlayerName, profileLabel } from './profile.js';
 import { TrialRules, TRIALS, TRIAL } from './kingTrial.js';
@@ -1733,6 +1734,9 @@ function renderShop() {
   }));
 }
 
+
+// Localhost chế độ mở hết (devFree.js): nhãn nhỏ để khỏi nhầm với bản thật
+if (FREE_ALL) document.body.insertAdjacentHTML('beforeend', '<div class="dev-free">🧪 Localhost: mở hết tướng & skin · Ruby vô hạn · không lưu lên mạng (thêm ?real để chơi như thật)</div>');
 
 if (homeScreen && MODE === 'lobby') {
   const ids = Object.keys(CHAMPIONS);

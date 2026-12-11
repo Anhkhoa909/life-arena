@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, stdMat, addFace } from './modelParts.js';
 import { getRuby, addRuby } from './wallet.js';
+import { FREE_ALL } from './devFree.js';
 
 // ========================================================
 // SKIN TƯỚNG (người dùng, 27/11/2026)
@@ -1611,7 +1612,9 @@ function save(v) {
   try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* bỏ qua */ }
 }
 
-export const ownsSkin = (id) => load().owned.includes(id);
+export const ownsSkin = (id) => (FREE_ALL && !!SKINS[id]) || load().owned.includes(id); // localhost: có hết
+// Skin đã thật sự nhận (bỏ qua chế độ mở hết của localhost) - Kho đồ dùng để hòm vẫn chọn được
+export const ownsSkinSaved = (id) => load().owned.includes(id);
 
 // Nhận skin (phần thưởng). Trả về true nếu là skin mới.
 export function grantSkin(id) {
@@ -1638,7 +1641,7 @@ export function buySkin(id) {
 // Mặc skin cho tướng (null: trang phục gốc). Chỉ mặc được skin đã có.
 export function equipSkin(champId, id) {
   const v = load();
-  if (id && (!SKINS[id] || SKINS[id].champ !== champId || !v.owned.includes(id))) return false;
+  if (id && (!SKINS[id] || SKINS[id].champ !== champId || !ownsSkin(id))) return false;
   if (id) v.equipped[champId] = id; else delete v.equipped[champId];
   save(v);
   return true;

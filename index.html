@@ -500,6 +500,9 @@
     #home-screen:not(.picking) .hs-stage, #home-screen:not(.picking) .hs-bg,
     #home-screen:not(.picking) .hs-champ, #home-screen:not(.picking) .hs-dock { visibility: hidden; }
     #home-screen.picking .hs-keyart { opacity: 0; }
+    /* Bệ chọn tướng chỉ để chọn tướng: ẩn cột nút chế độ + sự kiện bên phải */
+    #home-screen.picking .hs-modes { display: none; }
+    .dev-free { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 50; padding: 3px 10px; font: 700 11px 'Segoe UI', sans-serif; color: #b8ffd8; background: rgba(10, 60, 40, 0.85); border: 1px solid #3fd49a; border-radius: 10px; pointer-events: none; }
     .hs-champ-btn {
       --champ-color: #5fe3ff;
       position: absolute; z-index: 2; left: 50%; bottom: 18px; transform: translateX(-50%);

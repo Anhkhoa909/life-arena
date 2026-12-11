@@ -9,10 +9,12 @@
 // Chưa đặt VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY thì tắt hẳn, game chạy như trước.
 // ========================================================
 import { createClient } from '@supabase/supabase-js';
+import { FREE_ALL } from './devFree.js';
 
 const SB_URL = import.meta.env.VITE_SUPABASE_URL;
 const SB_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-export const cloudEnabled = !!(SB_URL && SB_KEY);
+// localhost chế độ mở hết (devFree.js): tắt hẳn đồng bộ để không ghi đồ ảo lên tài khoản thật
+export const cloudEnabled = !!(SB_URL && SB_KEY) && !FREE_ALL;
 const supabase = cloudEnabled ? createClient(SB_URL, SB_KEY) : null;
 
 const PREFIX = 'lifeArena.';

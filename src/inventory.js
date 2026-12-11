@@ -1,4 +1,4 @@
-import { SKINS, ownsSkin, grantSkin } from './skins.js';
+import { SKINS, ownsSkinSaved, grantSkin } from './skins.js';
 
 // ========================================================
 // KHO ĐỒ: hòm quà chờ mở (lưu trên máy, tự đồng bộ lên mạng như mọi khoá lifeArena.*).
@@ -48,7 +48,7 @@ export function addChest(type, from = '') {
 export function chestChoices(type) {
   return (CHEST_TYPES[type]?.pool ?? []).map(p => {
     const skin = SKINS[p.id] ?? null;
-    const owned = !!skin && ownsSkin(p.id);
+    const owned = !!skin && ownsSkinSaved(p.id);
     return { ...p, skin, owned, ready: !!skin && !owned };
   });
 }

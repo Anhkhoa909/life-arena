@@ -157,5 +157,11 @@
 - 4 skin (skins.js, nhãn Sự kiện, nguồn "Hòm Đại Tiệc"): **Ca Sĩ Nhà Leonidas** (Venya, Bậc 3: mặt nạ vàng, hoa hồng, váy nhung 3 tầng, nốt nhạc bay quanh đầu, lông tên hồng) · **Vệ Sĩ Sòng Bài Abihinho** (Fogo, Bậc 3: comple đen gi-lê vàng, kính đen, tai nghe, phỉnh sòng bài, nhẫn đấm vàng, giữ lửa nắm đấm) · **Cận Vệ Oriaris** (Terro, Bậc 3: quân phục lễ trắng ngà, cầu vai tua rua, mũ lễ huy hiệu tháp, khiên tháp vàng tay trái) · **Vệ Sĩ Báo Đen Venkai** (Axo, Bậc 2: tai báo, vương miện, áo lông thú, ngọc lục bảo, đuôi vằn vàng; hiệu ứng chiêu lục bảo qua fxColors + hào quang).
 - `test_skills` 874/874, `test_online` 94/94. Edge headless: 4 skin trên bệ, mở hòm chọn skin -> nhận, còn 2 hòm: ổn.
 
+### 104. Ẩn nút chế độ khi chọn tướng + chế độ thử localhost (11/12/2026)
+- Màn chọn tướng (`#home-screen.picking`) ẩn cột nút chế độ / sự kiện bên phải; chỉ còn nút XONG.
+- `src/devFree.js`: `FREE_ALL` bật khi chạy `npm run dev` (không có `?real`): mở hết tướng, skin, đồ trang trí; Ruby hiện 999.999 (không ghi); tắt đồng bộ Supabase để không đụng tài khoản thật. Bản build/deploy không đổi.
+- Hòm Đại Tiệc vẫn xét skin đã sở hữu thật (`ownsSkinSaved`), không bị "Đã có" hết khi đang ở chế độ thử.
+- `test_skills` 874/874. Edge headless: build 0 Ruby + khóa bình thường; dev 999.999 Ruby + nhãn thử + không khóa; chọn tướng ẩn nút: ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

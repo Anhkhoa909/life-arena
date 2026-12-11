@@ -1,3 +1,4 @@
+import { FREE_ALL } from './devFree.js';
 // ========================================================
 // HỒ SƠ NGƯỜI CHƠI (27/11/2026): tên, khung tên, giao diện màn hình chính, danh hiệu, hiệu ứng hạ gục.
 // Đồ trang trí lấy từ sự kiện (Cửa hàng Ngục, phần thưởng giải phóng Aris). Lưu trên máy (localStorage).
@@ -39,7 +40,7 @@ export function loadProfile() {
     const p = { ...fresh(), ...v };
     if (!Array.isArray(p.owned)) p.owned = [];
     // Chỉ giữ đồ đang dùng nếu thật sự có
-    for (const kind of ['frame', 'theme', 'title', 'killfx']) if (p[kind] && !p.owned.includes(p[kind])) p[kind] = null;
+    for (const kind of ['frame', 'theme', 'title', 'killfx']) if (p[kind] && !FREE_ALL && !p.owned.includes(p[kind])) p[kind] = null;
     return p;
   } catch { return fresh(); }
 }
@@ -47,7 +48,7 @@ function save(p) {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* bỏ qua */ }
 }
 
-export const ownsCosmetic = (id) => loadProfile().owned.includes(id);
+export const ownsCosmetic = (id) => (FREE_ALL && !!COSMETICS[id]) || loadProfile().owned.includes(id); // localhost: có hết
 
 // Nhận đồ trang trí. Lần đầu nhận thì tự dùng luôn. Trả về true nếu là đồ mới.
 export function grantCosmetic(id) {
@@ -64,7 +65,7 @@ export function grantCosmetic(id) {
 // Dùng / bỏ đồ trang trí (id = null: bỏ loại đó)
 export function equipCosmetic(kind, id) {
   const p = loadProfile();
-  if (id && (!COSMETICS[id] || COSMETICS[id].kind !== kind || !p.owned.includes(id))) return false;
+  if (id && (!COSMETICS[id] || COSMETICS[id].kind !== kind || !ownsCosmetic(id))) return false;
   p[kind] = id;
   save(p);
   return true;

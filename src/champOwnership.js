@@ -1,6 +1,7 @@
 import { CHAMP_SHOP, CHAMPIONS } from './skillConfig.js';
 import { getRuby, addRuby } from './wallet.js';
 import { SKINS, ownsSkin } from './skins.js';
+import { FREE_ALL } from './devFree.js';
 
 // ========================================================
 // SỞ HỮU TƯỚNG: tướng nào được mang vào trận (Đấu Bot / Đồng đội / Chơi với bạn).
@@ -45,6 +46,7 @@ const hasSkinOf = (id) => Object.values(SKINS).some(s => s.champ === id && ownsS
 
 export function ownsChamp(id) {
   if (!CHAMPIONS[id]) return false;
+  if (FREE_ALL) return true; // localhost: mở hết tướng
   return isFree(id) || state.owned.includes(id) || hasSkinOf(id);
 }
 
