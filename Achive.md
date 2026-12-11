@@ -173,5 +173,10 @@
 - Người dùng chê "chỉ thay màu", gợi ý chiêu 2 của Fogo bắn tia lên trời. Làm: `fxColors.jackpot` -> flame.js `spawnJackpot`: tia lửa vàng vút lên trời (trụ sáng cao 26), rồi 10-28 phỉnh đỏ / đen + đồng vàng rơi lộn vòng khắp vùng Xả Nhiệt, nằm trên sàn rồi mờ dần. Nhiệt càng cao tia càng to, rơi càng nhiều. Chỉ hình ảnh, không đổi sát thương / vùng.
 - `test_skills` 874/874. Edge headless: thấy tia + phỉnh rơi, nằm sàn: ổn.
 
+### 107. Trang phục ra ngoài màn chọn tướng (11/12/2026)
+- Danh sách skin (`#hs-skins`) chuyển từ bảng "Chiêu thức & Trang phục" ra cột **Trang phục** bên phải màn chọn tướng (chỗ cột chế độ đã ẩn), lưới 3 thẻ, cuộn dọc khi nhiều; nút trái đổi tên "Chiêu thức".
+- Bấm mặc / xem thử skin: trang tải lại nhưng vẫn ở màn chọn tướng (nhớ qua sessionStorage `lifeArena.homePicking`).
+- Edge headless máy tính 1400x800 + điện thoại ngang 844x390: ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

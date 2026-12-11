@@ -502,6 +502,21 @@
     #home-screen.picking .hs-keyart { opacity: 0; }
     /* Bệ chọn tướng chỉ để chọn tướng: ẩn cột nút chế độ + sự kiện bên phải */
     #home-screen.picking .hs-modes { display: none; }
+    /* Trang phục: cột bên phải (chỗ cột chế độ đã ẩn), chỉ hiện khi đang chọn tướng */
+    .hs-wardrobe { position: absolute; right: 40px; top: calc(50% - 40px); transform: translateY(-50%); width: min(300px, 30vw); max-height: 58vh; display: flex; flex-direction: column; gap: 8px; }
+    #home-screen:not(.picking) .hs-wardrobe { display: none; }
+    #home-screen .hs-wardrobe .hs-skins-label { margin-top: 0; font-size: 11px; letter-spacing: 4px; color: #9aa6c0; }
+    #home-screen .hs-wardrobe .hs-skins {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: start; overflow-y: auto; overflow-x: hidden;
+      padding: 2px; margin: 0; scrollbar-width: thin; -webkit-mask-image: none; mask-image: none; touch-action: pan-y;
+    }
+    #home-screen .hs-wardrobe .hs-skin-card { width: auto; }
+    #home-screen .hs-wardrobe .hs-play, #home-screen .hs-wardrobe .hs-champ-role { grid-column: 1 / -1; }
+    @media (max-width: 760px), (max-height: 480px) {
+      .hs-wardrobe { right: 12px; top: calc(50% - 22px); width: min(210px, 34vw); max-height: 52vh; gap: 4px; }
+      #home-screen .hs-wardrobe .hs-skins-label { font-size: 9px; letter-spacing: 2px; }
+      #home-screen .hs-wardrobe .hs-skins { gap: 5px; }
+    }
     .dev-free { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 50; padding: 3px 10px; font: 700 11px 'Segoe UI', sans-serif; color: #b8ffd8; background: rgba(10, 60, 40, 0.85); border: 1px solid #3fd49a; border-radius: 10px; pointer-events: none; }
     .hs-champ-btn {
       --champ-color: #5fe3ff;
@@ -2049,7 +2064,13 @@
       <div class="hs-champ-title" id="hs-champ-title"></div>
       <div class="hs-champ-role" id="hs-champ-role"></div>
       <div class="hs-champ-lock" id="hs-champ-lock"></div>
-      <button id="hs-detail-btn" class="btn-ghost hs-detail-btn">📜 Chiêu thức & Trang phục</button>
+      <button id="hs-detail-btn" class="btn-ghost hs-detail-btn">📜 Chiêu thức</button>
+    </div>
+
+    <!-- Trang phục: cột bên phải màn chọn tướng (bấm thẻ là mặc / xem thử luôn) -->
+    <div class="hs-wardrobe" id="hs-wardrobe">
+      <div class="hs-skins-label">Trang phục</div>
+      <div class="hs-skins" id="hs-skins"></div>
     </div>
 
     <!-- Thanh tướng dưới đáy: bấm chân dung để đổi tướng (tướng mới đáp xuống bệ) -->
@@ -2249,7 +2270,7 @@
       </div>
     </div>
 
-    <!-- Chi tiết tướng đang chọn: chiêu thức + trang phục -->
+    <!-- Chi tiết tướng đang chọn: chiêu thức (trang phục đã ra cột phải màn chọn tướng) -->
     <div id="hs-detail" class="hs-modal">
       <div class="ms-panel hs-detail-panel">
         <div class="ms-head">
@@ -2257,8 +2278,6 @@
           <div class="ms-title" id="hs-detail-name"></div>
         </div>
         <div class="hs-champ-skills" id="hs-champ-skills"></div>
-        <div class="hs-skins-label">Trang phục</div>
-        <div class="hs-skins" id="hs-skins"></div>
         <div class="ms-actions"><button id="hs-detail-close" class="btn-ghost">Đóng</button></div>
       </div>
     </div>

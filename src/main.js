@@ -1183,10 +1183,12 @@ function renderHomeSkins() {
       .then(url => { if (url) { img.src = url; img.classList.add('ready'); } });
   });
   if (!list.length) box.insertAdjacentHTML('beforeend', '<span class="hs-champ-role">Chưa có skin cho tướng này</span>');
+  // Đổi skin phải tải lại trang -> nhớ đang ở màn chọn tướng để quay lại đúng chỗ
+  const keepPicking = () => { if (homePicking) try { sessionStorage.setItem(PICK_KEY, '1'); } catch { /* bỏ qua */ } };
   box.querySelectorAll('[data-skin]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.skin || null;
     if (id === cur) return;
-    if (equipSkin(CHAMP_ID, id)) { if (id) requestShowcase(id); gotoMode('lobby'); } // dựng lại tướng với trang phục mới
+    if (equipSkin(CHAMP_ID, id)) { keepPicking(); if (id) requestShowcase(id); gotoMode('lobby'); } // dựng lại tướng với trang phục mới
   }));
   // Skin đang mặc / xem thử có hoạt cảnh riêng: nút xem lại
   if (MY_SKIN?.showcase) {
@@ -1194,7 +1196,7 @@ function renderHomeSkins() {
     $('hs-play').addEventListener('click', () => { $('hs-detail')?.classList.remove('show'); homeStage?.playShowcase(); });
   }
   box.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', () => {
-    if (b.dataset.try !== cur) gotoTrySkin(b.dataset.try);
+    if (b.dataset.try !== cur) { keepPicking(); gotoTrySkin(b.dataset.try); }
   }));
   renderTryBar();
 }
