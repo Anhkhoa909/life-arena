@@ -476,7 +476,7 @@
       position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; cursor: grab; touch-action: none;
     }
     #home-screen .hs-stage:active { cursor: grabbing; }
-    .hs-top, .hs-champ, .hs-modes, .hs-dock { z-index: 2; }
+    .hs-top, .hs-champ, .hs-modes, .hs-dock, .hs-wardrobe { z-index: 2; }
     body.view-home #home-screen { display: block; }
     /* Ở màn hình chính: ẩn mọi thứ của sảnh luyện tập / trong trận */
     body.view-home #left-column, body.view-home #hud, body.view-home #status-pill,
@@ -791,9 +791,9 @@
 
     /* ===== HOẠT CẢNH SKIN (bệ trưng bày) ===== */
     .hs-skin.hs-play { color: #ffe08a; border-color: rgba(255, 215, 120, 0.6); }
-    #home-screen .hs-top, #home-screen .hs-champ, #home-screen .hs-modes, #home-screen .hs-event, #home-screen .hs-dock { transition: opacity 0.4s; }
+    #home-screen .hs-top, #home-screen .hs-champ, #home-screen .hs-modes, #home-screen .hs-event, #home-screen .hs-dock, #home-screen .hs-wardrobe { transition: opacity 0.4s; }
     #home-screen.showcasing .hs-top, #home-screen.showcasing .hs-champ, #home-screen.showcasing .hs-modes,
-    #home-screen.showcasing .hs-event, #home-screen.showcasing .hs-dock { opacity: 0; pointer-events: none; }
+    #home-screen.showcasing .hs-event, #home-screen.showcasing .hs-dock, #home-screen.showcasing .hs-wardrobe { opacity: 0; pointer-events: none; }
     body:has(#home-screen.showcasing) #try-bar { opacity: 0; pointer-events: none; }
     .hs-sc-flash { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 45%, #fffdf0, rgba(255, 240, 200, 0.6) 50%, rgba(255, 220, 140, 0) 80%); }
     .hs-sc-flash.on { animation: hsFlash 0.9s ease-out; }

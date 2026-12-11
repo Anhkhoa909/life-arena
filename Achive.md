@@ -177,6 +177,7 @@
 - Danh sách skin (`#hs-skins`) chuyển từ bảng "Chiêu thức & Trang phục" ra cột **Trang phục** bên phải màn chọn tướng (chỗ cột chế độ đã ẩn), lưới 3 thẻ, cuộn dọc khi nhiều; nút trái đổi tên "Chiêu thức".
 - Bấm mặc / xem thử skin: trang tải lại nhưng vẫn ở màn chọn tướng (nhớ qua sessionStorage `lifeArena.homePicking`).
 - Edge headless máy tính 1400x800 + điện thoại ngang 844x390: ổn.
+- Sửa (người dùng báo "không chọn được skin"): canvas 3D `.hs-stage` đè lên cột -> thêm `.hs-wardrobe` vào nhóm `z-index: 2` (và ẩn khi chiếu hoạt cảnh). Kiểm bằng bấm chuột thật (CDP Input), không dùng `.click()` nữa.
 
 ### 108. Đại Tiệc Hồi 4: Cuộc Săn Trong Vườn Đêm (11/12/2026)
 - `OPEN_HALLS = 4`. Nhiệm vụ (đã có sẵn): thắng bằng Fera / Axo · thắng mà chết ≤ 3 mạng · thắng 3 trận liên tiếp. Quà 300 Ruby, 5 Thiệp Mời, 1 Hòm Đại Tiệc.
