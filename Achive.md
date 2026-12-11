@@ -133,5 +133,10 @@
 - Đổi tướng (tải lại trang) vẫn ở chế độ chọn tướng (sessionStorage 1 lần); xem thử skin / hoạt cảnh tự mở bệ tướng.
 - Edge headless 1600 / 1280×1000 / 844: ổn (màn cao thì người thứ 4 trong tranh bị bảng chế độ che một phần).
 
+### 99. Đại Tiệc: mở Hồi 2 · Bàn Cược Vàng (11/12/2026)
+- `OPEN_HALLS = 2`. Nhiệm vụ: đủ 4 món · 30.000 sát thương lên tướng · thắng bot Thường/Khó (Dễ & online không tính). Quà 200 Ruby + 3 ✉ (skin Fogo "Vệ Sĩ Sòng Bài" chưa làm, phát bù sau).
+- Thử Thách **Giao Kèo** `?mode=1v1&gala=1`: `champ.goldMult = 2` cho cả người chơi lẫn khách (Economy.give + vàng theo giây); chết mất nửa vàng đang có (world.onDeath). Người chơi thấy dòng "💰 Giao Kèo: mất X vàng" trong màn hạ gục; khách mất vàng hiện số vàng nổi trên đầu.
+- `test_skills` **865/865** (+6 test), `test_online` 94/94. Edge headless: banner, mất vàng khi chết, bản đồ sảnh 2 mở: ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

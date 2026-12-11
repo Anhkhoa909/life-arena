@@ -1298,6 +1298,9 @@
     .damage-number.ult   { font-size: 34px; color: #ff4fd8; text-shadow: 0 0 8px #a400ff, 2px 2px 3px #000; }
     .damage-number.crit  { font-size: 30px; color: #ff7a1a; text-shadow: 0 0 8px #ff1100, 2px 2px 3px #000; }
     .damage-number.crit::after { content: ' !'; }
+    #death-overlay .death-gold { color: #ffd76a; margin-top: 6px; }
+    #death-overlay .death-gold:empty { display: none; }
+    .damage-number.goldloss { font-size: 26px; color: #ffd76a; text-shadow: 0 0 8px #a06a00, 2px 2px 2px #000; animation-duration: 1.6s; }
     .damage-number.taken { font-size: 22px; color: #ff3b3b; text-shadow: 0 0 4px #600, 2px 2px 2px #000; }
     @keyframes floatUp {
       0% {
@@ -1880,6 +1883,7 @@
     <div class="title">BẠN ĐÃ BỊ HẠ GỤC</div>
     <div class="sub">Hồi sinh sau</div>
     <div class="count" id="respawn-count">4</div>
+    <div class="sub death-gold" id="death-gold"></div>
   </div>
 
   <!-- CỘT TRÁI: hướng dẫn + (ở sảnh) bảng chọn tướng & vào trận -->

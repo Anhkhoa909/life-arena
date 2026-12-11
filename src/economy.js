@@ -137,13 +137,14 @@ export class Economy {
 
   give(champ, amount) {
     if (!champ || amount <= 0) return;
+    amount *= champ.goldMult ?? 1; // Giao Kèo (Đại Tiệc): vàng x2
     champ.gold = (champ.gold ?? 0) + amount;
     champ.onGold?.(amount);
   }
 
   update(dt) {
     if (!this.active) return;
-    for (const c of this.champions()) c.gold = (c.gold ?? 0) + (GOLD.perSecond + (c.bonus?.goldPerSec || 0)) * dt;
+    for (const c of this.champions()) c.gold = (c.gold ?? 0) + (GOLD.perSecond + (c.bonus?.goldPerSec || 0)) * (c.goldMult ?? 1) * dt;
   }
 
   onDeath(unit, killer) {

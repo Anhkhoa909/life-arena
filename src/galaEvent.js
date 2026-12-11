@@ -10,7 +10,7 @@ import { grantSkin, SKINS } from './skins.js';
 // ========================================================
 
 // Số sảnh đã ra mắt (sự kiện ra theo đợt): sảnh sau chưa mở thì hiện "Sắp mở"
-export const OPEN_HALLS = 1;
+export const OPEN_HALLS = 2;
 
 const hardBot = (s) => !s.online && s.diff === 'hard';
 
@@ -72,7 +72,7 @@ export const GALA_TRIAL = {
 };
 export const GALA_TRIALS = [
   { name: 'Vũ Hội Mặt Nạ', icon: '🎭', rule: 'masquerade', desc: 'Đối thủ đeo mặt nạ: không thấy tên, không thấy thanh máu. Chỉ đoán được qua dáng tướng.' },
-  { name: 'Giao Kèo', icon: '💰', rule: 'contract', desc: 'Vàng kiếm được nhân đôi, nhưng mỗi lần chết mất nửa số vàng đang có.' },
+  { name: 'Giao Kèo', icon: '💰', rule: 'contract', desc: 'Vàng kiếm được nhân đôi (cả bạn lẫn khách), nhưng mỗi lần chết mất nửa số vàng đang có.' },
   { name: 'Đấu Danh Dự', icon: '⚔', rule: 'honor', desc: 'Không có lính. Ai hạ đối thủ 3 lần trước thì thắng.' },
   { name: 'Đêm Săn', icon: '🌑', rule: 'night', desc: 'Bạn chỉ nhìn thấy trong vòng 13 mét quanh mình.' }
 ];

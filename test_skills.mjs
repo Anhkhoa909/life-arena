@@ -4084,15 +4084,36 @@ console.log('\n[Sự kiện] Đại Tiệc Năm Thiên Tài: sảnh, nhiệm v�
   st = G.loadGala();
   check('đủ 3 nhiệm vụ: qua hồi 1, +150 Ruby, +3 Thiệp Mời (và hằng ngày)', st.done === 1 && getRuby() - ruby0 === 150 && st.invites >= inv0 + 3 && r.rewards.some(x => x.type === 'hall' && x.hall === 0));
   check('skin quà sảnh chưa có trong game thì báo "sắp ra"', r.rewards.find(x => x.type === 'hall').skinSoon === 'Ca Sĩ Nhà Leonidas');
-  check('hồi 2 chưa ra mắt: không tính tiến độ', (play({ champDamage: 5000, items: 4 }), !G.loadGala().progress['h2-dmg']));
+  // Hồi 2: Bàn Cược Vàng (sảnh Abihinho)
+  play({ champDamage: 5000, items: 4 });
+  st = G.loadGala();
+  check('hồi 2: đủ 4 món 1/1, sát thương 5000/30000', st.progress['h2-items'] === 1 && st.progress['h2-dmg'] === 5000 && st.done === 1);
+  play({ win: true, diff: 'easy' });
+  check('hồi 2: thắng bot Dễ không tính', !G.loadGala().progress['h2-win']);
+  play({ win: true, online: true });
+  check('hồi 2: thắng online không tính', !G.loadGala().progress['h2-win']);
+  const ruby2 = getRuby();
+  const r2 = play({ win: true, diff: 'hard', champDamage: 25000 });
+  st = G.loadGala();
+  check('đủ 3 nhiệm vụ: qua hồi 2, +200 Ruby', st.done === 2 && getRuby() - ruby2 === 200 && r2.rewards.some(x => x.type === 'hall' && x.hall === 1));
+  check('hồi 3 chưa ra mắt: không tính tiến độ', G.OPEN_HALLS > 2 || (play({ towers: 3 }), !G.loadGala().progress['h3-towers']));
   // Thử Thách: thua +1 Thiệp Mời, thắng thì qua hồi ngay
   store.delete('lifeArena.event.gala');
   const lose = G.completeGalaTrial(0, false);
   check('thua Thử Thách: vẫn +1 Thiệp Mời', lose[0]?.win === false && G.loadGala().invites === 1);
   const win = G.completeGalaTrial(0, true);
   check('thắng Thử Thách Vũ Hội Mặt Nạ: qua hồi 1 ngay', G.loadGala().done === 1 && win.some(x => x.type === 'hall'));
-  check('Thử Thách sảnh chưa ra mắt không tính', G.completeGalaTrial(1, true).length === 0);
   check('xem hồi vừa xong 1 lần', (() => { const a = G.takeNewHalls(), b = G.takeNewHalls(); return a.from === 0 && a.to === 1 && b.from === 1; })());
+  check('thắng Thử Thách Giao Kèo: qua hồi 2 ngay', (G.completeGalaTrial(1, true), G.loadGala().done === 2));
+  check('Thử Thách sảnh chưa ra mắt không tính', G.completeGalaTrial(G.OPEN_HALLS, true).length === 0);
+  // Giao Kèo: goldMult x2 cho cả vàng thưởng lẫn vàng theo giây
+  {
+    const { Economy } = await import('./src/economy.js');
+    const a = { isChampion: true, gold: 0, goldMult: 2 }, b = { isChampion: true, gold: 0 };
+    const eco = new Economy({ units: [a, b], puppet: false });
+    eco.give(a, 50); eco.give(b, 50); eco.update(1);
+    check('Giao Kèo: vàng kiếm được x2', Math.abs(a.gold - 2 * b.gold) < 1e-6 && b.gold > 50);
+  }
   globalThis.localStorage = prevLS;
 }
 

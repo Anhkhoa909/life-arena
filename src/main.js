@@ -406,6 +406,7 @@ if (GALA_HALL !== null && enemy) {
   enemy.health.current = enemy.health.max;
   const G = GALA_TRIALS[GALA_HALL];
   if (G.rule === 'masquerade') enemy.masked = true; // Vũ Hội Mặt Nạ: ẩn tên + thanh máu đối thủ
+  if (G.rule === 'contract') character.goldMult = enemy.goldMult = 2; // Giao Kèo: vàng x2 cả hai bên (chết mất nửa: world.onDeath)
   const tb = document.getElementById('trial-banner');
   if (tb) {
     tb.innerHTML = `<b>${G.icon} Thử Thách Gia Tộc · Sảnh ${HALLS[GALA_HALL].house}</b> ${G.name}<small>${G.desc} · Khách dự tiệc: +${Math.round((GALA_TRIAL.botHp - 1) * 100)}% máu, +${Math.round((GALA_TRIAL.botDamage - 1) * 100)}% sát thương · ${GALA_TRIAL.deathsToLose} mạng</small>`;
@@ -1731,7 +1732,7 @@ function spawnDamageNumber(amount, worldPos, kind = 'basic', height = 4.5) {
   if (!damageContainer) return;
   const numElem = document.createElement('div');
   numElem.className = `damage-number ${kind}`;
-  numElem.innerText = kind === 'heal' ? `+${Math.round(amount)}` : `${Math.round(amount)}`;
+  numElem.innerText = kind === 'heal' ? `+${Math.round(amount)}` : kind === 'goldloss' ? `−${Math.round(amount)} vàng` : `${Math.round(amount)}`;
 
   tempVec.copy(worldPos);
   tempVec.y += height;
@@ -1742,7 +1743,7 @@ function spawnDamageNumber(amount, worldPos, kind = 'basic', height = 4.5) {
   numElem.style.top = `${(-(tempVec.y * 0.5) + 0.5) * viewport.h}px`;
 
   damageContainer.appendChild(numElem);
-  setTimeout(() => numElem.remove(), 850);
+  setTimeout(() => numElem.remove(), kind === 'goldloss' ? 1600 : 850);
 }
 
 // Chỉ hiện số sát thương liên quan tới người chơi (đỡ rối mắt khi lính đánh nhau)
@@ -1803,6 +1804,13 @@ world.onDeath = (unit) => {
   match.recordChampionDeath(unit.team);
   renderScore();
   announceDeath(unit.team, true, null, unit);
+  // Giao Kèo (Đại Tiệc, sảnh Abihinho): chết mất nửa số vàng đang có
+  if (GALA_HALL !== null && GALA_TRIALS[GALA_HALL].rule === 'contract' && !unit.infiniteGold) {
+    const lost = Math.floor((unit.gold ?? 0) / 2);
+    unit.gold = (unit.gold ?? 0) - lost;
+    if (lost > 0 && unit !== character) spawnDamageNumber(lost, unit.position, 'goldloss', 5.5);
+    if (unit === character) setText($('death-gold'), lost > 0 ? `💰 Giao Kèo: mất ${lost} vàng` : '');
+  }
   if (match.isOver) endMatch();
 };
 
