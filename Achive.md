@@ -146,5 +146,11 @@
 ### 101. Đổi tên sự kiện thành "Đại Tiệc Thiên Tài" (11/12/2026)
 - "Đại Tiệc Năm Thiên Tài" dễ bị đọc thành "5 thiên tài" (năm = số 5) trong khi chỉ có 4. Đổi mọi chữ người chơi thấy + tài liệu; danh hiệu "Khách Quý Năm Thiên Tài" -> "Khách Quý Đại Tiệc". Tên file tài liệu giữ nguyên.
 
+### 102. Đại Tiệc Hồi 3 + Kho đồ / Hòm Đại Tiệc (11/12/2026)
+- `OPEN_HALLS = 3`. Thử Thách **Đấu Danh Dự** `?mode=1v1&gala=2`: `deaths: 3` (ai hạ đối thủ 3 lần trước thắng), không có lính (`NO_MINIONS` bỏ qua `spawner.update`).
+- Quà sảnh đổi từ skin cố định sang **Hòm Đại Tiệc** (`src/inventory.js`, khoá `lifeArena.inventory`, tự đồng bộ mạng). Qua sảnh nhận 1 hòm vào **Kho đồ** (nút 🎒 thanh trên, số hòm chưa mở). Mở lúc nào cũng được: chọn 1 trong 4 skin quà sảnh chưa có → Xem thử / Nhận. Skin chưa có trong skins.js hiện "Sắp ra", chưa chọn được.
+- Người đã qua sảnh ở bản cũ: mở game phát bù hòm (`chestsGiven`, không phát trùng).
+- `test_skills` **874/874** (+9), Edge headless: Kho đồ (danh sách, mở hòm), Đấu Danh Dự (3 mạng, 0 lính): ổn.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

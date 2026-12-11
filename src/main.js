@@ -35,6 +35,7 @@ import { HomeStage } from './homeStage.js';
 import { getRuby, addRuby, rubyReward } from './wallet.js';
 import { SKINS, skinsOf, ownsSkin, equipSkin, equippedSkin, buySkin, tierName, tierClass, tierBadges, onSale, daysLeft } from './skins.js';
 import { skinPortrait } from './skinPortrait.js';
+import { CHEST_TYPES, listChests, chestCount, chestChoices, canOpen, openChest } from './inventory.js';
 import { KINGS, DAILY, loadEvent, missionProgress, allFreed, recordMatch, checkInDaily, takeNewBreaks, markIntroSeen, PRISON_SHOP, RUBY_PER_SEAL, shopOwned as prisonOwned, buyShopItem, exchangeRuby, completeTrial, trialOpen, redeemGiftCode, lifequestCode } from './prisonEvent.js';
 import { COSMETICS, loadProfile, equipCosmetic, setPlayerName, profileLabel } from './profile.js';
 import { TrialRules, TRIALS, TRIAL } from './kingTrial.js';
@@ -105,6 +106,9 @@ let trialRules = null;
 const GALA_HALL = MODE === 'match' && !IS_2V2 && TRIAL_ROOM === null && params.has('gala') && galaTrialOpen(loadGala(), Number(params.get('gala')))
   ? Number(params.get('gala')) : null;
 if (GALA_HALL !== null) DIFF_ID = 'hard';
+const GALA_RULE = GALA_HALL !== null ? GALA_TRIALS[GALA_HALL] : null;
+const GALA_DEATHS = GALA_RULE?.deaths ?? GALA_TRIAL.deathsToLose; // Đấu Danh Dự: 3 mạng
+const NO_MINIONS = GALA_RULE?.rule === 'honor'; // Đấu Danh Dự: không có lính
 // Thoát HTML cho chữ người chơi tự đặt (tên hiện cho đối thủ)
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 if (!BOT_DIFFICULTY[DIFF_ID]) DIFF_ID = DEFAULT_BOT_DIFFICULTY;
@@ -217,7 +221,7 @@ container.appendChild(renderer.domElement);
 
 // --- Thế giới ---
 const world = new World();
-const match = new Match(TRIAL_ROOM !== null ? TRIAL.deathsToLose : GALA_HALL !== null ? GALA_TRIAL.deathsToLose : IS_TEAM ? MATCH.teamDeathsToLose : MATCH.deathsToLose);
+const match = new Match(TRIAL_ROOM !== null ? TRIAL.deathsToLose : GALA_HALL !== null ? GALA_DEATHS : IS_TEAM ? MATCH.teamDeathsToLose : MATCH.deathsToLose);
 const vfx = new VFXManager(scene);
 const projectiles = new ProjectileManager(scene);
 
@@ -409,7 +413,7 @@ if (GALA_HALL !== null && enemy) {
   if (G.rule === 'contract') character.goldMult = enemy.goldMult = 2; // Giao Kèo: vàng x2 cả hai bên (chết mất nửa: world.onDeath)
   const tb = document.getElementById('trial-banner');
   if (tb) {
-    tb.innerHTML = `<b>${G.icon} Thử Thách Gia Tộc · Sảnh ${HALLS[GALA_HALL].house}</b> ${G.name}<small>${G.desc} · Khách dự tiệc: +${Math.round((GALA_TRIAL.botHp - 1) * 100)}% máu, +${Math.round((GALA_TRIAL.botDamage - 1) * 100)}% sát thương · ${GALA_TRIAL.deathsToLose} mạng</small>`;
+    tb.innerHTML = `<b>${G.icon} Thử Thách Gia Tộc · Sảnh ${HALLS[GALA_HALL].house}</b> ${G.name}<small>${G.desc} · Khách dự tiệc: +${Math.round((GALA_TRIAL.botHp - 1) * 100)}% máu, +${Math.round((GALA_TRIAL.botDamage - 1) * 100)}% sát thương · ${GALA_DEATHS} mạng</small>`;
     tb.classList.add('show', 'gala');
   }
 }
@@ -1268,6 +1272,79 @@ function closeEventHub() {
   renderEventBanner();
 }
 
+// --- KHO ĐỒ: hòm quà chờ mở. Mở hòm -> chọn đúng 1 skin -> xác nhận ---
+let invOpen = null, invPick = null, invMsg = '';
+function renderInvDot() {
+  const n = chestCount();
+  const dot = $('hs-inv-dot');
+  if (dot) { dot.textContent = n; dot.classList.toggle('show', n > 0); }
+}
+function renderInventory() {
+  const body = $('inv-body');
+  const chests = listChests();
+  const chest = chests.find(c => c.uid === invOpen);
+  const msg = invMsg ? `<div class="inv-msg">${invMsg}</div>` : '';
+  if (!chest) {
+    invOpen = null;
+    body.innerHTML = msg + (chests.length
+      ? `<div class="inv-grid">${chests.map(c => {
+          const T = CHEST_TYPES[c.type];
+          const ok = canOpen(c.type);
+          return `<button class="inv-chest${ok ? '' : ' wait'}" data-uid="${c.uid}">
+            <span class="inv-chest-icon">${T.icon}</span><span class="inv-chest-name">${T.name}</span>
+            <span class="inv-chest-from">${c.from}</span><span class="inv-chest-go">${ok ? 'MỞ HÒM' : 'XEM'}</span></button>`;
+        }).join('')}</div>`
+      : '<div class="inv-empty">🎒 Kho đồ đang trống.<br>Qua các sảnh của sự kiện <b>Đại Tiệc Thiên Tài</b> để nhận <b>Hòm Đại Tiệc</b>.</div>');
+    body.querySelectorAll('.inv-chest').forEach(b => b.addEventListener('click', () => { invOpen = b.dataset.uid; invPick = null; invMsg = ''; renderInventory(); }));
+    return;
+  }
+  const T = CHEST_TYPES[chest.type];
+  const choices = chestChoices(chest.type);
+  const ready = choices.some(c => c.ready);
+  const pick = choices.find(c => c.id === invPick && c.ready);
+  body.innerHTML = `${msg}<div class="inv-open-head"><span class="inv-chest-icon">${T.icon}</span><div>
+      <div class="inv-open-title">${T.name}</div><div class="inv-note">${chest.from} · ${T.desc} <b>Mỗi hòm chỉ chọn được 1 skin.</b></div></div></div>
+    ${ready ? '' : '<div class="inv-note">⏳ Các skin trong hòm đang được làm. Hòm vẫn nằm trong Kho đồ, khi skin ra mắt bạn quay lại mở nhé.</div>'}
+    <div class="inv-choices">${choices.map(c => `<button class="inv-choice${pick?.id === c.id ? ' sel' : ''}" data-id="${c.id}"${c.ready ? '' : ' disabled'}>
+        <span class="inv-choice-art"><img alt="" data-champ="${c.champ}" data-skin="${c.skin ? c.id : ''}"></span>
+        <span class="inv-choice-name">${c.skin?.name ?? c.label}</span>
+        <span class="inv-choice-champ">${CHAMPIONS[c.champ]?.name ?? ''}</span>
+        <span class="inv-choice-state">${c.owned ? '✓ Đã có' : !c.skin ? '⏳ Sắp ra' : pick?.id === c.id ? '★ Đang chọn' : 'Chọn'}</span>
+      </button>`).join('')}</div>
+    <div class="inv-actions">
+      <button class="btn-ghost" id="inv-back">‹ Kho đồ</button>
+      ${pick ? `<button class="pr-try" data-try="${pick.id}">👁 Xem thử ${pick.skin.name}</button>
+        <button class="btn-primary" id="inv-confirm"><span class="bp-main">Nhận ${pick.skin.name}</span><span class="bp-arrow">›</span></button>` : ''}
+    </div>`;
+  body.querySelectorAll('img[data-champ]').forEach(img => {
+    const id = img.dataset.champ;
+    skinPortrait(createChampion, id, SKINS[img.dataset.skin] ?? null, CHAMPIONS[id]?.color)
+      .then(url => { if (url) { img.src = url; img.classList.add('ready'); } });
+  });
+  body.querySelectorAll('.inv-choice:not([disabled])').forEach(b => b.addEventListener('click', () => { invPick = b.dataset.id; invMsg = ''; renderInventory(); }));
+  bindTryButtons(body);
+  $('inv-back').onclick = () => { invOpen = null; invPick = null; invMsg = ''; renderInventory(); };
+  if ($('inv-confirm')) $('inv-confirm').onclick = () => {
+    const r = openChest(chest.uid, pick.id);
+    if (!r.ok) { invMsg = r.msg; renderInventory(); return; }
+    soundFX.playStunChime?.();
+    invOpen = null; invPick = null;
+    invMsg = `🎉 Đã nhận skin <b>${r.skin.name}</b> (${CHAMPIONS[r.skin.champ].name}). Mặc trong mục Trang phục của tướng.`;
+    renderInventory();
+    renderInvDot();
+    if (r.skin.champ === CHAMP_ID) renderHomeSkins();
+  };
+}
+function openInventory() {
+  invOpen = null; invPick = null; invMsg = '';
+  renderInventory();
+  $('hs-inventory').classList.add('show');
+}
+function closeInventory() {
+  $('hs-inventory').classList.remove('show');
+  renderInvDot();
+}
+
 // --- SỰ KIỆN ĐẠI TIỆC THIÊN TÀI: 4 sảnh gia tộc quanh chiếc nôi ---
 let galaSel = 0;
 const hallPos = (i) => {
@@ -1317,15 +1394,14 @@ function renderGalaDetail(st) {
       <div class="pr-m-bar"><div class="pr-m-fill" style="width:${(n / m.target) * 100}%"></div></div></div>`;
   }).join('');
   const r = h.reward;
-  const sk = SKINS[r.skin];
-  const skinTxt = sk ? `skin ${sk.name} (${CHAMPIONS[sk.champ].name})` : `skin ${r.skinLabel} (${CHAMPIONS[r.skinChamp].name}) · sắp ra, tự nhận khi ra mắt`;
-  const reward = [`${r.ruby} Ruby`, `${r.invites} Thiệp Mời`, skinTxt].join(' · ');
+  const C = CHEST_TYPES[r.chest];
+  const reward = [`${r.ruby} Ruby`, `${r.invites} Thiệp Mời`, C ? `${C.icon} ${C.name} (vào Kho đồ, chọn 1 skin)` : ''].filter(Boolean).join(' · ');
   const note = state === 'soon' ? '<div class="pr-d-note">⏳ Hồi này mở ở đợt sau của sự kiện.</div>'
     : state === 'locked' ? '<div class="pr-d-note">🔒 Qua các hồi trước để mở hồi này.</div>' : '';
   $('gl-detail').innerHTML = `<div class="pr-d-era">Hồi ${i + 1} · Sảnh ${h.house}</div><div class="pr-d-name">${h.icon} ${h.name}</div>
     <div class="pr-d-lie">"${h.quote}"</div>${state === 'soon' ? '' : `<div class="gl-story">${h.story}</div>`}
     ${note}${missions}
-    <div class="pr-reward">${state === 'done' ? '✓ Đã nhận' : 'Quà'}: ${reward}${sk ? ` <button class="pr-try" data-try="${sk.id}">👁 Xem thử</button>` : ''}</div>
+    <div class="pr-reward">${state === 'done' ? '✓ Đã nhận' : 'Quà'}: ${reward}</div>
     ${galaTrialBox(i, state, st)}`;
   bindTryButtons($('gl-detail'));
   $('gl-detail').querySelector('.pr-trial-go')?.addEventListener('click', () => gotoGalaTrial(i));
@@ -1339,7 +1415,7 @@ function galaTrialBox(i, state, st) {
     ? `Thắng: qua hồi ngay (xong cả 3 nhiệm vụ). Thua: vẫn +${GALA_TRIAL.loseInvites} Thiệp Mời.`
     : 'Đấu lại cho vui (hồi đã qua).';
   return `<div class="pr-trial"><div class="pr-box-title">🎭 Thử Thách Gia Tộc</div>${body}
-    <div class="pr-d-note">Khách dự tiệc = bot Khó +${Math.round((GALA_TRIAL.botHp - 1) * 100)}% máu, +${Math.round((GALA_TRIAL.botDamage - 1) * 100)}% sát thương · ${GALA_TRIAL.deathsToLose} mạng. ${note}</div>
+    <div class="pr-d-note">Khách dự tiệc = bot Khó +${Math.round((GALA_TRIAL.botHp - 1) * 100)}% máu, +${Math.round((GALA_TRIAL.botDamage - 1) * 100)}% sát thương · ${T.deaths ?? GALA_TRIAL.deathsToLose} mạng. ${note}</div>
     <button class="btn-primary pr-trial-go"><span class="bp-main">Vào dạ tiệc · ${CHAMP.name}</span><span class="bp-arrow">›</span></button></div>`;
 }
 function gotoGalaTrial(hall) {
@@ -1666,6 +1742,9 @@ if (homeScreen && MODE === 'lobby') {
   renderHomeChamp();
   renderHomeSkins();
   renderEventBanner();
+  renderInvDot();
+  $('hs-inv-btn')?.addEventListener('click', openInventory);
+  $('inv-close')?.addEventListener('click', closeInventory);
   $('hs-event')?.addEventListener('click', () => openEventHub());
   $('ev-close')?.addEventListener('click', closeEventHub);
   $('ev-gala')?.addEventListener('click', () => selectEvent('gala'));
@@ -1714,6 +1793,7 @@ if (homeScreen && MODE === 'lobby') {
     for (const id of ['hs-detail', 'hs-settings', 'hs-account']) $(id)?.classList.remove('show');
     if ($('hs-profile-modal')?.classList.contains('show')) closeProfile();
     if ($('hs-events')?.classList.contains('show')) closeEventHub();
+    if ($('hs-inventory')?.classList.contains('show')) closeInventory();
   });
   setHome(params.get('view') !== 'practice');
 }
@@ -1903,7 +1983,7 @@ function endMatch() {
       const gl = gala.progressed.map(p => `<div class="ge-line">🎭 ${p.text} <b>${fmt(p.after)}/${fmt(p.target)}</b>${p.after >= p.target ? ' ✓' : ''}</div>`);
       for (const r of gala.rewards) {
         if (r.type === 'gala-daily') gl.push(`<div class="ge-line">📅 Hằng ngày: ${r.text} <b>+${r.invites} Thiệp Mời</b>${r.dance ? ' 💃 Giờ Khiêu Vũ x2' : ''}</div>`);
-        if (r.type === 'hall') gl.push(`<div class="ge-line ge-big">🥂 Xong hồi "${r.name}" (sảnh ${r.house})! ${[r.ruby ? `+${r.ruby} Ruby` : '', r.invites ? `+${r.invites} Thiệp Mời` : '', r.skinName ? `skin <b>${r.skinName}</b>` : '', r.skinSoon ? `skin <b>${r.skinSoon}</b> (tự nhận khi ra mắt)` : ''].filter(Boolean).join(' · ')}</div>`);
+        if (r.type === 'hall') gl.push(`<div class="ge-line ge-big">🥂 Xong hồi "${r.name}" (sảnh ${r.house})! ${[r.ruby ? `+${r.ruby} Ruby` : '', r.invites ? `+${r.invites} Thiệp Mời` : '', r.chest ? `🎁 <b>${r.chest}</b> vào Kho đồ` : ''].filter(Boolean).join(' · ')}</div>`);
         if (r.type === 'gala-trial') gl.push(r.win
           ? `<div class="ge-line ge-big">🎭 Thắng Thử Thách Gia Tộc "${r.trial}"!</div>`
           : `<div class="ge-line">🎭 Thử Thách Gia Tộc chưa thành · an ủi <b>+${r.invites} Thiệp Mời</b></div>`);
@@ -2242,7 +2322,7 @@ function simulate(dt) {
       else hostSync?.applyRemoteInput(dt); // chủ phòng: tướng của khách đi theo thao tác của khách
       for (const c of others) c.update(dt, vfx, world, null);
       for (const t of towers) t.update(dt, world, projectiles, character);
-      spawner.update(dt, projectiles);
+      if (!NO_MINIONS) spawner.update(dt, projectiles);
       healthPacks.update(dt);
     } else {
       dummy.update(dt, character);

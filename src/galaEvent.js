@@ -1,5 +1,5 @@
 import { addRuby } from './wallet.js';
-import { grantSkin, SKINS } from './skins.js';
+import { addChest, CHEST_TYPES } from './inventory.js';
 
 // ========================================================
 // SỰ KIỆN ĐẠI TIỆC THIÊN TÀI (thiết kế: docs/su-kien-dai-tiec-nam-thien-tai.md, 10/12/2026)
@@ -10,18 +10,18 @@ import { grantSkin, SKINS } from './skins.js';
 // ========================================================
 
 // Số sảnh đã ra mắt (sự kiện ra theo đợt): sảnh sau chưa mở thì hiện "Sắp mở"
-export const OPEN_HALLS = 2;
+export const OPEN_HALLS = 3;
 
 const hardBot = (s) => !s.online && s.diff === 'hard';
 
 // Mỗi nhiệm vụ: target + gain(s) = lượng cộng thêm sau 1 trận; mode 'max': lấy giá trị lớn nhất (chuỗi thắng)
-// reward.skin: id skin quà sảnh. Skin chưa có trong game thì chưa phát, có rồi thì syncGalaRewards() phát bù.
+// reward.chest: qua sảnh nhận 1 hòm vào Kho đồ (inventory.js), mở lúc nào cũng được, chọn 1 trong 4 skin quà sảnh.
 export const HALLS = [
   {
     house: 'Leonidas', name: 'Đêm Khai Tiệc', icon: '🎭', color: '#ff6b8a',
     quote: 'Tonight, everyone is someone else.',
     story: 'Nhà Leonidas mở màn đại tiệc mừng bé Leonidas Ivra, đứa trẻ "nghe thấy màu sắc, nhìn thấy âm nhạc". Ai cũng đeo mặt nạ. Có một vị khách mặt nạ đen không xưng danh tính, đứng lặng nhìn những chiếc nôi.',
-    reward: { ruby: 150, invites: 3, skin: 'archer-leonidas', skinLabel: 'Ca Sĩ Nhà Leonidas', skinChamp: 'archer' },
+    reward: { ruby: 150, invites: 3, chest: 'gala' },
     missions: [
       { id: 'h1-play', text: 'Chơi 3 trận', target: 3, gain: () => 1 },
       { id: 'h1-kills', text: 'Hạ 5 tướng địch', target: 5, gain: (s) => s.kills },
@@ -32,7 +32,7 @@ export const HALLS = [
     house: 'Abihinho', name: 'Bàn Cược Vàng', icon: '💰', color: '#ffd76a',
     quote: 'Everything has a price. Even a child\'s cry.',
     story: 'Giữa ván cược lớn nhất thế kỷ, bé Abihinho Mirou bỗng khóc thét. Trên cổ tay bé hiện ra một ấn ký tím nhỏ. Mọi người cho là vết bớt.',
-    reward: { ruby: 200, invites: 3, skin: 'flame-abihinho', skinLabel: 'Vệ Sĩ Sòng Bài Abihinho', skinChamp: 'flame' },
+    reward: { ruby: 200, invites: 3, chest: 'gala' },
     missions: [
       { id: 'h2-items', text: 'Kết thúc 1 trận với đủ 4 món đồ', target: 1, gain: (s) => s.items >= 4 ? 1 : 0 },
       { id: 'h2-dmg', text: 'Gây 30.000 sát thương lên tướng địch', target: 30000, gain: (s) => s.champDamage },
@@ -43,7 +43,7 @@ export const HALLS = [
     house: 'Oriaris', name: 'Lễ Ban Danh Aris', icon: '⚔', color: '#e8b04a',
     quote: 'One world. One throne. One name.',
     story: 'Đến lượt bé Oriaris Aris bị ấn ký tím, ngay giữa buổi lễ đặt tên. Nhà Oriaris nổi giận. Mọi nghi ngờ đổ dồn về Venkai, gia tộc "man rợ" có đứa trẻ biết nói chuyện với dã thú.',
-    reward: { ruby: 250, invites: 4, skin: 'brawler-oriaris', skinLabel: 'Cận Vệ Oriaris', skinChamp: 'brawler' },
+    reward: { ruby: 250, invites: 4, chest: 'gala' },
     missions: [
       { id: 'h3-towers', text: 'Phá 3 trụ đối thủ', target: 3, gain: (s) => s.towers },
       { id: 'h3-kills', text: 'Hạ 10 tướng địch', target: 10, gain: (s) => s.kills },
@@ -54,7 +54,7 @@ export const HALLS = [
     house: 'Venkai', name: 'Cuộc Săn Trong Vườn Đêm', icon: '🐆', color: '#3fd49a',
     quote: 'The wild ones smell what the noble ones cannot.',
     story: 'Bị ba nhà quay lưng, Venkai Morra vẫn âm thầm lần theo mùi lưu huỳnh trong khu vườn đêm. Bé Kaelo khóc mỗi khi vị khách mặt nạ đen đi ngang.',
-    reward: { ruby: 300, invites: 5, skin: 'axolotl-venkai', skinLabel: 'Vệ Sĩ Báo Đen Venkai', skinChamp: 'axolotl' },
+    reward: { ruby: 300, invites: 5, chest: 'gala' },
     missions: [
       { id: 'h4-champ', text: 'Thắng 1 trận bằng Fera hoặc Axo', target: 1, gain: (s) => s.win && (s.champ === 'beast' || s.champ === 'axolotl') ? 1 : 0 },
       { id: 'h4-clean', text: 'Thắng 1 trận mà chết không quá 3 mạng', target: 1, gain: (s) => s.win && s.deaths <= 3 ? 1 : 0 },
@@ -73,7 +73,7 @@ export const GALA_TRIAL = {
 export const GALA_TRIALS = [
   { name: 'Vũ Hội Mặt Nạ', icon: '🎭', rule: 'masquerade', desc: 'Đối thủ đeo mặt nạ: không thấy tên, không thấy thanh máu. Chỉ đoán được qua dáng tướng.' },
   { name: 'Giao Kèo', icon: '💰', rule: 'contract', desc: 'Vàng kiếm được nhân đôi (cả bạn lẫn khách), nhưng mỗi lần chết mất nửa số vàng đang có.' },
-  { name: 'Đấu Danh Dự', icon: '⚔', rule: 'honor', desc: 'Không có lính. Ai hạ đối thủ 3 lần trước thì thắng.' },
+  { name: 'Đấu Danh Dự', icon: '⚔', rule: 'honor', deaths: 3, desc: 'Không có lính. Ai hạ đối thủ 3 lần trước thì thắng.' },
   { name: 'Đêm Săn', icon: '🌑', rule: 'night', desc: 'Bạn chỉ nhìn thấy trong vòng 13 mét quanh mình.' }
 ];
 
@@ -93,7 +93,7 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 function fresh() {
-  return { done: 0, progress: {}, streak: 0, invites: 0, seenDone: 0, introSeen: false, trialsWon: [], daily: { date: today(), counts: {}, done: [] } };
+  return { done: 0, progress: {}, streak: 0, invites: 0, seenDone: 0, introSeen: false, trialsWon: [], chestsGiven: 0, daily: { date: today(), counts: {}, done: [] } };
 }
 export function loadGala() {
   try {
@@ -127,21 +127,26 @@ function bumpDaily(st, id, n, out) {
   }
 }
 
-// Mở game: nhiệm vụ "Vào game" + phát bù skin quà sảnh vừa có trong game
+// Mở game: nhiệm vụ "Vào game" + phát bù hòm quà cho sảnh đã qua (bản cũ phát skin, chưa phát hòm)
 export function checkInGala() {
   const st = loadGala();
   const out = [];
   bumpDaily(st, 'login', 1, out);
+  giveChests(st);
   saveGala(st);
-  syncGalaRewards(st);
   return out;
 }
 
-export function syncGalaRewards(st = loadGala()) {
-  for (let i = 0; i < Math.min(st.done, HALLS.length); i++) {
-    const id = HALLS[i].reward.skin;
-    if (id && SKINS[id]) grantSkin(id);
+// Mỗi sảnh đã qua = 1 hòm (đếm chestsGiven để không phát trùng)
+function giveChests(st) {
+  let n = 0;
+  st.chestsGiven = st.chestsGiven ?? 0;
+  while (st.chestsGiven < Math.min(st.done, HALLS.length)) {
+    const h = HALLS[st.chestsGiven];
+    if (h.reward.chest) { addChest(h.reward.chest, `Hồi ${st.chestsGiven + 1} · sảnh ${h.house}`); n++; }
+    st.chestsGiven++;
   }
+  return n;
 }
 
 // Qua các sảnh đã đủ nhiệm vụ (lần lượt), phát quà
@@ -151,10 +156,9 @@ function finishHalls(st, out) {
     const r = h.reward;
     if (r.ruby) addRuby(r.ruby);
     if (r.invites) st.invites += r.invites;
-    const hasSkin = !!(r.skin && SKINS[r.skin]);
-    if (hasSkin) grantSkin(r.skin);
-    out.push({ type: 'hall', hall: st.done, house: h.house, name: h.name, ruby: r.ruby, invites: r.invites, skinName: hasSkin ? SKINS[r.skin].name : null, skinSoon: !hasSkin && r.skin ? r.skinLabel : null });
     st.done++;
+    const chest = giveChests(st) > 0 ? CHEST_TYPES[r.chest].name : null;
+    out.push({ type: 'hall', hall: st.done - 1, house: h.house, name: h.name, ruby: r.ruby, invites: r.invites, chest });
   }
 }
 

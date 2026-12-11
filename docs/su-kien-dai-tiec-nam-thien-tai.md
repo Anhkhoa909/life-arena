@@ -52,7 +52,9 @@ Dựng trên khung của sự kiện Ngục: phòng, nhiệm vụ, thử thách,
 | Thắng 1 trận bất kỳ | 1 |
 
 - **Thử Thách: 🎭 Vũ Hội Mặt Nạ.** Ẩn tên và thanh máu của đối thủ, chỉ còn đoán qua dáng tướng.
-- **Quà:** 150 Ruby · 3 ✉ · skin **Bậc 3 "Ca Sĩ Nhà Leonidas"** cho **Venya**.
+- **Quà:** 150 Ruby · 3 ✉ · 🎁 **Hòm Đại Tiệc**.
+
+> **Hòm Đại Tiệc (11/12):** qua mỗi sảnh nhận 1 hòm vào **Kho đồ** (nút 🎒 ở thanh trên màn hình chính). Mở lúc nào cũng được, mỗi hòm chọn **1** trong 4 skin quà sảnh chưa có: Ca Sĩ Nhà Leonidas (Venya, Bậc 3), Vệ Sĩ Sòng Bài Abihinho (Fogo, Bậc 3), Cận Vệ Oriaris (Terro, Bậc 3, quân phục lễ + khiên tháp vàng), Vệ Sĩ Báo Đen Venkai (Axo, Bậc 2). Qua đủ 4 sảnh = đủ 4 skin, thứ tự do người chơi chọn.
 
 ### Hồi 2: Bàn Cược Vàng · sảnh Abihinho
 *"Everything has a price. Even a child's cry."*
@@ -64,7 +66,7 @@ Dựng trên khung của sự kiện Ngục: phòng, nhiệm vụ, thử thách,
 | Thắng bot Thường hoặc Khó | 1 |
 
 - **Thử Thách: 💰 Giao Kèo.** Vàng kiếm được nhân đôi, nhưng mỗi lần chết mất nửa số vàng đang có.
-- **Quà:** 200 Ruby · 3 ✉ · skin **Bậc 3 "Vệ Sĩ Sòng Bài Abihinho"** cho **Fogo**.
+- **Quà:** 200 Ruby · 3 ✉ · 🎁 **Hòm Đại Tiệc**.
 
 ### Hồi 3: Lễ Ban Danh Aris · sảnh Oriaris
 *"One world. One throne. One name."*
@@ -76,7 +78,7 @@ Dựng trên khung của sự kiện Ngục: phòng, nhiệm vụ, thử thách,
 | Thắng 1 trận bằng Terro hoặc Solva | 1 |
 
 - **Thử Thách: ⚔ Đấu Danh Dự.** Không có lính, ai hạ đối thủ 3 lần trước thì thắng.
-- **Quà:** 250 Ruby · 4 ✉ · skin **Bậc 3 "Cận Vệ Oriaris"** cho **Terro** (quân phục lễ, khiên tháp vàng).
+- **Quà:** 250 Ruby · 4 ✉ · 🎁 **Hòm Đại Tiệc**.
 
 ### Hồi 4: Cuộc Săn Trong Vườn Đêm · sảnh Venkai
 *"The wild ones smell what the noble ones cannot."*
@@ -88,7 +90,7 @@ Dựng trên khung của sự kiện Ngục: phòng, nhiệm vụ, thử thách,
 | Thắng 3 trận liên tiếp | 3 |
 
 - **Thử Thách: 🌑 Đêm Săn.** Chỉ nhìn thấy trong vòng 13 mét (dùng lại luật "Đêm Đen" sẵn có).
-- **Quà:** 300 Ruby · 5 ✉ · skin **Bậc 2 "Vệ Sĩ Báo Đen Venkai"** cho **Axo**.
+- **Quà:** 300 Ruby · 5 ✉ · 🎁 **Hòm Đại Tiệc**.
 
 ### Trận cuối: Vị Khách Không Mời
 - Đối thủ: **Vocalt**, là bot Khó dùng **Noxa mặc skin "Vua Đen Vocalt"** (đã có sẵn), được tăng máu và sát thương như linh hồn vua.

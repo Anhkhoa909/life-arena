@@ -4083,7 +4083,8 @@ console.log('\n[Sự kiện] Đại Tiệc Thiên Tài: sảnh, nhiệm vụ, Th
   const r = play({});
   st = G.loadGala();
   check('đủ 3 nhiệm vụ: qua hồi 1, +150 Ruby, +3 Thiệp Mời (và hằng ngày)', st.done === 1 && getRuby() - ruby0 === 150 && st.invites >= inv0 + 3 && r.rewards.some(x => x.type === 'hall' && x.hall === 0));
-  check('skin quà sảnh chưa có trong game thì báo "sắp ra"', r.rewards.find(x => x.type === 'hall').skinSoon === 'Ca Sĩ Nhà Leonidas');
+  const I = await import('./src/inventory.js');
+  check('qua hồi 1: nhận 1 Hòm Đại Tiệc vào Kho đồ', r.rewards.find(x => x.type === 'hall').chest === 'Hòm Đại Tiệc' && I.chestCount() === 1);
   // Hồi 2: Bàn Cược Vàng (sảnh Abihinho)
   play({ champDamage: 5000, items: 4 });
   st = G.loadGala();
@@ -4096,7 +4097,34 @@ console.log('\n[Sự kiện] Đại Tiệc Thiên Tài: sảnh, nhiệm vụ, Th
   const r2 = play({ win: true, diff: 'hard', champDamage: 25000 });
   st = G.loadGala();
   check('đủ 3 nhiệm vụ: qua hồi 2, +200 Ruby', st.done === 2 && getRuby() - ruby2 === 200 && r2.rewards.some(x => x.type === 'hall' && x.hall === 1));
-  check('hồi 3 chưa ra mắt: không tính tiến độ', G.OPEN_HALLS > 2 || (play({ towers: 3 }), !G.loadGala().progress['h3-towers']));
+  check('qua hồi 2: thêm 1 hòm (tổng 2)', I.chestCount() === 2);
+  // Hồi 3: Lễ Ban Danh Aris (sảnh Oriaris)
+  play({ towers: 2, kills: 6 });
+  play({ win: true, champ: 'mage', kills: 4, towers: 1 });
+  st = G.loadGala();
+  check('hồi 3: phá 3/3 trụ, hạ 10/10, thắng bằng tướng khác không tính', st.progress['h3-towers'] === 3 && st.progress['h3-kills'] === 10 && !st.progress['h3-champ'] && st.done === 2);
+  const r3 = play({ win: true, champ: 'tyrant' });
+  check('thắng bằng Solva: qua hồi 3, +3 hòm', G.loadGala().done === 3 && r3.rewards.some(x => x.type === 'hall' && x.hall === 2) && I.chestCount() === 3);
+  check('hồi 4 chưa ra mắt: không tính tiến độ', G.OPEN_HALLS > 3 || (play({ win: true, champ: 'beast' }), !G.loadGala().progress['h4-champ']));
+  check('Đấu Danh Dự: ai hạ đối thủ 3 lần trước thì thắng', G.GALA_TRIALS[2].rule === 'honor' && G.GALA_TRIALS[2].deaths === 3);
+  // Kho đồ: skin quà sảnh chưa ra mắt thì chưa mở được; ra mắt rồi thì chọn đúng 1 skin
+  const chest = I.listChests()[0];
+  check('Hòm Đại Tiệc: 4 lựa chọn, skin chưa ra mắt thì chưa mở được', I.chestChoices('gala').length === 4 && (I.canOpen('gala') || !I.openChest(chest.uid, 'archer-leonidas').ok));
+  {
+    const S = await import('./src/skins.js');
+    const had = S.SKINS['archer-leonidas'];
+    if (!had) S.SKINS['archer-leonidas'] = { id: 'archer-leonidas', champ: 'archer', name: 'Ca Sĩ Nhà Leonidas', tier: 3 };
+    const o = I.openChest(chest.uid, 'archer-leonidas');
+    check('mở hòm: nhận skin đã chọn, hòm biến mất', o.ok && S.ownsSkin('archer-leonidas') && I.chestCount() === 2);
+    const next = I.listChests()[0];
+    check('skin đã có thì không chọn lại được', !I.openChest(next.uid, 'archer-leonidas').ok && I.chestCount() === 2);
+    if (!had) delete S.SKINS['archer-leonidas'];
+  }
+  // Bản cũ (đã qua sảnh, chưa có hòm): mở game thì phát bù đúng số hòm, không phát trùng
+  store.delete('lifeArena.inventory');
+  store.set('lifeArena.event.gala', JSON.stringify({ done: 2, progress: {}, introSeen: true, seenDone: 2 }));
+  G.checkInGala(); G.checkInGala();
+  check('phát bù hòm cho sảnh đã qua (2 sảnh = 2 hòm, mở game 2 lần vẫn 2)', I.chestCount() === 2);
   // Thử Thách: thua +1 Thiệp Mời, thắng thì qua hồi ngay
   store.delete('lifeArena.event.gala');
   const lose = G.completeGalaTrial(0, false);
@@ -4105,6 +4133,7 @@ console.log('\n[Sự kiện] Đại Tiệc Thiên Tài: sảnh, nhiệm vụ, Th
   check('thắng Thử Thách Vũ Hội Mặt Nạ: qua hồi 1 ngay', G.loadGala().done === 1 && win.some(x => x.type === 'hall'));
   check('xem hồi vừa xong 1 lần', (() => { const a = G.takeNewHalls(), b = G.takeNewHalls(); return a.from === 0 && a.to === 1 && b.from === 1; })());
   check('thắng Thử Thách Giao Kèo: qua hồi 2 ngay', (G.completeGalaTrial(1, true), G.loadGala().done === 2));
+  check('thắng Thử Thách Đấu Danh Dự: qua hồi 3 ngay', (G.completeGalaTrial(2, true), G.loadGala().done === 3));
   check('Thử Thách sảnh chưa ra mắt không tính', G.completeGalaTrial(G.OPEN_HALLS, true).length === 0);
   // Giao Kèo: goldMult x2 cho cả vàng thưởng lẫn vàng theo giây
   {
