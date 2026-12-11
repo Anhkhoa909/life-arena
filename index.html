@@ -905,25 +905,38 @@
     .gl-invites { color: #ffe9a8; border-color: rgba(255, 215, 120, 0.5); background: rgba(70, 20, 25, 0.8); }
     .hs-hot { margin-left: 6px; padding: 1px 6px; font-size: 10px; letter-spacing: 1px; vertical-align: middle; color: #fff; background: linear-gradient(90deg, #ff4d2e, #ff2e7a); border-radius: 3px; }
     .hs-event-sub2 { color: #b9a8d8; }
-    /* Sảnh sự kiện: 2 thẻ Thiên Tài / Hợp Tác */
-    .ev-panel { width: min(860px, 100%); max-height: calc(100% - 8px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 22px; color: #fff; font-family: 'Segoe UI', sans-serif;
-      background: radial-gradient(ellipse at 50% 0%, rgba(50, 26, 60, 0.97), rgba(10, 8, 16, 0.98) 75%); border: 1px solid rgba(255, 215, 120, 0.35); border-radius: 6px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7); }
-    .ev-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .ev-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 18px; text-align: left; cursor: pointer; color: #fff; font-family: inherit;
-      border: 1px solid rgba(255, 215, 120, 0.4); border-radius: 6px; transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s; }
-    .ev-card:hover { transform: translateY(-3px); border-color: rgba(255, 215, 120, 0.85); }
-    .ev-gala { background: linear-gradient(150deg, rgba(110, 18, 38, 0.95), rgba(26, 8, 14, 0.95)); box-shadow: 0 0 26px rgba(255, 80, 110, 0.28); border-left: 4px solid #ffd76a; }
-    .ev-collab { background: linear-gradient(150deg, rgba(56, 26, 90, 0.95), rgba(14, 10, 26, 0.95)); box-shadow: 0 0 20px rgba(160, 90, 255, 0.2); border-left: 4px solid #b98cff; }
-    .ev-tag { font-size: 10px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #ffb8c6; }
+    /* Màn hình Sự kiện: toàn màn hình, cột trái 2 (chọn sự kiện) : khung phải 8 (sự kiện đang chọn) */
+    .ev-screen.show { display: grid; grid-template-columns: 2fr 8fr; grid-template-rows: 100%; align-items: stretch; justify-content: stretch; padding: 0; background: rgba(6, 4, 10, 0.97); backdrop-filter: none; }
+    .ev-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px 14px; overflow-y: auto;
+      background: linear-gradient(180deg, rgba(30, 14, 30, 0.98), rgba(10, 6, 14, 0.98)); border-right: 1px solid rgba(255, 215, 120, 0.25); color: #fff; font-family: 'Segoe UI', sans-serif; }
+    .ev-side-head { margin-bottom: 6px; }
+    .ev-tab { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 12px 12px; text-align: left; cursor: pointer; color: #fff; font-family: inherit;
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); border-left: 4px solid transparent; border-radius: 6px; opacity: 0.72; transition: opacity 0.15s, border-color 0.15s, background 0.15s; }
+    .ev-tab:hover { opacity: 1; }
+    .ev-tab.on { opacity: 1; }
+    .ev-gala.on { background: linear-gradient(150deg, rgba(110, 18, 38, 0.95), rgba(40, 10, 18, 0.95)); border-color: rgba(255, 215, 120, 0.55); border-left-color: #ffd76a; box-shadow: 0 0 20px rgba(255, 80, 110, 0.25); }
+    .ev-collab.on { background: linear-gradient(150deg, rgba(56, 26, 90, 0.95), rgba(20, 12, 36, 0.95)); border-color: rgba(185, 140, 255, 0.55); border-left-color: #b98cff; box-shadow: 0 0 18px rgba(160, 90, 255, 0.22); }
+    .ev-tag { font-size: 9px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #ffb8c6; }
     .ev-collab .ev-tag { color: #d9b8ff; }
-    .ev-icon { font-size: 34px; line-height: 1.1; margin-top: 4px; }
-    .ev-name { font-size: 19px; font-weight: 900; letter-spacing: 1px; color: #ffe9a8; }
-    .ev-era { font-size: 12px; color: #c8b8dc; }
-    .ev-lines { display: flex; flex-direction: column; gap: 3px; width: 100%; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: 13px; color: #e8e0f2; }
-    .ev-lines b { color: #ffd76a; }
-    .ev-dot { position: absolute; top: 12px; right: 12px; width: 10px; height: 10px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 8px #ff4d6d; display: none; }
+    .ev-name { font-size: 15px; font-weight: 900; color: #ffe9a8; line-height: 1.25; }
+    .ev-lines { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #d8cfe6; }
+    .ev-lines b { color: #ffd76a; font-weight: 700; }
+    .ev-dot { position: absolute; top: 10px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 8px #ff4d6d; display: none; }
     .ev-dot.show { display: block; }
-    @media (max-width: 640px) { .ev-cards { grid-template-columns: 1fr; } .ev-icon { display: none; } .ev-card { padding: 10px 12px; } }
+    .ev-close { margin-top: auto; align-self: stretch; }
+    .ev-stage { position: relative; min-width: 0; min-height: 0; }
+    /* Bảng sự kiện nằm gọn trong khung phải, phủ kín khung */
+    .ev-stage > .hs-modal { position: absolute; inset: 0; padding: 0; background: none; backdrop-filter: none; z-index: auto; }
+    .ev-stage .pr-panel { width: 100%; height: 100%; max-height: none; border: none; border-radius: 0; box-shadow: none; }
+    .ev-stage .pr-map { max-height: calc(100vh - 110px); }
+    @media (max-width: 900px) {
+      .ev-side { padding: 10px 8px; gap: 6px; }
+      .ev-side-head .pr-title { font-size: 16px; letter-spacing: 2px; }
+      .ev-tab { padding: 8px; }
+      .ev-name { font-size: 12px; }
+      .ev-tag, .ev-lines span + span { display: none; }
+      .ev-lines { font-size: 10px; }
+    }
     .gl-dance { margin-left: 6px; letter-spacing: 0; text-transform: none; color: #ff9ab0; font-weight: 700; }
     .gl-thread { stroke: #6e4a52; stroke-width: 4; stroke-dasharray: 2 10; stroke-linecap: round; transition: stroke 0.6s; }
     .gl-thread.current { stroke: #ffd76a; filter: drop-shadow(0 0 5px rgba(255, 215, 120, 0.8)); }
@@ -2032,36 +2045,28 @@
 
 
 
-    <!-- Sảnh sự kiện: chọn 1 trong các sự kiện đang diễn ra -->
-    <div id="hs-events" class="hs-modal">
-      <div class="ev-panel">
-        <div class="pr-head">
-          <div>
-            <div class="ms-kicker" id="ev-kicker">Sự kiện đang diễn ra</div>
-            <div class="pr-title">Sự kiện</div>
-          </div>
-          <button id="ev-close" class="btn-ghost">Đóng</button>
+    <!-- Màn hình Sự kiện (toàn màn hình): cột trái 2 chọn sự kiện, khung phải 8 hiện luôn sự kiện đó -->
+    <div id="hs-events" class="hs-modal ev-screen">
+      <aside class="ev-side">
+        <div class="ev-side-head">
+          <div class="ms-kicker" id="ev-kicker">Đang diễn ra</div>
+          <div class="pr-title">Sự kiện</div>
         </div>
-        <div class="ev-cards">
-          <button class="ev-card ev-gala" id="ev-gala">
-            <span class="ev-dot" id="ev-gala-dot"></span>
-            <span class="ev-tag">🔥 HOT · Thiên Tài</span>
-            <span class="ev-icon">🎭</span>
-            <span class="ev-name">Đại Tiệc Năm Thiên Tài</span>
-            <span class="ev-era">Thế kỷ XX · 4 gia tộc, 4 thiên tài, 1 vị khách không mời</span>
-            <span class="ev-lines" id="ev-gala-lines"></span>
-          </button>
-          <button class="ev-card ev-collab" id="ev-collab">
-            <span class="ev-dot" id="ev-collab-dot"></span>
-            <span class="ev-tag">🤝 Hợp Tác · LIFEQUEST × Life Arena</span>
-            <span class="ev-icon">⛓</span>
-            <span class="ev-name">Ngục Linh Hồn Các Vị Vua</span>
-            <span class="ev-era">7 vị vua bị giam · giải thoát từng phòng ngục</span>
-            <span class="ev-lines" id="ev-collab-lines"></span>
-          </button>
-        </div>
-      </div>
-    </div>
+        <button class="ev-tab ev-gala" id="ev-gala">
+          <span class="ev-dot" id="ev-gala-dot"></span>
+          <span class="ev-tag">🔥 HOT · Thiên Tài</span>
+          <span class="ev-name">🎭 Đại Tiệc Năm Thiên Tài</span>
+          <span class="ev-lines" id="ev-gala-lines"></span>
+        </button>
+        <button class="ev-tab ev-collab" id="ev-collab">
+          <span class="ev-dot" id="ev-collab-dot"></span>
+          <span class="ev-tag">🤝 Hợp Tác · LIFEQUEST</span>
+          <span class="ev-name">⛓ Ngục Linh Hồn Các Vị Vua</span>
+          <span class="ev-lines" id="ev-collab-lines"></span>
+        </button>
+        <button id="ev-close" class="btn-ghost ev-close">‹ Về sảnh</button>
+      </aside>
+      <div class="ev-stage">
 
     <!-- Màn hình sự kiện Đại Tiệc Năm Thiên Tài: 4 sảnh gia tộc quanh chiếc nôi -->
     <div id="hs-gala" class="hs-modal">
@@ -2073,7 +2078,6 @@
           </div>
           <div class="pr-head-right">
             <div class="pr-seals gl-invites" title="Thiệp Mời Vàng: nhận từ nhiệm vụ hằng ngày & quà sảnh, tiêu ở Phiên Đấu Giá (sắp mở)">✉ <span id="gl-invites">0</span> Thiệp Mời</div>
-            <button id="gl-close" class="btn-ghost">Đóng</button>
           </div>
         </div>
         <div class="pr-body">
@@ -2123,7 +2127,6 @@
               <button data-tab="shop">🛒 Cửa hàng Ngục</button>
             </div>
             <div class="pr-seals" title="Linh Hồn Ấn: nhận từ nhiệm vụ hằng ngày & quà phòng, đổi quà ở Cửa hàng Ngục">✦ <span id="pr-seals">0</span> Linh Hồn Ấn</div>
-            <button id="pr-close" class="btn-ghost">Đóng</button>
           </div>
         </div>
         <div class="pr-body">
@@ -2159,6 +2162,8 @@
             <button id="pr-intro-go" class="btn-primary"><span class="bp-main">Vào ngục</span><span class="bp-arrow">›</span></button>
           </div>
         </div>
+      </div>
+    </div>
       </div>
     </div>
 

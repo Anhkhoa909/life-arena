@@ -1235,24 +1235,35 @@ function renderEventBanner() {
   setText($('hs-event-sub'), `🎭 ${galaStatus(g)}${isDanceHour() ? ' · 💃 Giờ Khiêu Vũ x2' : ''}`);
   setText($('hs-event-sub2'), `🤝 Hợp tác: ${prisonStatus(p)}`);
   $('hs-event-dot')?.classList.toggle('show', galaNew(g) || prisonNew(p));
+  if ($('hs-events')?.classList.contains('show')) renderEventHub();
 }
+// Cột trái màn hình Sự kiện: mỗi sự kiện 1 ô (tình hình + chấm đỏ)
 function renderEventHub() {
   const g = loadGala(), p = loadEvent();
-  const gDaily = g.daily.done.length, pDaily = p.daily.done.length;
   $('ev-gala-lines').innerHTML = `<span>▶ <b>${galaStatus(g)}</b></span>
-    <span>✉ ${g.invites} Thiệp Mời · hằng ngày ${gDaily}/${GALA_DAILY.length}</span>
-    <span>${isDanceHour() ? '💃 <b>Giờ Khiêu Vũ đang diễn ra:</b> Thiệp Mời x2' : `💃 Giờ Khiêu Vũ ${DANCE_HOUR.from}h–${DANCE_HOUR.to}h: Thiệp Mời x2`}</span>`;
+    <span>✉ ${g.invites} Thiệp Mời · hằng ngày ${g.daily.done.length}/${GALA_DAILY.length}</span>
+    <span>💃 ${isDanceHour() ? '<b>Giờ Khiêu Vũ: Thiệp Mời x2</b>' : `Giờ Khiêu Vũ ${DANCE_HOUR.from}h–${DANCE_HOUR.to}h`}</span>`;
   $('ev-collab-lines').innerHTML = `<span>▶ <b>${prisonStatus(p)}</b></span>
-    <span>✦ ${p.seals} Linh Hồn Ấn · hằng ngày ${pDaily}/${DAILY.length}</span>
-    <span>🛒 Cửa hàng Ngục vẫn mở</span>`;
+    <span>✦ ${p.seals} Linh Hồn Ấn · hằng ngày ${p.daily.done.length}/${DAILY.length}</span>`;
   $('ev-gala-dot')?.classList.toggle('show', galaNew(g));
   $('ev-collab-dot')?.classList.toggle('show', prisonNew(p));
+  const sel = $('hs-prison').classList.contains('show') ? 'collab' : 'gala';
+  $('ev-gala').classList.toggle('on', sel === 'gala');
+  $('ev-collab').classList.toggle('on', sel === 'collab');
 }
-function openEventHub() {
+// Chọn sự kiện ở cột trái -> hiện luôn ở khung phải
+function selectEvent(which) {
+  if (which === 'collab') { if ($('hs-gala').classList.contains('show')) closeGala(); if (!$('hs-prison').classList.contains('show')) openPrison(); }
+  else { if ($('hs-prison').classList.contains('show')) closePrison(); if (!$('hs-gala').classList.contains('show')) openGala(); }
   renderEventHub();
+}
+function openEventHub(which = 'gala') { // mặc định: sự kiện đang hot
   $('hs-events').classList.add('show');
+  selectEvent(which);
 }
 function closeEventHub() {
+  if ($('hs-gala').classList.contains('show')) closeGala();
+  if ($('hs-prison').classList.contains('show')) closePrison();
   $('hs-events').classList.remove('show');
   renderEventBanner();
 }
@@ -1370,11 +1381,9 @@ function openGala() {
   if (!st.introSeen) $('gl-intro').classList.add('show');
   else playHallReveals();
 }
-// back: Đóng -> quay về sảnh sự kiện (Esc thì đóng hẳn)
-function closeGala(back = false) {
+function closeGala() {
   $('hs-gala').classList.remove('show');
   renderEventBanner();
-  if (back) openEventHub();
 }
 
 // --- SỰ KIỆN NGỤC LINH HỒN (sự kiện hợp tác, mở từ sảnh Sự kiện): bản đồ ngục 7 phòng ---
@@ -1524,11 +1533,10 @@ function openPrison() {
   if (!st.introSeen) $('pr-intro').classList.add('show');
   else playChainBreaks();
 }
-function closePrison(back = false) {
+function closePrison() {
   $('hs-prison').classList.remove('show');
   renderEventBanner();
   homeStage?.setTheme(homeTheme(), loadEvent().freed); // xích vừa đứt: ngục sáng thêm
-  if (back) openEventHub();
 }
 
 // --- HỒ SƠ NGƯỜI CHƠI: tên + khung tên + danh hiệu (góc trên trái), đổi giao diện màn hình chính ---
@@ -1658,13 +1666,11 @@ if (homeScreen && MODE === 'lobby') {
   renderHomeChamp();
   renderHomeSkins();
   renderEventBanner();
-  $('hs-event')?.addEventListener('click', openEventHub);
+  $('hs-event')?.addEventListener('click', () => openEventHub());
   $('ev-close')?.addEventListener('click', closeEventHub);
-  $('ev-gala')?.addEventListener('click', () => { closeEventHub(); openGala(); });
-  $('ev-collab')?.addEventListener('click', () => { closeEventHub(); openPrison(); });
-  $('gl-close')?.addEventListener('click', () => closeGala(true));
+  $('ev-gala')?.addEventListener('click', () => selectEvent('gala'));
+  $('ev-collab')?.addEventListener('click', () => selectEvent('collab'));
   $('gl-intro-go')?.addEventListener('click', () => { markGalaIntroSeen(); $('gl-intro').classList.remove('show'); playHallReveals(); });
-  $('pr-close')?.addEventListener('click', () => closePrison(true));
   $('pr-tabs')?.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setPrisonTab(b.dataset.tab)));
   renderProfile();
   $('hs-profile')?.addEventListener('click', openProfile);
@@ -1707,8 +1713,6 @@ if (homeScreen && MODE === 'lobby') {
     if (homePicking && !document.querySelector('.hs-modal.show, #champ-shop.show, #match-setup.show, #online-setup.show')) { setPicking(false); return; }
     for (const id of ['hs-detail', 'hs-settings', 'hs-account']) $(id)?.classList.remove('show');
     if ($('hs-profile-modal')?.classList.contains('show')) closeProfile();
-    if ($('hs-prison')?.classList.contains('show')) closePrison();
-    if ($('hs-gala')?.classList.contains('show')) closeGala();
     if ($('hs-events')?.classList.contains('show')) closeEventHub();
   });
   setHome(params.get('view') !== 'practice');

@@ -140,7 +140,7 @@
 
 ### 100. Nút Sự kiện + sảnh sự kiện (11/12/2026)
 - Nút ở màn hình chính thành nút **Sự kiện** chung: "Sự kiện · N đang diễn ra", tên sự kiện hot (Đại Tiệc 🔥 HOT), 2 dòng tình hình (hồi Đại Tiệc đang mở / phòng Ngục đang mở). Chấm đỏ khi bên nào có hồi / phòng mới xong chưa xem.
-- Bấm vào: bảng `#hs-events` có 2 thẻ **Thiên Tài** (Đại Tiệc) và **Hợp Tác** (Ngục Linh Hồn, LIFEQUEST × Life Arena), mỗi thẻ hiện tiến độ, tiền sự kiện, nhiệm vụ hằng ngày. Đóng trong từng sự kiện thì về lại bảng này, Esc thì đóng hết. Bỏ nút "⛓ Ngục Linh Hồn" trong màn Đại Tiệc.
+- Bấm vào: màn hình Sự kiện `#hs-events` **toàn màn hình, tỉ lệ 2:8**. Cột trái: ô **Thiên Tài** (Đại Tiệc, mặc định) và ô **Hợp Tác** (Ngục Linh Hồn, LIFEQUEST × Life Arena), mỗi ô hiện tiến độ, tiền sự kiện, nhiệm vụ hằng ngày, chấm đỏ; nút "Về sảnh" ở đáy. Khung phải: bảng sự kiện đang chọn (`#hs-gala` / `#hs-prison` nằm trong `.ev-stage`), bấm ô bên trái là đổi ngay. Bỏ nút Đóng riêng trong từng sự kiện và nút "⛓ Ngục Linh Hồn" trong màn Đại Tiệc; Esc đóng hết.
 - Edge headless 1600×900 / 844×390: ổn.
 
 ### Việc có thể làm tiếp
