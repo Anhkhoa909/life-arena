@@ -31,6 +31,7 @@ const HUNTER_PALETTES = {
 
 const EMERALD = 0x2fd68a;
 const EMERALD_HOT = 0xa8ffd6;
+const NUE_EYE_RED = 0xff3b3b;
 // Nue: đen tuyền như bóng đêm (chỉ khác độ bóng để vẫn tách được hình khối)
 const NUE_BLACK = 0x0b0b10;
 const NUE_SHEEN = 0x1c1c28;
@@ -178,7 +179,8 @@ export class KirraHunter extends RobloxCharacter {
     const sheen = stdMat(this, NUE_SHEEN, { roughness: 0.35, metalness: 0.35 });
     // Gai: đen bóng kim loại; ánh ngọc (emissive) bật lên trong Cuộc Săn Đêm
     const spike = stdMat(this, NUE_SPIKE, { roughness: 0.25, metalness: 0.6, emissive: EMERALD, emissiveIntensity: 0 });
-    const eye = new THREE.MeshBasicMaterial({ color: EMERALD_HOT });
+    // Mắt (+ mắt, lưỡi rắn): phe Đỏ đỏ rực để phân biệt Nue địch (đã bỏ vòng cổ màu phe), phe Xanh ngọc lục bảo
+    const eye = new THREE.MeshBasicMaterial({ color: this.team === 'red' ? NUE_EYE_RED : EMERALD_HOT });
     this.materials.push(eye);
 
     // Gai hình chóp tam giác (ConeGeometry 3 cạnh): đặt từ điểm gốc base, hướng dir, dài len, dày r
