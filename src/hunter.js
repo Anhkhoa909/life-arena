@@ -180,7 +180,7 @@ export class KirraHunter extends RobloxCharacter {
     const fur = stdMat(this, NUE_BLACK, { roughness: 0.7 });
     const sheen = stdMat(this, NUE_SHEEN, { roughness: 0.35, metalness: 0.35, flatShading: true });
     // Gai: đen bóng kim loại; ánh ngọc (emissive) bật lên trong Cuộc Săn Đêm
-    const spike = stdMat(this, NUE_SPIKE, { roughness: 0.25, metalness: 0.6, emissive: EMERALD, emissiveIntensity: 0, flatShading: true });
+    const spike = stdMat(this, NUE_SPIKE, { roughness: 0.55, metalness: 0.2, emissive: EMERALD, emissiveIntensity: 0, flatShading: true });
     // Mắt (+ mắt, lưỡi rắn): phe Đỏ đỏ rực để phân biệt Nue địch (đã bỏ vòng cổ màu phe), phe Xanh ngọc lục bảo
     const eye = new THREE.MeshBasicMaterial({ color: this.team === 'red' ? NUE_EYE_RED : EMERALD_HOT });
     this.materials.push(eye);
@@ -201,8 +201,8 @@ export class KirraHunter extends RobloxCharacter {
     const body = new THREE.Group();
     body.position.y = 1.15;
     rig.add(body);
-    box(body, fur, 1.3, 1.05, 2.0, 0, 0, -0.1);           // thân
-    box(body, sheen, 0.9, 0.1, 1.6, 0, 0.55, -0.15);      // sống lưng bóng
+    box(body, fur, 1.3, 1.05, 2.9, 0, 0, -0.55);          // thân dài (2.0 -> 2.9, người dùng 12/12)
+    box(body, sheen, 0.9, 0.1, 2.5, 0, 0.55, -0.6);       // sống lưng bóng
     box(body, fur, 1.5, 1.2, 0.95, 0, 0.12, 0.75);        // ngực / vai u
     // Bờm kiểu sư tử (người dùng 12/12): khối lăng trụ tam giác thon không đỉnh, xếp KÍN vòng tròn quanh mặt
     // (cả dưới cằm), toả đều ra từ giữa mặt, ngả nhẹ về sau. 5 lớp so le: ngoài dài, giữa, trong sát mặt,
@@ -223,9 +223,9 @@ export class KirraHunter extends RobloxCharacter {
     ring(18, 0.25, 0.4, 0.05, 0.6, 0.45, 0.2);
     ring(20, 0.75, 0.45, -0.6, 0.7, 0.5, 0.2);
     ring(14, 0, 0.3, 0.15, 0.38, 0.3, 0.16);
-    // 7 gai dọc sống lưng, nhỏ dần về đuôi
-    for (let i = 0; i < 7; i++) {
-      addSpike(body, new THREE.Vector3(0, 0.56, 0.35 - i * 0.22), new THREE.Vector3(0, 1, -0.5), 0.62 - i * 0.05, 0.17);
+    // 10 gai dọc sống lưng, nhỏ dần về đuôi
+    for (let i = 0; i < 10; i++) {
+      addSpike(body, new THREE.Vector3(0, 0.56, 0.35 - i * 0.24), new THREE.Vector3(0, 1, -0.5), 0.62 - i * 0.035, 0.17);
     }
     // Gai vai 2 bên
     for (const s of [-1, 1]) {
@@ -253,7 +253,7 @@ export class KirraHunter extends RobloxCharacter {
       const e = box(head, eye, 0.24, 0.08, 0.05, s * 0.23, 0.06, 0.37);
       e.rotation.z = s * 0.3;
       const brow = box(head, sheen, 0.34, 0.09, 0.14, s * 0.22, 0.17, 0.37);
-      brow.rotation.z = -s * 0.42;                       // đầu trong chúc xuống: mặt giận dữ
+      brow.rotation.z = s * 0.42;                        // đầu trong chúc xuống: mặt giận dữ
       // Sừng chính mọc chếch lên trước, cong ra ngoài (vuốt ra sau thì bị bờm che mất)
       addSpike(head, new THREE.Vector3(s * 0.3, 0.24, 0.12), new THREE.Vector3(s * 0.4, 1, 0.25), 0.95, 0.13, taperGeo);
       addSpike(head, new THREE.Vector3(s * 0.48, 0.05, 0.05), new THREE.Vector3(s * 1, 0.35, 0.1), 0.42, 0.09, taperGeo);
@@ -264,7 +264,7 @@ export class KirraHunter extends RobloxCharacter {
 
     // Chân hổ to: đùi lực lưỡng, cẳng dày, bàn chân bè có 3 vuốt
     const legs = [];
-    for (const [x, z] of [[-0.52, 0.78], [0.52, 0.78], [-0.52, -0.82], [0.52, -0.82]]) {
+    for (const [x, z] of [[-0.52, 0.78], [0.52, 0.78], [-0.52, -1.3], [0.52, -1.3]]) {
       const hip = new THREE.Group();
       hip.position.set(x, 1.0, z);
       rig.add(hip);
@@ -277,7 +277,7 @@ export class KirraHunter extends RobloxCharacter {
 
     // Đuôi rắn: 7 đốt nhỏ dần, cong lên; đốt cuối là đầu rắn (mắt + lưỡi chẻ ngọc lục bảo)
     const tail = new THREE.Group();
-    tail.position.set(0, 0.25, -1.1);
+    tail.position.set(0, 0.25, -2.0);
     body.add(tail);
     let seg = tail;
     const tailSegs = [];
