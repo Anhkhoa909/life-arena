@@ -180,7 +180,6 @@ export class KirraHunter extends RobloxCharacter {
     const spike = stdMat(this, NUE_SPIKE, { roughness: 0.25, metalness: 0.6, emissive: EMERALD, emissiveIntensity: 0 });
     const collar = stdMat(this, this.palette.accent, { emissive: this.palette.accentEmissive, roughness: 0.4 });
     const eye = new THREE.MeshBasicMaterial({ color: EMERALD_HOT });
-    const fang = stdMat(this, 0xd8d2c4, { roughness: 0.4 });
     this.materials.push(eye);
 
     // Gai hình chóp tam giác (ConeGeometry 3 cạnh): đặt từ điểm gốc base, hướng dir, dài len, dày r
@@ -231,7 +230,7 @@ export class KirraHunter extends RobloxCharacter {
       addSpike(body, new THREE.Vector3(s * 0.7, 0.45, 0.75), new THREE.Vector3(s, 0.9, -0.5), 0.6, 0.18);
     }
 
-    // Đầu thú: sọ, mõm dài, hàm, mắt xếch sáng, nanh, tai nhọn cụp sau
+    // Đầu thú: sọ, mõm dài, hàm, mắt xếch sáng, tai nhọn cụp sau (bỏ nanh: người dùng chê "như cụ móm")
     const head = new THREE.Group();
     head.position.set(0, 0.42, 1.55);
     body.add(head);
@@ -241,7 +240,6 @@ export class KirraHunter extends RobloxCharacter {
     for (const s of [-1, 1]) {
       const e = box(head, eye, 0.22, 0.08, 0.05, s * 0.22, 0.1, 0.36);
       e.rotation.z = s * 0.35;
-      box(head, fang, 0.07, 0.2, 0.07, s * 0.15, -0.34, 0.78);
       addSpike(head, new THREE.Vector3(s * 0.28, 0.3, -0.1), new THREE.Vector3(s * 0.35, 0.8, -0.8), 0.45, 0.15);
     }
 
