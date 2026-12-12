@@ -168,7 +168,7 @@ export class KirraHunter extends RobloxCharacter {
 
   // ---------- NUE: yêu thú đêm dạng khối, đen tuyền ----------
   // Thân thú chắc, chân hổ to có vuốt, đuôi là con rắn (đầu rắn ở cuối), vòng gai lăng trụ tam giác xoè quanh cổ.
-  // Toàn thân đen; chỉ mắt (+ mắt rắn) sáng ngọc lục bảo, vòng cổ mảnh màu phe. Dựng ở cỡ gốc rồi phóng NUE_SCALE.
+  // Toàn thân đen; chỉ mắt (+ mắt rắn) sáng ngọc lục bảo. Dựng ở cỡ gốc rồi phóng NUE_SCALE.
   buildNue() {
     const g = new THREE.Group();
     const rig = new THREE.Group();
