@@ -35,8 +35,8 @@ const EMERALD_HOT = 0xa8ffd6;
 const NUE_BLACK = 0x0b0b10;
 const NUE_SHEEN = 0x1c1c28;
 const NUE_SPIKE = 0x14141c;
-const NUE_SCALE = 1.6;   // lưng ngang ngực Kirra (bản báo cũ chỉ tới hông)
-const NUE_SIDE = 2.8;    // đứng cách Kirra sang phải
+const NUE_SCALE = 2.0;   // thần thú: thân to cỡ Kirra, vòng gai cao tới đầu Kirra (1.6 -> 2.0, người dùng 12/12)
+const NUE_SIDE = 4.2;    // đứng cách Kirra sang phải (gai vai xoè rộng)
 const UP = new THREE.Vector3(0, 1, 0);
 
 const ringGeo = new THREE.RingGeometry(0.9, 1, 48);
@@ -194,57 +194,68 @@ export class KirraHunter extends RobloxCharacter {
       return m;
     };
 
+    // Thân thần thú: vạm vỡ, ngực / vai u to (12/12 người dùng: thân to cỡ Kirra)
     const body = new THREE.Group();
-    body.position.y = 1.05;
+    body.position.y = 1.15;
     rig.add(body);
-    box(body, fur, 1.0, 0.8, 1.9, 0, 0, -0.1);            // thân
-    box(body, sheen, 0.7, 0.1, 1.5, 0, 0.42, -0.15);      // sống lưng bóng
-    box(body, fur, 1.15, 0.95, 0.8, 0, 0.1, 0.7);         // ngực / vai u
-    box(body, collar, 1.2, 0.14, 0.2, 0, 0.12, 1.02);     // vòng cổ mảnh màu phe
-    // Vòng gai quanh cổ: 11 gai xoè ra ngoài và ngả về sau, gai trên đỉnh dài nhất (bỏ phía dưới cằm)
+    box(body, fur, 1.3, 1.05, 2.0, 0, 0, -0.1);           // thân
+    box(body, sheen, 0.9, 0.1, 1.6, 0, 0.55, -0.15);      // sống lưng bóng
+    box(body, fur, 1.5, 1.2, 0.95, 0, 0.12, 0.75);        // ngực / vai u
+    box(body, collar, 1.56, 0.16, 0.22, 0, 0.1, 1.15);    // vòng cổ mảnh màu phe
+    // Vòng gai quanh cổ, 2 lớp (~3 lần bản đầu): lớp ngoài 18 gai dài, lớp trong 14 gai so le;
+    // xoè ra ngoài, ngả về sau, gai trên đỉnh dài nhất (bỏ phía dưới cằm)
     const mane = new THREE.Group();
-    mane.position.set(0, 0.15, 1.0);
+    mane.position.set(0, 0.2, 1.15);
     body.add(mane);
-    for (let i = 0; i < 11; i++) {
-      const a = -1.95 + (i / 10) * 3.9;                   // -112° .. +112° tính từ đỉnh
-      const out = new THREE.Vector3(Math.sin(a), Math.cos(a), 0);
-      const len = 0.62 + 0.38 * Math.cos(a / 2) ** 2;
-      addSpike(mane, out.clone().multiplyScalar(0.45), out.clone().add(new THREE.Vector3(0, 0, -0.55)), len, 0.13);
+    const ring = (n, from, to, base, z, lenMin, lenMax, r) => {
+      for (let i = 0; i < n; i++) {
+        const a = from + (i / (n - 1)) * (to - from);
+        const out = new THREE.Vector3(Math.sin(a), Math.cos(a), 0);
+        const len = lenMin + (lenMax - lenMin) * Math.cos(a / 2) ** 2;
+        addSpike(mane, out.clone().multiplyScalar(base).setZ(z), out.clone().add(new THREE.Vector3(0, 0, -0.55)), len, r);
+      }
+    };
+    ring(18, -2.2, 2.2, 0.6, 0, 0.85, 1.45, 0.22);
+    ring(14, -2.0, 2.0, 0.45, -0.3, 0.7, 1.05, 0.2);
+    // 7 gai dọc sống lưng, nhỏ dần về đuôi
+    for (let i = 0; i < 7; i++) {
+      addSpike(body, new THREE.Vector3(0, 0.56, 0.35 - i * 0.22), new THREE.Vector3(0, 1, -0.5), 0.62 - i * 0.05, 0.17);
     }
-    // 3 gai nhỏ dọc sống lưng
-    for (const [z, len] of [[-0.25, 0.42], [-0.7, 0.34], [-1.1, 0.26]]) {
-      addSpike(body, new THREE.Vector3(0, 0.44, z), new THREE.Vector3(0, 1, -0.45), len, 0.1);
+    // Gai vai 2 bên
+    for (const s of [-1, 1]) {
+      addSpike(body, new THREE.Vector3(s * 0.7, 0.45, 0.75), new THREE.Vector3(s, 0.9, -0.5), 0.6, 0.18);
     }
 
     // Đầu thú: sọ, mõm dài, hàm, mắt xếch sáng, nanh, tai nhọn cụp sau
     const head = new THREE.Group();
-    head.position.set(0, 0.35, 1.38);
+    head.position.set(0, 0.42, 1.55);
     body.add(head);
-    box(head, fur, 0.7, 0.58, 0.62, 0, 0, 0);
-    box(head, sheen, 0.46, 0.3, 0.55, 0, -0.1, 0.5);
-    const jaw = box(head, fur, 0.4, 0.12, 0.45, 0, -0.3, 0.42);
+    box(head, fur, 0.8, 0.66, 0.7, 0, 0, 0);
+    box(head, sheen, 0.54, 0.34, 0.6, 0, -0.12, 0.55);
+    const jaw = box(head, fur, 0.46, 0.14, 0.5, 0, -0.34, 0.46);
     for (const s of [-1, 1]) {
-      const e = box(head, eye, 0.2, 0.07, 0.05, s * 0.2, 0.08, 0.32);
+      const e = box(head, eye, 0.22, 0.08, 0.05, s * 0.22, 0.1, 0.36);
       e.rotation.z = s * 0.35;
-      box(head, fang, 0.06, 0.18, 0.06, s * 0.13, -0.3, 0.7);
-      addSpike(head, new THREE.Vector3(s * 0.24, 0.26, -0.1), new THREE.Vector3(s * 0.35, 0.8, -0.8), 0.38, 0.11);
+      box(head, fang, 0.07, 0.2, 0.07, s * 0.15, -0.34, 0.78);
+      addSpike(head, new THREE.Vector3(s * 0.28, 0.3, -0.1), new THREE.Vector3(s * 0.35, 0.8, -0.8), 0.45, 0.15);
     }
 
-    // Chân hổ: đùi to, cẳng, bàn chân bè
+    // Chân hổ to: đùi lực lưỡng, cẳng dày, bàn chân bè có 3 vuốt
     const legs = [];
-    for (const [x, z] of [[-0.38, 0.72], [0.38, 0.72], [-0.38, -0.8], [0.38, -0.8]]) {
+    for (const [x, z] of [[-0.52, 0.78], [0.52, 0.78], [-0.52, -0.82], [0.52, -0.82]]) {
       const hip = new THREE.Group();
-      hip.position.set(x, 0.95, z);
+      hip.position.set(x, 1.0, z);
       rig.add(hip);
-      box(hip, fur, 0.36, 0.55, 0.42, 0, -0.22, 0);
-      box(hip, fur, 0.3, 0.45, 0.34, 0, -0.65, 0.02);
-      box(hip, sheen, 0.44, 0.16, 0.52, 0, -0.88, 0.08);
+      box(hip, fur, 0.6, 0.62, 0.66, 0, -0.22, 0);
+      box(hip, fur, 0.5, 0.5, 0.54, 0, -0.68, 0.03);
+      box(hip, sheen, 0.68, 0.2, 0.78, 0, -0.9, 0.1);
+      for (const cx of [-0.22, 0, 0.22]) addSpike(hip, new THREE.Vector3(cx, -0.92, 0.46), new THREE.Vector3(0, -0.3, 1), 0.22, 0.07);
       legs.push(hip);
     }
 
     // Đuôi rắn: 7 đốt nhỏ dần, cong lên; đốt cuối là đầu rắn (mắt + lưỡi chẻ ngọc lục bảo)
     const tail = new THREE.Group();
-    tail.position.set(0, 0.2, -1.05);
+    tail.position.set(0, 0.25, -1.1);
     body.add(tail);
     let seg = tail;
     const tailSegs = [];
@@ -253,7 +264,7 @@ export class KirraHunter extends RobloxCharacter {
       piece.position.z = i === 0 ? 0 : -0.34;
       piece.rotation.x = 0.2;
       seg.add(piece);
-      const w = 0.26 - i * 0.017;
+      const w = 0.34 - i * 0.022;
       box(piece, i % 2 ? sheen : fur, w, w, 0.38, 0, 0, -0.17);
       tailSegs.push(piece);
       seg = piece;
@@ -262,7 +273,7 @@ export class KirraHunter extends RobloxCharacter {
     snake.position.z = -0.4;
     snake.rotation.x = -0.9; // đầu rắn ngóc lên, nhìn về phía trước
     seg.add(snake);
-    box(snake, sheen, 0.26, 0.18, 0.36, 0, 0, -0.16);
+    box(snake, sheen, 0.32, 0.22, 0.42, 0, 0, -0.18);
     for (const s of [-1, 1]) box(snake, eye, 0.05, 0.05, 0.05, s * 0.1, 0.07, -0.24);
     const tongue = box(snake, eye, 0.03, 0.02, 0.2, 0, -0.04, -0.42);
     tailSegs.push(snake);
