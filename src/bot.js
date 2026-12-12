@@ -1037,9 +1037,9 @@ export class BotController {
   }
 
   // ---------- KIRRA ----------
-  // Áp sát giữ ~4-5m quất roi. Z: thả Sable vồ đón đầu (ghìm chân), đối thủ chạy khỏi tầm roi thì Xích Kéo đuổi theo.
+  // Áp sát giữ ~4-5m quất roi. Z: thả Nue vồ đón đầu (ghìm chân), đối thủ chạy khỏi tầm roi thì Xích Kéo đuổi theo.
   // X: ưu tiên lúc đối thủ sắp bật / đang dựa vào buff, hoặc khi đã có dấu. C: mở vòng săn khi đứng gần và còn Z / X
-  // để dồn dấu cho tiếng gầm.
+  // để dồn dấu (dấu x2); cú vồ cuối hướng về tướng địch gần nhất nên chỉ cần bám theo đối thủ.
   fightHunter(opp, dist, vfx) {
     const c = this.champ;
     const cfg = this.cfg;
@@ -1055,7 +1055,7 @@ export class BotController {
       if (c.isRecast('Z')) {
         // Xích Kéo: đối thủ lùi ra khỏi tầm quất thoải mái thì kéo mình tới (cắt đường chạy)
         if (dist > 3.5 && this.willCast(cfg.comboChance + 0.3)) cast = this.cast('Z', opp.position.clone(), vfx);
-      } else if (c.canCast('C') && dist <= K.C.radius * 0.75 && (c.canCast('Z') || c.canCast('X') || dist > K.M1.range) && opp.health.ratio > 0.2) {
+      } else if (c.canCast('C') && dist <= 10 && (c.canCast('Z') || c.canCast('X') || dist > K.M1.range) && opp.health.ratio > 0.2) {
         if (this.willCast()) cast = this.cast('C', c.position.clone(), vfx);
       } else if (c.canCast('X') && dist <= K.X.length * 0.85 && (opp.isUnstoppable || opp.isUndying || marks >= 1 || opp.health.ratio < 0.4 || c.hunt)) {
         if (this.willCast(cfg.comboChance + 0.2)) cast = this.cast('X', opp.position.clone(), vfx);

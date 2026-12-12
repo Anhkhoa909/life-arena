@@ -224,7 +224,7 @@ function visuals(c) {
     form: c.form ?? null,
     submerged: !!c.isSubmerged, spin: !!c.xDash || (c.spinTimer || 0) > 0, dragon: !!c.isDragon,
     waves: c.waves?.length || 0, wards: c.wards?.length || 0, hymns: c.hymns?.length || 0,
-    sable: c.sable?.state ?? null, hunt: !!c.hunt
+    nue: c.nue?.state ?? null, hunt: !!c.hunt
   };
 }
 // Chiêu -> dấu hiệu phải thấy trên con rối phía khách (v: lúc sau, b: ngay trước khi tung)
@@ -249,8 +249,8 @@ const EXPECT = {
   axolotl: { Z: v => v.submerged, X: v => v.spin, C: v => v.dragon },
   // Campa: sóng âm, chuông vàng úp xuống, vùng thánh ca
   bell: { Z: v => v.waves > 0, X: v => v.wards > 0, C: v => v.hymns > 0 },
-  // Kirra: Sable lao ra, roi quạt (hiệu ứng), vòng săn
-  hunter: { Z: v => v.sable === 'lunge' || v.sable === 'bite', X: (v, b) => v.effects > b.effects, C: v => v.hunt }
+  // Kirra: Nue lao ra, roi quạt (hiệu ứng), vòng săn
+  hunter: { Z: v => v.nue === 'lunge' || v.nue === 'bite', X: (v, b) => v.effects > b.effects, C: v => v.hunt }
 };
 // Bước từng khung hình, đạt nếu thấy dấu hiệu ở bất kỳ khung nào trong `frames` khung
 function seen(L, c, test, before, frames = 12) {

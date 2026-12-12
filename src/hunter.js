@@ -4,17 +4,19 @@ import { HUNTER_SKILLS, HUNTER_STATS, CHAMPION, TOWER } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
 import { box, stdMat, addFace, addBoots } from './modelParts.js';
+import { shapeHazard } from './hazards.js';
 
 // ========================================================
 // TƯỚNG 13: KIRRA · LIỆP QUỶ SƯ (quà thắng trận cuối Đại Tiệc Thiên Tài, 11/12/2026)
-// Đấu sĩ săn đuổi: roi xích ngọc lục bảo + báo đen SABLE luôn chạy cạnh (khác Fera: thú chỉ hiện lúc tung chiêu).
+// Đấu sĩ săn đuổi: roi xích ngọc lục bảo + yêu thú đêm NUE luôn chạy cạnh (khác Fera: thú chỉ hiện lúc tung chiêu).
 //  Đánh thường - Roi Xích   : quất tầm trung, trúng kẻ địch đầu tiên trên đường roi
-//  Nội tại Dấu Săn          : đòn trúng tướng địch để dấu; đủ 3 dấu thì Sable tự vồ (sát thương + chậm).
+//  Nội tại Dấu Săn          : đòn trúng tướng địch để dấu; đủ 3 dấu thì Nue tự vồ (sát thương + chậm).
 //                             Kẻ mang dấu bị lộ vị trí, kể cả trong bụi
-//  Z - Vồ Mồi               : Sable lao theo hướng ngắm, trúng thì ghìm chân; bấm lại: Xích Kéo - Kirra quăng roi kéo mình tới
+//  Z - Vồ Mồi               : Nue lao theo hướng ngắm, trúng thì ghìm chân; bấm lại: Xích Kéo - Kirra quăng roi kéo mình tới
 //  X - Giật Mặt Nạ          : quất roi hình quạt; kẻ trúng không nhận được hiệu ứng có lợi mới (character.applyMaskBreak)
-//  C - Cuộc Săn Đêm         : vòng săn: địch bị lộ, Kirra nhanh hơn, đòn để 2 dấu (dồn lại); hết giờ Sable gầm choáng + vồ
-// Sable không phải đơn vị riêng (không bị chọn làm mục tiêu): chỉ là hình + vị trí để vẽ chiêu.
+//  C - Cuộc Săn Đêm         : vòng săn: địch bị lộ, Kirra nhanh hơn, Nue to ra, đòn để 2 dấu (vồ nhanh gấp đôi);
+//                             hết giờ Nue vồ cả vùng hình loa trước mặt: sát thương cố định + trói chân (không cần dấu)
+// Nue không phải đơn vị riêng (không bị chọn làm mục tiêu): chỉ là hình + vị trí để vẽ chiêu.
 // Máy khách chơi qua mạng (isPuppet) chỉ vẽ: không gây sát thương / khống chế / dấu; dấu & lượt vồ theo netExt.
 // Hiệu ứng KHÔNG gắn đèn (thêm/bớt đèn làm Three.js biên dịch lại shader -> khựng hình).
 // ========================================================
@@ -29,14 +31,21 @@ const HUNTER_PALETTES = {
 
 const EMERALD = 0x2fd68a;
 const EMERALD_HOT = 0xa8ffd6;
-const SABLE_FUR = 0x15151c;
-const SABLE_SHEEN = 0x2a2a3a;
+// Nue: đen tuyền như bóng đêm (chỉ khác độ bóng để vẫn tách được hình khối)
+const NUE_BLACK = 0x0b0b10;
+const NUE_SHEEN = 0x1c1c28;
+const NUE_SPIKE = 0x14141c;
+const NUE_SCALE = 1.6;   // lưng ngang ngực Kirra (bản báo cũ chỉ tới hông)
+const NUE_SIDE = 2.8;    // đứng cách Kirra sang phải
+const UP = new THREE.Vector3(0, 1, 0);
 
 const ringGeo = new THREE.RingGeometry(0.9, 1, 48);
 const circleGeo = new THREE.CircleGeometry(1, 48);
 const linkGeo = new THREE.BoxGeometry(0.16, 0.16, 0.34);
 const shardGeo = new THREE.OctahedronGeometry(1, 0);
-const SHARED = new Set([ringGeo, circleGeo, linkGeo, shardGeo]);
+const spikeGeo = new THREE.ConeGeometry(1, 1, 3);
+const thinRingGeo = new THREE.RingGeometry(0.97, 1, 96); // viền vòng săn (vòng to, viền mảnh)
+const SHARED = new Set([ringGeo, circleGeo, linkGeo, shardGeo, spikeGeo, thinRingGeo]);
 
 function glowMat(color, opacity) {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
@@ -51,6 +60,14 @@ function disposeTree(obj) {
     if (o.material) mats.add(o.material);
   });
   for (const m of mats) m.dispose();
+}
+// Vùng vồ cuối của C: hình thang trên mặt đất, hẹp ở Kirra, toả rộng ra xa (trục +Z cục bộ sau flatMesh)
+function leapConeGeo() {
+  const c = HUNTER_SKILLS.C;
+  const n = c.leapWidthNear / 2, f = c.leapWidthFar / 2, L = c.leapLength;
+  const s = new THREE.Shape();
+  s.moveTo(-n, 0); s.lineTo(n, 0); s.lineTo(f, -L); s.lineTo(-f, -L); s.closePath();
+  return new THREE.ShapeGeometry(s);
 }
 function flatMesh(geo, mat, y = 0.06) {
   const m = new THREE.Mesh(geo, mat);
@@ -75,10 +92,10 @@ export class KirraHunter extends RobloxCharacter {
     this.zRecast = null;      // { target, timer }: được Xích Kéo
     this.pull = null;         // { target, timer }: đang bị roi kéo tới mục tiêu
     this.hunt = null;         // { center, timer, group, ... }: vòng Cuộc Săn Đêm
-    this.pounceQueue = [];    // { target, damage } chờ Sable vồ
-    this.pounceCount = 0;     // số lần Sable đã vồ (máy khách so để vẽ cú vồ)
+    this.pounceQueue = [];    // { target, damage } chờ Nue vồ
+    this.pounceCount = 0;     // số lần Nue đã vồ (máy khách so để vẽ cú vồ)
     this.effects = [];
-    this.buildSable();
+    this.buildNue();
   }
 
   // ---------- MÔ HÌNH KIRRA: tóc đen buộc đuôi ngựa cao, áo da săn, vai lông thú, mặt nạ quỷ đeo hông, roi xích ----------
@@ -149,66 +166,115 @@ export class KirraHunter extends RobloxCharacter {
     this.torso.add(this.coil);
   }
 
-  // ---------- SABLE: báo đen dạng khối, mắt ngọc lục bảo, vòng cổ màu phe ----------
-  buildSable() {
+  // ---------- NUE: yêu thú đêm dạng khối, đen tuyền ----------
+  // Thân thú chắc, chân hổ to có vuốt, đuôi là con rắn (đầu rắn ở cuối), vòng gai lăng trụ tam giác xoè quanh cổ.
+  // Toàn thân đen; chỉ mắt (+ mắt rắn) sáng ngọc lục bảo, vòng cổ mảnh màu phe. Dựng ở cỡ gốc rồi phóng NUE_SCALE.
+  buildNue() {
     const g = new THREE.Group();
-    const fur = stdMat(this, SABLE_FUR, { roughness: 0.6 });
-    const sheen = stdMat(this, SABLE_SHEEN, { roughness: 0.4, metalness: 0.2 });
+    const rig = new THREE.Group();
+    rig.scale.setScalar(NUE_SCALE);
+    g.add(rig);
+    const fur = stdMat(this, NUE_BLACK, { roughness: 0.7 });
+    const sheen = stdMat(this, NUE_SHEEN, { roughness: 0.35, metalness: 0.35 });
+    // Gai: đen bóng kim loại; ánh ngọc (emissive) bật lên trong Cuộc Săn Đêm
+    const spike = stdMat(this, NUE_SPIKE, { roughness: 0.25, metalness: 0.6, emissive: EMERALD, emissiveIntensity: 0 });
     const collar = stdMat(this, this.palette.accent, { emissive: this.palette.accentEmissive, roughness: 0.4 });
     const eye = new THREE.MeshBasicMaterial({ color: EMERALD_HOT });
-    const fang = stdMat(this, 0xf4f0e6, { roughness: 0.4 });
+    const fang = stdMat(this, 0xd8d2c4, { roughness: 0.4 });
     this.materials.push(eye);
 
+    // Gai hình chóp tam giác (ConeGeometry 3 cạnh): đặt từ điểm gốc base, hướng dir, dài len, dày r
+    const addSpike = (parent, base, dir, len, r) => {
+      const m = new THREE.Mesh(spikeGeo, spike);
+      const d = dir.clone().normalize();
+      m.quaternion.setFromUnitVectors(UP, d);
+      m.scale.set(r, len, r);
+      m.position.copy(base).addScaledVector(d, len / 2);
+      parent.add(m);
+      return m;
+    };
+
     const body = new THREE.Group();
-    body.position.y = 1.15;
-    g.add(body);
-    box(body, fur, 0.85, 0.75, 2.1, 0, 0, -0.05);
-    box(body, sheen, 0.6, 0.12, 1.7, 0, 0.42, -0.05);     // lưng bóng
-    box(body, fur, 0.95, 0.85, 0.75, 0, 0.08, 0.75);       // ngực / vai
-    box(body, collar, 1.0, 0.18, 0.3, 0, 0.28, 1.05);      // vòng cổ
-    const head = new THREE.Group();
-    head.position.set(0, 0.42, 1.35);
-    body.add(head);
-    box(head, fur, 0.72, 0.6, 0.66, 0, 0, 0);
-    box(head, sheen, 0.42, 0.3, 0.42, 0, -0.12, 0.45);     // mõm ngắn
-    const jaw = box(head, fur, 0.38, 0.12, 0.36, 0, -0.32, 0.38);
-    for (const s of [-1, 1]) {
-      box(head, fur, 0.16, 0.24, 0.12, s * 0.24, 0.4, -0.08); // tai tròn nhỏ
-      box(head, eye, 0.14, 0.08, 0.05, s * 0.19, 0.08, 0.34);
-      box(head, fang, 0.05, 0.12, 0.05, s * 0.1, -0.28, 0.6);
+    body.position.y = 1.05;
+    rig.add(body);
+    box(body, fur, 1.0, 0.8, 1.9, 0, 0, -0.1);            // thân
+    box(body, sheen, 0.7, 0.1, 1.5, 0, 0.42, -0.15);      // sống lưng bóng
+    box(body, fur, 1.15, 0.95, 0.8, 0, 0.1, 0.7);         // ngực / vai u
+    box(body, collar, 1.2, 0.14, 0.2, 0, 0.12, 1.02);     // vòng cổ mảnh màu phe
+    // Vòng gai quanh cổ: 11 gai xoè ra ngoài và ngả về sau, gai trên đỉnh dài nhất (bỏ phía dưới cằm)
+    const mane = new THREE.Group();
+    mane.position.set(0, 0.15, 1.0);
+    body.add(mane);
+    for (let i = 0; i < 11; i++) {
+      const a = -1.95 + (i / 10) * 3.9;                   // -112° .. +112° tính từ đỉnh
+      const out = new THREE.Vector3(Math.sin(a), Math.cos(a), 0);
+      const len = 0.62 + 0.38 * Math.cos(a / 2) ** 2;
+      addSpike(mane, out.clone().multiplyScalar(0.45), out.clone().add(new THREE.Vector3(0, 0, -0.55)), len, 0.13);
     }
+    // 3 gai nhỏ dọc sống lưng
+    for (const [z, len] of [[-0.25, 0.42], [-0.7, 0.34], [-1.1, 0.26]]) {
+      addSpike(body, new THREE.Vector3(0, 0.44, z), new THREE.Vector3(0, 1, -0.45), len, 0.1);
+    }
+
+    // Đầu thú: sọ, mõm dài, hàm, mắt xếch sáng, nanh, tai nhọn cụp sau
+    const head = new THREE.Group();
+    head.position.set(0, 0.35, 1.38);
+    body.add(head);
+    box(head, fur, 0.7, 0.58, 0.62, 0, 0, 0);
+    box(head, sheen, 0.46, 0.3, 0.55, 0, -0.1, 0.5);
+    const jaw = box(head, fur, 0.4, 0.12, 0.45, 0, -0.3, 0.42);
+    for (const s of [-1, 1]) {
+      const e = box(head, eye, 0.2, 0.07, 0.05, s * 0.2, 0.08, 0.32);
+      e.rotation.z = s * 0.35;
+      box(head, fang, 0.06, 0.18, 0.06, s * 0.13, -0.3, 0.7);
+      addSpike(head, new THREE.Vector3(s * 0.24, 0.26, -0.1), new THREE.Vector3(s * 0.35, 0.8, -0.8), 0.38, 0.11);
+    }
+
+    // Chân hổ: đùi to, cẳng, bàn chân bè
     const legs = [];
-    for (const [x, z] of [[-0.3, 0.75], [0.3, 0.75], [-0.3, -0.85], [0.3, -0.85]]) {
+    for (const [x, z] of [[-0.38, 0.72], [0.38, 0.72], [-0.38, -0.8], [0.38, -0.8]]) {
       const hip = new THREE.Group();
       hip.position.set(x, 0.95, z);
-      g.add(hip);
-      box(hip, fur, 0.26, 0.95, 0.3, 0, -0.45, 0);
-      box(hip, sheen, 0.3, 0.12, 0.38, 0, -0.9, 0.06);
+      rig.add(hip);
+      box(hip, fur, 0.36, 0.55, 0.42, 0, -0.22, 0);
+      box(hip, fur, 0.3, 0.45, 0.34, 0, -0.65, 0.02);
+      box(hip, sheen, 0.44, 0.16, 0.52, 0, -0.88, 0.08);
       legs.push(hip);
     }
-    // Đuôi dài cong lên, 4 đốt
+
+    // Đuôi rắn: 7 đốt nhỏ dần, cong lên; đốt cuối là đầu rắn (mắt + lưỡi chẻ ngọc lục bảo)
     const tail = new THREE.Group();
-    tail.position.set(0, 0.2, -1.15);
+    tail.position.set(0, 0.2, -1.05);
     body.add(tail);
     let seg = tail;
     const tailSegs = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 7; i++) {
       const piece = new THREE.Group();
-      piece.position.z = i === 0 ? 0 : -0.42;
-      piece.rotation.x = 0.3;
+      piece.position.z = i === 0 ? 0 : -0.34;
+      piece.rotation.x = 0.2;
       seg.add(piece);
-      box(piece, fur, 0.16, 0.16, 0.46, 0, 0, -0.2);
+      const w = 0.26 - i * 0.017;
+      box(piece, i % 2 ? sheen : fur, w, w, 0.38, 0, 0, -0.17);
       tailSegs.push(piece);
       seg = piece;
     }
+    const snake = new THREE.Group();
+    snake.position.z = -0.4;
+    snake.rotation.x = -0.9; // đầu rắn ngóc lên, nhìn về phía trước
+    seg.add(snake);
+    box(snake, sheen, 0.26, 0.18, 0.36, 0, 0, -0.16);
+    for (const s of [-1, 1]) box(snake, eye, 0.05, 0.05, 0.05, s * 0.1, 0.07, -0.24);
+    const tongue = box(snake, eye, 0.03, 0.02, 0.2, 0, -0.04, -0.42);
+    tailSegs.push(snake);
+
     this.scene.add(g);
     const side = this.sideVec();
-    g.position.copy(this.position).addScaledVector(side, 1.7);
-    this.sable = {
-      group: g, body, head, jaw, legs, tailSegs,
+    g.position.copy(this.position).addScaledVector(side, NUE_SIDE);
+    this.nue = {
+      group: g, rig, body, head, jaw, legs, tailSegs, tongue, spikeMat: spike,
       state: 'follow', pos: g.position.clone(), vel: new THREE.Vector3(),
       phase: 0, t: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), target: null, dir: new THREE.Vector3(),
-      traveled: 0, roar: 0, bite: 0, hit: null
+      traveled: 0, roar: 0, bite: 0, hit: null, grow: 0
     };
   }
 
@@ -314,14 +380,14 @@ export class KirraHunter extends RobloxCharacter {
 
   respawn() {
     super.respawn();
-    const s = this.sable;
+    const s = this.nue;
     s.state = 'follow';
     s.target = null;
-    s.pos.copy(this.position).addScaledVector(this.sideVec(), 1.7);
+    s.pos.copy(this.position).addScaledVector(this.sideVec(), NUE_SIDE);
   }
 
   // ---------- NỘI TẠI: DẤU SĂN ----------
-  // Để n dấu lên tướng địch u. Đang Cuộc Săn Đêm: dồn tới huntMaxMarks, không tự vồ (chờ tiếng gầm).
+  // Để n dấu lên tướng địch u (đang Cuộc Săn Đêm: mỗi đòn để marksPerHit dấu). Đủ marksToPounce: Nue tự vồ.
   addMarks(u, n = 1) {
     if (this.isPuppet || !u || !u.isChampion || u.isDead || u.team === this.team) return;
     const P = K.PASSIVE;
@@ -330,8 +396,7 @@ export class KirraHunter extends RobloxCharacter {
     m.n += this.hunt ? n * K.C.marksPerHit : n;
     m.timer = P.markDuration;
     this.marks.set(u, m);
-    if (this.hunt) m.n = Math.min(m.n, K.C.huntMaxMarks);
-    else if (m.n >= P.marksToPounce) this.queuePounce(u, P.pounceDamage, false);
+    if (m.n >= P.marksToPounce) this.queuePounce(u, P.pounceDamage, false);
   }
 
   queuePounce(u, damage, stun) {
@@ -354,7 +419,7 @@ export class KirraHunter extends RobloxCharacter {
       if (!fx) {
         const group = new THREE.Group();
         const shards = [];
-        for (let i = 0; i < K.C.huntMaxMarks; i++) {
+        for (let i = 0; i < K.PASSIVE.marksToPounce + 1; i++) {
           const s = new THREE.Mesh(shardGeo, solidMat(EMERALD, 0.95));
           s.scale.set(0.16, 0.3, 0.16);
           group.add(s);
@@ -504,7 +569,7 @@ export class KirraHunter extends RobloxCharacter {
     const dir = this.forwardTo(aim);
     this.faceTowards(this.position.clone().add(dir));
     this.castPoseTimer = 0.15;
-    const s = this.sable;
+    const s = this.nue;
     s.state = 'lunge';
     s.dir.copy(dir);
     s.pos.copy(this.position).addScaledVector(dir, 0.8).setY(0);
@@ -518,9 +583,9 @@ export class KirraHunter extends RobloxCharacter {
     return true;
   }
 
-  // Sable đang lao: trúng kẻ địch đầu tiên thì cắn + ghìm chân
+  // Nue đang lao: trúng kẻ địch đầu tiên thì cắn + ghìm chân
   updateLunge(dt, vfx) {
-    const s = this.sable;
+    const s = this.nue;
     const step = K.Z.speed * dt;
     s.pos.addScaledVector(s.dir, step);
     s.traveled += step;
@@ -693,7 +758,7 @@ export class KirraHunter extends RobloxCharacter {
     group.position.copy(center);
     const floor = flatMesh(circleGeo, solidMat(0x06140e, 0), 0.04);
     floor.scale.setScalar(cfg.radius);
-    const edge = flatMesh(ringGeo, glowMat(EMERALD, 0), 0.08);
+    const edge = flatMesh(thinRingGeo, glowMat(EMERALD, 0), 0.08);
     edge.scale.setScalar(cfg.radius);
     // 12 vuốt cào quanh mép vòng
     const claws = new THREE.Group();
@@ -740,38 +805,119 @@ export class KirraHunter extends RobloxCharacter {
       h.moteCd = 0.07;
       const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * cfg.radius;
       this.spawnMote(new THREE.Vector3(h.center.x + Math.sin(a) * r, 0.3, h.center.z + Math.cos(a) * r), EMERALD, 0.1, 0.8, new THREE.Vector3(0, 2.5, 0));
+      // Khói đen bốc quanh Nue (Nue hiện ra trong mây đen lúc nửa đêm)
+      const s = this.nue;
+      this.spawnMote(new THREE.Vector3(s.pos.x + (Math.random() - 0.5) * 3, 0.6 + Math.random() * 2, s.pos.z + (Math.random() - 0.5) * 3), 0x050508, 0.45, 0.9, new THREE.Vector3(0, 1.6, 0));
+    }
+    // Báo trước cú vồ cuối: leapWarn giây cuối hiện vùng hình loa, CHỐT vị trí + hướng lúc bắt đầu báo
+    // (như tia của Solva: chạy ngang ra khỏi vùng là né được)
+    const left = cfg.duration - h.timer;
+    if (left <= cfg.leapWarn && !this.isDead) {
+      if (!h.tele) {
+        h.leapAim = this.leapDir(h);
+        h.leapOrigin = this.position.clone().setY(0);
+        h.tele = new THREE.Group();
+        h.teleFill = flatMesh(leapConeGeo(), glowMat(EMERALD, 0), 0.07);
+        h.tele.add(h.teleFill);
+        h.tele.position.copy(h.leapOrigin);
+        h.tele.rotation.y = Math.atan2(h.leapAim.x, h.leapAim.z);
+        this.scene.add(h.tele);
+      }
+      h.teleFill.material.opacity = 0.15 + 0.3 * (1 - left / cfg.leapWarn);
     }
     if (h.timer >= cfg.duration) this.endHunt(true);
   }
 
-  // Hết vòng săn: roar = Sable gầm (choáng + vồ kẻ mang >= 3 dấu trong vòng). Kẻ ngoài vòng đủ dấu: vồ thường.
+  // Hướng cú vồ cuối: tướng địch gần nhất trong tầm vồ mà Kirra thấy được; không có thì hướng đang nhìn
+  leapDir(h) {
+    const cfg = K.C;
+    let best = null, bestD = cfg.leapLength + 2;
+    for (const u of this.foes(h.targets)) {
+      if (!u.isChampion || (this.world && !this.world.canSee(this.team, u))) continue;
+      const d = horizontalDistance(this.position, u.position);
+      if (d < bestD) { bestD = d; best = u; }
+    }
+    if (best) h.leapTarget = best;
+    else if (h.leapTarget && (h.leapTarget.isDead || horizontalDistance(this.position, h.leapTarget.position) > bestD)) h.leapTarget = null;
+    return h.leapTarget ? this.forwardTo(h.leapTarget.position) : this.forwardVec();
+  }
+
+  // Chiêu né được (cho bot): vùng vồ cuối của C khi đã hiện báo trước
+  dodgeHazards() {
+    const list = [];
+    const h = this.hunt;
+    if (h?.leapAim) list.push(shapeHazard(h, (pos, r) => this.inLeap(h.leapOrigin, h.leapAim, pos, r), K.C.duration - h.timer, true));
+    return list;
+  }
+
+  // Vị trí pos (bán kính thân r) có trong vùng vồ hình loa không (giống tia Thiên Vương Phán Quyết của Solva)
+  inLeap(origin, dir, pos, r) {
+    const cfg = K.C;
+    const tx = pos.x - origin.x, tz = pos.z - origin.z;
+    const along = tx * dir.x + tz * dir.z;
+    if (along < -r || along > cfg.leapLength + r) return false;
+    const k = THREE.MathUtils.clamp(along / cfg.leapLength, 0, 1);
+    const half = (cfg.leapWidthNear + (cfg.leapWidthFar - cfg.leapWidthNear) * k) / 2;
+    return Math.abs(tx * dir.z - tz * dir.x) <= half + r;
+  }
+
+  // Hết vòng săn: roar = Nue gầm rồi vồ cả vùng hình loa trước mặt (sát thương cố định + trói chân, không cần dấu)
   endHunt(roar) {
     const h = this.hunt;
     if (!h) return;
     this.hunt = null;
     const cfg = K.C;
     if (roar && !this.isDead) {
-      this.sable.roar = 0.6;
-      this.spawnClaw(h.center.clone(), cfg.radius * 0.6);
-      soundFX.playFierceRoar();
-      for (const [u, m] of [...this.marks]) {
-        if (u.isDead || m.n < K.PASSIVE.marksToPounce) continue;
-        const inside = horizontalDistance(u.position, h.center) <= cfg.radius + (u.hitRadius ?? CHAMPION.hitRadius);
-        if (inside && !this.isPuppet) u.applyStun(cfg.roarStun);
-        this.queuePounce(u, inside ? cfg.roarDamage : K.PASSIVE.pounceDamage, inside);
+      const dir = h.leapAim ?? this.leapDir(h);
+      const origin = h.leapOrigin ?? this.position.clone().setY(0);
+      this.faceTowards(this.position.clone().add(dir));
+      let far = 10;
+      for (const u of this.foes(h.targets)) {
+        if (!this.inLeap(origin, dir, u.position, u.hitRadius ?? CHAMPION.hitRadius)) continue;
+        if (!this.isPuppet) {
+          u.takeDamage(this.dmgTo(u, cfg.leapDamage), 'ult', this);
+          if (!u.isDead) u.applyRoot?.(cfg.leapRoot);
+        }
+        if (u.isChampion) this.spawnRootFx(u, cfg.leapRoot);
+        if (u === h.leapTarget) far = horizontalDistance(origin, u.position);
       }
+      // Nue nhảy vọt theo hướng vồ, vùng loa loé sáng rồi tắt
+      const s = this.nue;
+      s.state = 'leap';
+      s.t = 0;
+      s.from.copy(s.pos);
+      s.to.copy(origin).addScaledVector(dir, Math.min(cfg.leapLength * 0.7, Math.max(4, far)));
+      s.roar = 0.6;
+      this.spawnLeapFlash(origin, dir);
+      soundFX.playFierceRoar();
     }
+    if (h.tele) { this.scene.remove(h.tele); disposeTree(h.tele); }
     this.scene.remove(h.group);
     disposeTree(h.group);
   }
 
-  // ---------- SABLE: đi theo / lao / cắn / vồ / về ----------
-  updateSable(dt, vfx) {
-    const s = this.sable;
+  spawnLeapFlash(origin, dir) {
+    const g = new THREE.Group();
+    const fill = flatMesh(leapConeGeo(), glowMat(EMERALD_HOT, 0.7), 0.08);
+    const dark = flatMesh(leapConeGeo(), solidMat(0x020204, 0.55), 0.06);
+    g.add(dark, fill);
+    g.position.set(origin.x, 0, origin.z);
+    g.rotation.y = Math.atan2(dir.x, dir.z);
+    this.scene.add(g);
+    for (let i = 1; i <= 4; i++) this.spawnClaw(origin.clone().addScaledVector(dir, K.C.leapLength * i / 5), 1.5 + i * 0.5);
+    this.addEffect(0.5, (k) => {
+      fill.material.opacity = 0.7 * (1 - k);
+      dark.material.opacity = 0.55 * (1 - k);
+    }, () => { this.scene.remove(g); disposeTree(g); });
+  }
+
+  // ---------- NUE: đi theo / lao / cắn / vồ / nhảy vồ cuối C / về ----------
+  updateNue(dt, vfx) {
+    const s = this.nue;
     const prev = s.pos.clone();
     if (s.roar > 0) s.roar -= dt;
 
-    // Hàng chờ vồ: Sable đang rảnh thì nhảy tới mục tiêu kế tiếp
+    // Hàng chờ vồ: Nue đang rảnh thì nhảy tới mục tiêu kế tiếp
     if ((s.state === 'follow' || s.state === 'return') && this.pounceQueue.length && !this.isDead) {
       const p = this.pounceQueue.shift();
       if (!p.target.isDead) {
@@ -809,9 +955,24 @@ export class KirraHunter extends RobloxCharacter {
         s.state = 'bite';
         s.bite = 0.2;
       }
+    } else if (s.state === 'leap') {
+      // Cú vồ cuối của C: nhảy vọt cao theo hướng vồ (sát thương đã tính lúc phát động)
+      const T = 0.4;
+      s.t += dt;
+      const k = Math.min(1, s.t / T);
+      s.pos.set(s.from.x + (s.to.x - s.from.x) * k, 0, s.from.z + (s.to.z - s.from.z) * k);
+      s.lift = 4.0 * 4 * k * (1 - k);
+      if (k >= 1) {
+        s.lift = 0;
+        this.spawnClaw(s.pos.clone(), 3.2);
+        soundFX.playHitImpact(true);
+        s.state = 'bite';
+        s.target = null;
+        s.bite = 0.25;
+      }
     } else {
       // follow / return: chạy tới chỗ cạnh Kirra (bên phải, lùi sau một chút)
-      const want = this.position.clone().addScaledVector(this.sideVec(), 1.7).addScaledVector(this.forwardVec(), -0.6).setY(0);
+      const want = this.position.clone().addScaledVector(this.sideVec(), NUE_SIDE).addScaledVector(this.forwardVec(), -0.8).setY(0);
       const d = horizontalDistance(s.pos, want);
       const speed = s.state === 'return' ? 30 : Math.max(this.runSpeed * this.moveSpeedMultiplier * 1.15, d * 4);
       if (d > 0.05) {
@@ -836,11 +997,17 @@ export class KirraHunter extends RobloxCharacter {
     s.phase += dt * Math.min(22, sp * 1.2);
     const run = Math.min(1, sp / 6);
     s.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(s.phase + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.9 * run; });
-    s.body.rotation.x = s.state === 'pounce' || s.state === 'lunge' ? -0.25 : Math.sin(s.phase * 2) * 0.04 * run;
-    s.tailSegs.forEach((t, i) => { t.rotation.y = Math.sin(this.animTime * 3 + i * 0.6) * 0.25; });
-    s.jaw.rotation.x = s.roar > 0 || s.state === 'bite' || s.state === 'pounce' ? 0.6 : 0;
+    const lunging = s.state === 'pounce' || s.state === 'lunge' || s.state === 'leap';
+    s.body.rotation.x = lunging ? -0.25 : Math.sin(s.phase * 2) * 0.04 * run;
+    // Đuôi rắn uốn lượn như sóng, lưỡi chẻ thè ra thụt vào
+    s.tailSegs.forEach((t, i) => { t.rotation.y = Math.sin(this.animTime * 3.2 - i * 0.7) * 0.32; });
+    s.tongue.visible = Math.sin(this.animTime * 7) > 0.3;
+    s.jaw.rotation.x = s.roar > 0 || s.state === 'bite' || lunging ? 0.6 : 0;
     s.head.rotation.x = s.roar > 0 ? -0.5 : 0;
-    const sc = s.roar > 0 ? 1 + 0.08 * Math.sin(this.animTime * 40) : 1;
+    // Cuộc Săn Đêm: Nue to dần thêm C.growth, gai rực ánh ngọc
+    s.grow = THREE.MathUtils.clamp(s.grow + (this.hunt ? dt : -dt) / 0.35, 0, 1);
+    s.spikeMat.emissiveIntensity = 0.9 * s.grow * (0.75 + 0.25 * Math.sin(this.animTime * 8));
+    const sc = (1 + K.C.growth * s.grow) * (s.roar > 0 ? 1 + 0.08 * Math.sin(this.animTime * 40) : 1);
     g.scale.setScalar(sc);
     // Đồng bộ hiện / ẩn theo chủ (bụi cỏ, sương mù chiến trường)
     g.visible = this.group.visible;
@@ -889,12 +1056,8 @@ export class KirraHunter extends RobloxCharacter {
     if (this.zRecast && (this.zRecast.timer -= dt) <= 0) this.zRecast = null;
     if (this.pull) this.updatePull(dt, vfx);
     if (this.hunt) this.updateHunt(dt);
-    if (!this.hunt) {
-      // Hết vòng săn mà vẫn còn kẻ đủ dấu (vd. vòng bị huỷ khi chết): vồ thường
-      for (const [u, m] of [...this.marks]) if (m.n >= K.PASSIVE.marksToPounce && !this.isPuppet) this.queuePounce(u, K.PASSIVE.pounceDamage, false);
-    }
     this.updateMarks(dt);
-    this.updateSable(dt, vfx);
+    this.updateNue(dt, vfx);
     if (this.whipPose > 0) this.whipPose = Math.max(0, this.whipPose - dt);
     if (this.coil) this.coil.visible = !(this.whipPose > 0);
 
@@ -958,7 +1121,7 @@ export class KirraHunter extends RobloxCharacter {
     else this.marks.delete(opp);
     if (ext.zr > 0) this.zRecast = { target: opp, timer: ext.zr };
     else if (this.zRecast?.target === opp) this.zRecast = null;
-    // Chủ phòng vừa cho Sable vồ: máy khách vẽ cú vồ lên đối thủ
+    // Chủ phòng vừa cho Nue vồ: máy khách vẽ cú vồ lên đối thủ
     if (ext.pc > (this.netPounces ?? ext.pc)) this.pounceQueue.push({ target: opp, damage: 0, stun: false });
     this.netPounces = Math.max(this.netPounces ?? 0, ext.pc);
   }

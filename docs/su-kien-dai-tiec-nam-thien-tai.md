@@ -101,18 +101,18 @@ Dựng trên khung của sự kiện Ngục: phòng, nhiệm vụ, thử thách,
   - Danh hiệu **"Khách Quý Đại Tiệc"**.
 
 ### 3b. Tướng mới: KIRRA · Liệp Quỷ Sư
-Đấu sĩ săn đuổi, dùng roi xích ngọc lục bảo, có **báo đen Sable** luôn đi cạnh (khác Fera, thú của Fera chỉ hiện lúc tung chiêu).
+Đấu sĩ săn đuổi, dùng roi xích ngọc lục bảo, có **yêu thú đêm Nue** luôn đi cạnh (khác Fera, thú của Fera chỉ hiện lúc tung chiêu). Nue lấy cảm hứng từ yêu quái Nhật Bản: đen tuyền, vòng gai lăng trụ tam giác xoè quanh cổ, chân hổ, đuôi là một con rắn. (12/12: đổi từ báo đen Sable, to gấp 1,6 lần.)
 
 | | Chiêu | Mô tả | Hồi |
 |---|---|---|---|
-| Nội tại | **Dấu Săn** | Đòn trúng tướng địch để lại 1 dấu. Đủ 3 dấu thì Sable tự vồ (sát thương + làm chậm). Kẻ mang dấu bị lộ vị trí, kể cả trong bụi | — |
+| Nội tại | **Dấu Săn** | Đòn trúng tướng địch để lại 1 dấu. Đủ 3 dấu thì Nue tự vồ (sát thương + làm chậm). Kẻ mang dấu bị lộ vị trí, kể cả trong bụi | — |
 | M1 | **Roi Xích** | Quất roi tầm trung ~7m | — |
-| Z | **Vồ Mồi** | Sable lao theo hướng ngắm, trúng thì ghìm chân 1s. Bấm lại thì Kirra quăng roi kéo mình tới mục tiêu | 4.5s |
+| Z | **Vồ Mồi** | Nue lao theo hướng ngắm, trúng thì ghìm chân 1s. Bấm lại thì Kirra quăng roi kéo mình tới mục tiêu | 4.5s |
 | X | **Giật Mặt Nạ** | Quất roi hình quạt: trong 1.5s kẻ trúng **không nhận được hiệu ứng có lợi mới** (miễn khống chế, bất tử, tăng tốc). Hiệu ứng đang có thì giữ nguyên | 4.5s |
-| C | **Cuộc Săn Đêm** | Vòng săn 12m trong 4s: địch bị lộ, Kirra + Sable nhanh hơn 30%, mỗi đòn để 2 dấu. Hết giờ Sable gầm, choáng 0.75s kẻ mang ≥ 3 dấu | 8s |
+| C | **Cuộc Săn Đêm** | Vòng săn 20.4m (1.7 lần bản đầu) trong 4s: địch bị lộ, Kirra + Nue nhanh hơn 30%, Nue to thêm 25%, mỗi đòn để 2 dấu (Nue vồ dồn dập). Hết giờ Nue vồ cả vùng hình loa 24m trước mặt (báo trước 0.6s, hướng về tướng địch gần nhất): 500 sát thương cố định + trói chân 1s, không cần dấu | 8s |
 
 - Chỉ số: máu 3600 (bản đầu 2800: bot chỉ thắng 6%), năng lượng 450, tốc chạy thường. Gây thêm 15% sát thương lên Noxa (thân xác của Vocalt).
-- Skin Bậc 1 **"Venkai Morra · Nữ Chúa Dạ Tiệc"** cho Kirra (váy lông thú, Sable đeo vương miện, hoạt cảnh giật mặt nạ trên bệ): **ra sau**, ở sự kiện khác hoặc bán riêng.
+- Skin Bậc 1 **"Venkai Morra · Nữ Chúa Dạ Tiệc"** cho Kirra (váy lông thú, Nue đeo vương miện, hoạt cảnh giật mặt nạ trên bệ): **ra sau**, ở sự kiện khác hoặc bán riêng.
 
 ### 3c. Phần kết: Hai Mươi Năm Sau
 Bốn đứa trẻ đã lớn. Người chơi **chọn 1 trong 3 skin Bậc 2** (mở khi xong cả 4 hồi). Skin không chọn sau này bán lại bằng Ruby trong mục Trang phục.
@@ -144,7 +144,7 @@ Bốn đứa trẻ đã lớn. Người chơi **chọn 1 trong 3 skin Bậc 2** 
 | Khung sự kiện | Tách phần dùng chung của prisonEvent.js (phòng, nhiệm vụ, cửa hàng, tiền) để sự kiện mới chỉ khai báo dữ liệu | Vừa |
 | Bản đồ sự kiện | 4 sảnh quanh chiếc nôi, ấn ký tím đậm dần | Vừa |
 | Luật thử thách mới | Vũ Hội Mặt Nạ, Giao Kèo, Đấu Danh Dự, Ấn Ký Tím (Đêm Săn dùng lại "night") | Vừa |
-| Tướng Kirra | Mô hình + báo Sable đi theo, 3 chiêu + nội tại, AI bot, cân bằng bằng sim | Lớn nhất |
+| Tướng Kirra | Mô hình + yêu thú Nue đi theo, 3 chiêu + nội tại, AI bot, cân bằng bằng sim | Lớn nhất |
 | Skin | 3 skin Bậc 3 (Venya, Fogo, Terro), 1 Bậc 2 (Axo), 3 skin thiên tài Bậc 2 (Campa, Rokka, Selyx) | Lớn |
 | Đồ trang trí | Giao diện Sảnh Dạ Tiệc, Hoa Hồng Rơi, 5 khung tên, danh hiệu | Vừa |
 | Giờ Khiêu Vũ | Nhân đôi Thiệp Mời 20h–22h | Nhỏ |

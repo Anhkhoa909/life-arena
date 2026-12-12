@@ -4219,7 +4219,7 @@ console.log('\n[Sự kiện] Đại Tiệc Thiên Tài: sảnh, nhiệm vụ, Th
 }
 
 
-console.log('\n[Kirra] Liệp Quỷ Sư: roi xích, Dấu Săn, Sable vồ, ghìm chân + Xích Kéo, Giật Mặt Nạ, Cuộc Săn Đêm');
+console.log('\n[Kirra] Liệp Quỷ Sư: roi xích, Dấu Săn, Nue vồ, ghìm chân + Xích Kéo, Giật Mặt Nạ, Cuộc Săn Đêm');
 {
   const { KirraHunter } = await import('./src/hunter.js');
   const { HUNTER_SKILLS: HK, HUNTER_STATS: HS, CHAMP_SHOP: CS13, BOT_CHAMPION_POOL: POOL13, CHAMPIONS: CH13 } = await import('./src/skillConfig.js');
@@ -4248,7 +4248,7 @@ console.log('\n[Kirra] Liệp Quỷ Sư: roi xích, Dấu Săn, Sable vồ, ghì
     check(`máu ${HS.maxHp}, năng lượng ${HS.maxMana}, roi tầm ${HK.M1.range}m`, k.health.max === HS.maxHp && k.mana.max === HS.maxMana && k.kit.M1.range === HK.M1.range);
     check('mọi chiêu hồi ≤ 8s', ['Z', 'X', 'C'].every(key => HK[key].cooldown <= 8));
     check('có trong danh sách tướng + bot; không bán bằng Ruby (quà sự kiện)', !!CH13.hunter && POOL13.includes('hunter') && CS13.prices.hunter === undefined && !!CS13.event.hunter);
-    check('Sable luôn đi cạnh (có mô hình trong cảnh)', !!k.sable && k.sable.group.parent === k.scene);
+    check('Nue luôn đi cạnh (có mô hình trong cảnh)', !!k.nue && k.nue.group.parent === k.scene);
   }
   // Đánh thường: roi xích tầm 7m, để dấu
   {
@@ -4261,7 +4261,7 @@ console.log('\n[Kirra] Liệp Quỷ Sư: roi xích, Dấu Săn, Sable vồ, ghì
     whip(k, foe, world);
     check('ngoài tầm roi: không trúng', foe.health.current === h);
   }
-  // Dấu Săn: 3 dấu -> Sable tự vồ (sát thương + chậm), dấu bị tiêu; kẻ mang dấu bị lộ trong bụi
+  // Dấu Săn: 3 dấu -> Nue tự vồ (sát thương + chậm), dấu bị tiêu; kẻ mang dấu bị lộ trong bụi
   {
     const { world, k, foe } = setup();
     for (let i = 0; i < 2; i++) { whip(k, foe, world); run(world, [k, foe], 0.05); }
@@ -4271,7 +4271,7 @@ console.log('\n[Kirra] Liệp Quỷ Sư: roi xích, Dấu Săn, Sable vồ, ghì
     whip(k, foe, world);
     run(world, [k, foe], 0.8);
     const fin = (k.comboIndex === 3 ? HK.M1.finisherDamage : HK.M1.damage);
-    check(`đủ ${HK.PASSIVE.marksToPounce} dấu: Sable vồ ${HK.PASSIVE.pounceDamage} + chậm, tiêu hết dấu`, lost(foe) - before >= HK.M1.damage + HK.PASSIVE.pounceDamage && foe.isSlowed && k.marksOn(foe) === 0 && k.pounceCount === 1);
+    check(`đủ ${HK.PASSIVE.marksToPounce} dấu: Nue vồ ${HK.PASSIVE.pounceDamage} + chậm, tiêu hết dấu`, lost(foe) - before >= HK.M1.damage + HK.PASSIVE.pounceDamage && foe.isSlowed && k.marksOn(foe) === 0 && k.pounceCount === 1);
     whip(k, foe, world);
     run(world, [k, foe], HK.PASSIVE.markDuration + 2);
     check('dấu hết hạn: hết bị lộ', k.marksOn(foe) === 0 && foe.revealTimer === 0);
@@ -4284,7 +4284,7 @@ console.log('\n[Kirra] Liệp Quỷ Sư: roi xích, Dấu Săn, Sable vồ, ghì
     ready(k);
     k.castSkill('Z', foe.position.clone(), null, world, null);
     run(world, [k, foe], 0.4);
-    check(`Z: Sable trúng -> ${HK.Z.damage} sát thương, ghìm chân, có dấu`, lost(foe) === HK.Z.damage && foe.isRooted && k.marksOn(foe) === 1);
+    check(`Z: Nue trúng -> ${HK.Z.damage} sát thương, ghìm chân, có dấu`, lost(foe) === HK.Z.damage && foe.isRooted && k.marksOn(foe) === 1);
     const p0 = foe.position.clone();
     foe.applyMovement(new THREE.Vector3(1, 0, 0), true, false, 0.2);
     check('bị ghìm chân: không chạy được (vẫn ra đòn được)', foe.position.distanceTo(p0) < 1e-6 && foe.canAct);
@@ -4340,27 +4340,37 @@ console.log('\n[Kirra] Liệp Quỷ Sư: roi xích, Dấu Săn, Sable vồ, ghì
     side.k.castSkill('X', new THREE.Vector3(0, 0, -6), null, side.world, null);
     check('X: kẻ đứng ngoài quạt không trúng', lost(side.foe) === 0 && !side.foe.isMaskBroken);
   }
-  // C: Cuộc Săn Đêm - dấu x2 dồn lại, tăng tốc, hết giờ gầm choáng + vồ
+  // C: Cuộc Săn Đêm - dấu x2 (Nue vồ dồn dập), tăng tốc, Nue to ra; hết giờ Nue vồ vùng loa: sát thương cố định + trói chân
   {
     const { world, k, foe } = setup();
     ready(k);
     k.castSkill('C', null, null, world, null);
     check(`C: Kirra nhanh hơn ${HK.C.speedBonus * 100}%`, Math.abs(k.moveSpeedMultiplier - (1 + HK.C.speedBonus)) < 1e-9 && k.isEmpowered);
-    for (let i = 0; i < 4; i++) { whip(k, foe, world); run(world, [k, foe], 0.1); }
-    check(`trong vòng săn: mỗi đòn ${HK.C.marksPerHit} dấu, dồn tới ${HK.C.huntMaxMarks}, chưa vồ`, k.marksOn(foe) === HK.C.huntMaxMarks && k.pounceCount === 0);
+    for (let i = 0; i < 2; i++) { whip(k, foe, world); run(world, [k, foe], 0.1); }
+    run(world, [k, foe], 0.6);
+    check(`trong vòng săn: mỗi đòn ${HK.C.marksPerHit} dấu, 2 đòn là Nue vồ`, k.pounceCount === 1);
+    check(`Nue to dần thêm ${HK.C.growth * 100}%`, Math.abs(k.nue.group.scale.x - (1 + HK.C.growth)) < 0.02);
     const before = lost(foe);
-    let stunned = false;
-    run(world, [k, foe], HK.C.duration, () => { if (foe.status.isStunned) stunned = true; });
-    check(`hết giờ: Sable gầm choáng ${HK.C.roarStun}s + vồ ${HK.C.roarDamage}`, stunned && lost(foe) - before >= HK.C.roarDamage && k.marksOn(foe) === 0 && !k.hunt);
+    let rooted = false;
+    run(world, [k, foe], HK.C.duration, () => { if (foe.isRooted) rooted = true; });
+    check(`hết giờ: Nue vồ vùng loa ${HK.C.leapDamage} sát thương + trói chân`, rooted && lost(foe) - before >= HK.C.leapDamage && !k.hunt);
   }
   {
+    // Không có dấu nào vẫn trúng đủ 500; đối thủ lệch hẳn sang ngang ngoài vùng loa thì không trúng
     const { world, k, foe } = setup();
+    foe.position.set(0, 0, -18);
     ready(k);
     k.castSkill('C', null, null, world, null);
-    whip(k, foe, world);
-    let stunned = false;
-    run(world, [k, foe], HK.C.duration + 0.5, () => { if (foe.status.isStunned) stunned = true; });
-    check('dưới 3 dấu lúc gầm: không bị choáng', !stunned);
+    run(world, [k, foe], HK.C.duration + 0.1);
+    check(`không cần dấu: vẫn ${HK.C.leapDamage} sát thương ở xa 18m`, lost(foe) === HK.C.leapDamage && foe.isRooted);
+    const side = setup();
+    const other = side.world.add(new RobloxCharacter(side.scene, { team: 'red' }));
+    side.foe.position.set(0, 0, -8);
+    other.position.set(12, 0, 0);
+    ready(side.k);
+    side.k.castSkill('C', null, null, side.world, null);
+    run(side.world, [side.k, side.foe, other], HK.C.duration + 0.1);
+    check('vồ về phía tướng gần nhất: kẻ đứng ngang ngoài vùng loa không trúng', lost(side.foe) === HK.C.leapDamage && other.health.current === other.health.max);
   }
   // Gây thêm 15% lên Noxa
   {
@@ -4389,7 +4399,7 @@ console.log('\n[Kirra] Liệp Quỷ Sư: roi xích, Dấu Săn, Sable vồ, ghì
     const used = { Z: false, X: false, C: false, pull: false };
     tick(world, [blue, red], p, 25, (dt) => {
       bot.update(dt, null);
-      if (red.sable.state === 'lunge') used.Z = true;
+      if (red.nue.state === 'lunge') used.Z = true;
       if (blue.isMaskBroken) used.X = true;
       if (red.hunt) used.C = true;
       if (red.pull) used.pull = true;

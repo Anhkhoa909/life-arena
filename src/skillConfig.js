@@ -1124,12 +1124,13 @@ export const BELL_STATS = {
 };
 
 // ========================================================
-// TƯỚNG 13: KIRRA · LIỆP QUỶ SƯ - đấu sĩ săn đuổi, roi xích ngọc lục bảo + báo đen Sable luôn đi cạnh
+// TƯỚNG 13: KIRRA · LIỆP QUỶ SƯ - đấu sĩ săn đuổi, roi xích ngọc lục bảo + yêu thú đêm Nue luôn đi cạnh
 // (quà thắng trận cuối Đại Tiệc Thiên Tài, 11/12/2026; thiết kế: docs/su-kien-dai-tiec-nam-thien-tai.md mục 3b)
-// Dấu Săn là trục bộ chiêu: đòn trúng để dấu, đủ dấu thì Sable tự vồ; C cộng dồn dấu để gầm choáng.
+// 12/12 (người dùng): báo đen Sable -> Nue (yêu quái Nhật, đen tuyền, vòng gai quanh cổ, đuôi rắn), to 1.6 lần.
+// Dấu Săn là trục bộ chiêu: đòn trúng để dấu, đủ dấu thì Nue tự vồ; C cho dấu x2 rồi kết bằng cú vồ diện rộng.
 // ========================================================
 export const HUNTER_SKILLS = {
-  // CHIÊU 1: VỒ MỒI - Sable lao theo hướng ngắm, trúng kẻ địch đầu tiên: sát thương + ghìm chân (đứng yên,
+  // CHIÊU 1: VỒ MỒI - Nue lao theo hướng ngắm, trúng kẻ địch đầu tiên: sát thương + ghìm chân (đứng yên,
   // vẫn ra đòn được). Trúng tướng thì trong recastWindow giây bấm Z lần nữa: Kirra quăng roi kéo mình tới nó.
   Z: {
     cooldown: 4.5,         // 6 -> 4.5 (bản đầu bot đấu bot chỉ thắng 6%: chiêu quá thưa so với Đấu Sĩ 3s)
@@ -1158,18 +1159,24 @@ export const HUNTER_SKILLS = {
   },
 
   // CHIÊU CUỐI: CUỘC SĂN ĐÊM - vòng săn bán kính radius quanh chỗ tung trong duration giây: kẻ địch trong vòng bị lộ,
-  // Kirra (+ Sable) nhanh hơn speedBonus, mỗi đòn trúng để 2 dấu (dấu không tự kích, dồn tới huntMaxMarks).
-  // Hết giờ Sable gầm: choáng roarStun giây mọi kẻ địch trong vòng mang >= 3 dấu, rồi Sable vồ (tiêu hết dấu).
+  // Kirra (+ Nue) nhanh hơn speedBonus, Nue to thêm growth, mỗi đòn trúng để marksPerHit dấu (Nue vẫn tự vồ khi đủ dấu).
+  // Hết giờ Nue vồ cả vùng hình loa trước mặt (như Thiên Vương Phán Quyết): leapDamage cố định + trói chân leapRoot,
+  // không cần dấu. Vùng loa hiện báo trước leapWarn giây, hướng về tướng địch gần nhất.
+  // 12/12 (người dùng): bản cũ ôm dấu chờ gầm nên bật C còn mất sát thương so với không bật -> làm lại như trên.
   C: {
     cooldown: 8.0,
     manaCost: 100,
-    radius: 12.0,
+    radius: 20.4,         // 12 -> 24 -> 20.4 (người dùng: 1.7 lần bản đầu)
     duration: 4.0,
     speedBonus: 0.3,
     marksPerHit: 2,
-    huntMaxMarks: 6,
-    roarStun: 0.75,
-    roarDamage: 500       // 200 -> 500
+    growth: 0.25,         // Nue to thêm 25% trong vòng săn
+    leapLength: 24.0,     // vùng vồ cuối hình loa: dài, hẹp ở Kirra, toả rộng ra xa
+    leapWidthNear: 4.0,
+    leapWidthFar: 16.0,
+    leapWarn: 0.6,
+    leapDamage: 500,      // cố định, không phụ thuộc dấu (người dùng: chiêu hồi lâu)
+    leapRoot: 1.0         // trói chân (đứng yên, vẫn ra đòn được)
   },
 
   // ĐÁNH THƯỜNG (M1): ROI XÍCH - quất tầm trung, trúng kẻ địch đầu tiên trên đường roi; đòn thứ 4 đau hơn
@@ -1183,7 +1190,7 @@ export const HUNTER_SKILLS = {
   },
 
   // NỘI TẠI: DẤU SĂN - đòn trúng tướng địch để 1 dấu (giữ markDuration giây, trúng tiếp thì làm mới).
-  // Đủ marksToPounce dấu: Sable tự vồ (sát thương + chậm), tiêu hết dấu. Kẻ mang dấu bị lộ vị trí, kể cả trong bụi.
+  // Đủ marksToPounce dấu: Nue tự vồ (sát thương + chậm), tiêu hết dấu. Kẻ mang dấu bị lộ vị trí, kể cả trong bụi.
   PASSIVE: {
     markDuration: 5.0,
     marksToPounce: 3,
@@ -1523,14 +1530,14 @@ export const CHAMPIONS = {
     id: 'hunter',
     name: 'Kirra',
     title: 'Liệp Quỷ Sư',
-    role: 'Đấu sĩ săn đuổi · roi xích + báo đen Sable',
+    role: 'Đấu sĩ săn đuổi · roi xích + yêu thú đêm Nue',
     color: '#2fd68a',
     kit: HUNTER_SKILLS,
-    basic: { name: 'Roi Xích', desc: `Quất roi tầm ${HUNTER_SKILLS.M1.range}m. Nội tại Dấu Săn: đòn trúng tướng địch để 1 dấu (${HUNTER_SKILLS.PASSIVE.markDuration}s); đủ ${HUNTER_SKILLS.PASSIVE.marksToPounce} dấu thì báo đen Sable tự vồ: ${HUNTER_SKILLS.PASSIVE.pounceDamage} sát thương, chậm ${Math.round(HUNTER_SKILLS.PASSIVE.pounceSlow * 100)}%. Kẻ mang dấu bị lộ vị trí, kể cả trong bụi. Gây thêm ${Math.round(HUNTER_SKILLS.PASSIVE.vsNoxa * 100)}% sát thương lên Noxa` },
+    basic: { name: 'Roi Xích', desc: `Quất roi tầm ${HUNTER_SKILLS.M1.range}m. Nội tại Dấu Săn: đòn trúng tướng địch để 1 dấu (${HUNTER_SKILLS.PASSIVE.markDuration}s); đủ ${HUNTER_SKILLS.PASSIVE.marksToPounce} dấu thì yêu thú Nue tự vồ: ${HUNTER_SKILLS.PASSIVE.pounceDamage} sát thương, chậm ${Math.round(HUNTER_SKILLS.PASSIVE.pounceSlow * 100)}%. Kẻ mang dấu bị lộ vị trí, kể cả trong bụi. Gây thêm ${Math.round(HUNTER_SKILLS.PASSIVE.vsNoxa * 100)}% sát thương lên Noxa` },
     skills: {
       Z: {
         name: 'Vồ Mồi',
-        desc: `Sable lao ${HUNTER_SKILLS.Z.range}m theo hướng ngắm: kẻ trúng mất ${HUNTER_SKILLS.Z.damage} máu, bị ghìm chân ${HUNTER_SKILLS.Z.root}s. Trúng tướng thì trong ${HUNTER_SKILLS.Z.recastWindow}s bấm Z lần nữa: Kirra quăng roi kéo mình tới nó (${HUNTER_SKILLS.Z.pullDamage} sát thương)`,
+        desc: `Nue lao ${HUNTER_SKILLS.Z.range}m theo hướng ngắm: kẻ trúng mất ${HUNTER_SKILLS.Z.damage} máu, bị ghìm chân ${HUNTER_SKILLS.Z.root}s. Trúng tướng thì trong ${HUNTER_SKILLS.Z.recastWindow}s bấm Z lần nữa: Kirra quăng roi kéo mình tới nó (${HUNTER_SKILLS.Z.pullDamage} sát thương)`,
         indicator: { type: 'line', length: HUNTER_SKILLS.Z.range, width: HUNTER_SKILLS.Z.hitRadius * 2 },
         recastName: 'Xích Kéo',
         recastIndicator: { type: 'circle', radius: 2 }
@@ -1542,7 +1549,7 @@ export const CHAMPIONS = {
       },
       C: {
         name: 'Cuộc Săn Đêm',
-        desc: `Vòng săn ${HUNTER_SKILLS.C.radius}m trong ${HUNTER_SKILLS.C.duration}s: kẻ địch trong vòng bị lộ, Kirra nhanh hơn ${Math.round(HUNTER_SKILLS.C.speedBonus * 100)}%, mỗi đòn trúng để ${HUNTER_SKILLS.C.marksPerHit} dấu (dấu dồn lại, chưa vồ). Hết giờ Sable gầm: choáng ${HUNTER_SKILLS.C.roarStun}s kẻ trong vòng mang từ 3 dấu, rồi vồ (${HUNTER_SKILLS.C.roarDamage} sát thương)`,
+        desc: `Vòng săn ${HUNTER_SKILLS.C.radius}m trong ${HUNTER_SKILLS.C.duration}s: kẻ địch trong vòng bị lộ, Kirra nhanh hơn ${Math.round(HUNTER_SKILLS.C.speedBonus * 100)}%, Nue to ra, mỗi đòn trúng để ${HUNTER_SKILLS.C.marksPerHit} dấu (Nue vồ dồn dập). Hết giờ Nue vồ cả vùng hình loa ${HUNTER_SKILLS.C.leapLength}m trước mặt: ${HUNTER_SKILLS.C.leapDamage} sát thương, trói chân ${HUNTER_SKILLS.C.leapRoot}s`,
         indicator: { type: 'circle', radius: HUNTER_SKILLS.C.radius }
       }
     }
