@@ -178,7 +178,6 @@ export class KirraHunter extends RobloxCharacter {
     const sheen = stdMat(this, NUE_SHEEN, { roughness: 0.35, metalness: 0.35 });
     // Gai: đen bóng kim loại; ánh ngọc (emissive) bật lên trong Cuộc Săn Đêm
     const spike = stdMat(this, NUE_SPIKE, { roughness: 0.25, metalness: 0.6, emissive: EMERALD, emissiveIntensity: 0 });
-    const collar = stdMat(this, this.palette.accent, { emissive: this.palette.accentEmissive, roughness: 0.4 });
     const eye = new THREE.MeshBasicMaterial({ color: EMERALD_HOT });
     this.materials.push(eye);
 
@@ -200,7 +199,6 @@ export class KirraHunter extends RobloxCharacter {
     box(body, fur, 1.3, 1.05, 2.0, 0, 0, -0.1);           // thân
     box(body, sheen, 0.9, 0.1, 1.6, 0, 0.55, -0.15);      // sống lưng bóng
     box(body, fur, 1.5, 1.2, 0.95, 0, 0.12, 0.75);        // ngực / vai u
-    box(body, collar, 1.56, 0.16, 0.22, 0, 0.1, 1.15);    // vòng cổ mảnh màu phe
     // Vòng gai quanh cổ, 2 lớp (~3 lần bản đầu): lớp ngoài 18 gai dài, lớp trong 14 gai so le;
     // xoè ra ngoài, ngả về sau, gai trên đỉnh dài nhất (bỏ phía dưới cằm)
     const mane = new THREE.Group();
