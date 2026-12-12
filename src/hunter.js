@@ -199,10 +199,13 @@ export class KirraHunter extends RobloxCharacter {
 
     // Thân thần thú: vạm vỡ, ngực / vai u to (12/12 người dùng: thân to cỡ Kirra)
     const body = new THREE.Group();
-    body.position.y = 1.15;
+    body.position.y = 1.6;                                // chân dài hơn -> thân nâng cao (1.15 -> 1.6)
     rig.add(body);
-    box(body, fur, 1.3, 1.05, 2.9, 0, 0, -0.55);          // thân dài (2.0 -> 2.9, người dùng 12/12)
-    box(body, sheen, 0.9, 0.1, 2.5, 0, 0.55, -0.6);       // sống lưng bóng
+    // Thân dài 3 khúc kiểu mèo lớn (người dùng 12/12): ngực to -> eo thon, bụng thót lên -> hông vừa
+    box(body, fur, 1.3, 1.05, 1.3, 0, 0, 0.25);           // thân trước
+    box(body, fur, 1.0, 0.82, 0.95, 0, 0.1, -0.85);       // eo thon
+    box(body, fur, 1.12, 0.92, 0.8, 0, 0.07, -1.6);       // hông
+    box(body, sheen, 0.7, 0.1, 2.6, 0, 0.55, -0.65);      // sống lưng bóng
     box(body, fur, 1.5, 1.2, 0.95, 0, 0.12, 0.75);        // ngực / vai u
     // Bờm kiểu sư tử (người dùng 12/12): khối lăng trụ tam giác thon không đỉnh, xếp KÍN vòng tròn quanh mặt
     // (cả dưới cằm), toả đều ra từ giữa mặt, ngả nhẹ về sau. 5 lớp so le: ngoài dài, giữa, trong sát mặt,
@@ -262,16 +265,17 @@ export class KirraHunter extends RobloxCharacter {
       addSpike(head, new THREE.Vector3(0, 0.26, 0.15 - i * 0.2), new THREE.Vector3(0, 0.6, -1), 0.38 - i * 0.06, 0.09, taperGeo);
     }
 
-    // Chân hổ to: đùi lực lưỡng, cẳng dày, bàn chân bè có 3 vuốt
+    // Chân hổ to, dài (người dùng 12/12): đùi lực lưỡng, cẳng dày, bàn chân bè có 3 vuốt.
+    // Khớp háng 1.0 -> 1.45 theo thân nâng; cẳng dài thêm để bàn chân vẫn chạm đất (đáy bàn chân = -1.45)
     const legs = [];
-    for (const [x, z] of [[-0.52, 0.78], [0.52, 0.78], [-0.52, -1.3], [0.52, -1.3]]) {
+    for (const [x, z] of [[-0.52, 0.72], [0.52, 0.72], [-0.5, -1.55], [0.5, -1.55]]) {
       const hip = new THREE.Group();
-      hip.position.set(x, 1.0, z);
+      hip.position.set(x, 1.45, z);
       rig.add(hip);
-      box(hip, fur, 0.6, 0.62, 0.66, 0, -0.22, 0);
-      box(hip, fur, 0.5, 0.5, 0.54, 0, -0.68, 0.03);
-      box(hip, sheen, 0.68, 0.2, 0.78, 0, -0.9, 0.1);
-      for (const cx of [-0.22, 0, 0.22]) addSpike(hip, new THREE.Vector3(cx, -0.92, 0.46), new THREE.Vector3(0, -0.3, 1), 0.22, 0.07);
+      box(hip, fur, 0.6, 0.7, 0.66, 0, -0.25, 0);         // đùi
+      box(hip, fur, 0.48, 0.75, 0.52, 0, -0.92, 0.03);    // cẳng dài
+      box(hip, sheen, 0.68, 0.2, 0.78, 0, -1.35, 0.1);    // bàn chân
+      for (const cx of [-0.22, 0, 0.22]) addSpike(hip, new THREE.Vector3(cx, -1.37, 0.46), new THREE.Vector3(0, -0.3, 1), 0.22, 0.07);
       legs.push(hip);
     }
 
