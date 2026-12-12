@@ -45,8 +45,10 @@ const circleGeo = new THREE.CircleGeometry(1, 48);
 const linkGeo = new THREE.BoxGeometry(0.16, 0.16, 0.34);
 const shardGeo = new THREE.OctahedronGeometry(1, 0);
 const spikeGeo = new THREE.ConeGeometry(1, 1, 3);
+const taperGeo = new THREE.CylinderGeometry(0.4, 1, 1, 3);  // lăng trụ tam giác thon, không đỉnh (sừng, mào)
+const muzzleGeo = new THREE.CylinderGeometry(0.55, 1, 1, 3); // mõm Nue
 const thinRingGeo = new THREE.RingGeometry(0.97, 1, 96); // viền vòng săn (vòng to, viền mảnh)
-const SHARED = new Set([ringGeo, circleGeo, linkGeo, shardGeo, spikeGeo, thinRingGeo]);
+const SHARED = new Set([ringGeo, circleGeo, linkGeo, shardGeo, spikeGeo, thinRingGeo, taperGeo, muzzleGeo]);
 
 function glowMat(color, opacity) {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
@@ -184,8 +186,9 @@ export class KirraHunter extends RobloxCharacter {
     this.materials.push(eye);
 
     // Gai hình chóp tam giác (ConeGeometry 3 cạnh): đặt từ điểm gốc base, hướng dir, dài len, dày r
-    const addSpike = (parent, base, dir, len, r) => {
-      const m = new THREE.Mesh(spikeGeo, spike);
+    // (geo = taperGeo: lăng trụ tam giác thon, không mũi nhọn)
+    const addSpike = (parent, base, dir, len, r, geo = spikeGeo, mat = spike) => {
+      const m = new THREE.Mesh(geo, mat);
       const d = dir.clone().normalize();
       m.quaternion.setFromUnitVectors(UP, d);
       m.scale.set(r, len, r);
@@ -230,17 +233,34 @@ export class KirraHunter extends RobloxCharacter {
       addSpike(body, new THREE.Vector3(s * 0.7, 0.45, 0.75), new THREE.Vector3(s, 0.9, -0.5), 0.6, 0.18);
     }
 
-    // Đầu thú: sọ, mõm dài, hàm, mắt xếch sáng, tai nhọn cụp sau (bỏ nanh: người dùng chê "như cụ móm")
+    // Đầu yêu thú (12/12 người dùng: đầu cũ hộp sọ + mõm hộp nhìn giống chó; bỏ nanh vì "như cụ móm"):
+    // sọ rộng và dẹt, mõm là khối lăng trụ tam giác thon (mặt trên phẳng, cạnh nhọn chúc xuống),
+    // gờ mày xếch giận dữ, 2 cặp sừng lăng trụ thon vuốt ra sau thay tai, mào lăng trụ trên đỉnh đầu
     const head = new THREE.Group();
     head.position.set(0, 0.42, 1.55);
     body.add(head);
-    box(head, fur, 0.8, 0.66, 0.7, 0, 0, 0);
-    box(head, sheen, 0.54, 0.34, 0.6, 0, -0.12, 0.55);
-    const jaw = box(head, fur, 0.46, 0.14, 0.5, 0, -0.34, 0.46);
+    box(head, fur, 0.95, 0.5, 0.72, 0, 0.02, 0);
+    const muzzle = new THREE.Mesh(muzzleGeo, sheen);
+    muzzle.rotation.x = Math.PI / 2;                     // trục lăng trụ quay ra trước, đầu nhỏ ở mũi
+    muzzle.scale.set(0.36, 0.62, 0.36);
+    muzzle.position.set(0, -0.06, 0.6);
+    head.add(muzzle);
+    // Hàm dưới: bản lề ở sau mõm (há ra khi gầm / vồ)
+    const jaw = new THREE.Group();
+    jaw.position.set(0, -0.3, 0.32);
+    head.add(jaw);
+    box(jaw, fur, 0.38, 0.08, 0.48, 0, 0, 0.24);
     for (const s of [-1, 1]) {
-      const e = box(head, eye, 0.22, 0.08, 0.05, s * 0.22, 0.1, 0.36);
-      e.rotation.z = s * 0.35;
-      addSpike(head, new THREE.Vector3(s * 0.28, 0.3, -0.1), new THREE.Vector3(s * 0.35, 0.8, -0.8), 0.45, 0.15);
+      const e = box(head, eye, 0.24, 0.08, 0.05, s * 0.23, 0.06, 0.37);
+      e.rotation.z = s * 0.3;
+      const brow = box(head, sheen, 0.34, 0.09, 0.14, s * 0.22, 0.17, 0.37);
+      brow.rotation.z = -s * 0.42;                       // đầu trong chúc xuống: mặt giận dữ
+      // Sừng chính mọc chếch lên trước, cong ra ngoài (vuốt ra sau thì bị bờm che mất)
+      addSpike(head, new THREE.Vector3(s * 0.3, 0.24, 0.12), new THREE.Vector3(s * 0.4, 1, 0.25), 0.95, 0.13, taperGeo);
+      addSpike(head, new THREE.Vector3(s * 0.48, 0.05, 0.05), new THREE.Vector3(s * 1, 0.35, 0.1), 0.42, 0.09, taperGeo);
+    }
+    for (let i = 0; i < 3; i++) {
+      addSpike(head, new THREE.Vector3(0, 0.26, 0.15 - i * 0.2), new THREE.Vector3(0, 0.6, -1), 0.38 - i * 0.06, 0.09, taperGeo);
     }
 
     // Chân hổ to: đùi lực lưỡng, cẳng dày, bàn chân bè có 3 vuốt
