@@ -1058,8 +1058,18 @@ export class KirraHunter extends RobloxCharacter {
         s.bite = 0.25;
       }
     } else {
-      // follow / return: chạy tới chỗ cạnh Kirra (bên phải, lùi sau một chút)
-      const want = this.position.clone().addScaledVector(this.sideVec(), NUE_SIDE).addScaledVector(this.forwardVec(), -0.8).setY(0);
+      // follow / return: chạy tới chỗ cạnh Kirra (lùi sau một chút). Đi bên trái hay phải tuỳ bên nào gần Nue hơn
+      // (người dùng 12/12: cố định bên phải thì Kirra đổi hướng là Nue chạy vòng qua người). Chỉ đổi bên khi bên kia
+      // gần hơn hẳn, để không giật qua lại.
+      const slot = (sd) => this.position.clone().addScaledVector(this.sideVec(), NUE_SIDE * sd).addScaledVector(this.forwardVec(), -0.8).setY(0);
+      s.side = s.side || 1;
+      if (horizontalDistance(s.pos, slot(-s.side)) + 1.5 < horizontalDistance(s.pos, slot(s.side))) s.side = -s.side;
+      let want = slot(s.side);
+      // Kirra đứng yên (chỉ xoay hướng ngắm): Nue đứng nguyên, trừ khi bị bỏ xa hoặc đứng đè lên Kirra
+      if (s.state === 'follow' && !this.isMoving) {
+        const fromK = horizontalDistance(s.pos, this.position);
+        if (fromK > NUE_SIDE * 0.7 && fromK < NUE_SIDE * 1.6) want = s.pos.clone();
+      }
       const d = horizontalDistance(s.pos, want);
       const speed = s.state === 'return' ? 30 : Math.max(this.runSpeed * this.moveSpeedMultiplier * 1.15, d * 4);
       if (d > 0.05) {
