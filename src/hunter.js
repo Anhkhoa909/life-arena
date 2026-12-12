@@ -217,6 +217,11 @@ export class KirraHunter extends RobloxCharacter {
     };
     ring(18, -2.2, 2.2, 0.6, 0, 0.85, 1.45, 0.22);
     ring(14, -2.0, 2.0, 0.45, -0.3, 0.7, 1.05, 0.2);
+    // Gai nhỏ lấp chỗ trống (người dùng 12/12): lớp trong nằm giữa các gai lớn sát gốc, lớp sau đuôi bờm,
+    // và một vòng gai ngắn sát cổ
+    ring(17, -2.07, 2.07, 0.4, 0.08, 0.45, 0.72, 0.16);
+    ring(20, -2.3, 2.3, 0.52, -0.6, 0.4, 0.68, 0.15);
+    ring(12, -1.9, 1.9, 0.28, 0.15, 0.3, 0.45, 0.13);
     // 7 gai dọc sống lưng, nhỏ dần về đuôi
     for (let i = 0; i < 7; i++) {
       addSpike(body, new THREE.Vector3(0, 0.56, 0.35 - i * 0.22), new THREE.Vector3(0, 1, -0.5), 0.62 - i * 0.05, 0.17);
