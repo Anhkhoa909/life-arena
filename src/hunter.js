@@ -39,6 +39,7 @@ const NUE_SPIKE = 0x14141c;
 const NUE_SCALE = 2.0;   // thần thú: thân to cỡ Kirra, vòng gai cao tới đầu Kirra (1.6 -> 2.0, người dùng 12/12)
 const NUE_SIDE = 4.2;    // đứng cách Kirra sang phải (gai vai xoè rộng)
 const UP = new THREE.Vector3(0, 1, 0);
+const TAU = Math.PI * 2;
 
 const ringGeo = new THREE.RingGeometry(0.9, 1, 48);
 const circleGeo = new THREE.CircleGeometry(1, 48);
@@ -712,21 +713,22 @@ export class KirraHunter extends RobloxCharacter {
     const cfg = K.X;
     const dir = this.forwardTo(aim);
     this.faceTowards(this.position.clone().add(dir));
-    this.castPoseTimer = 0.2;
+    this.castPoseTimer = 0.2 + cfg.sweepTime;
     this.whipPose = 0.3;
-    // Roi quét hình quạt: 5 nhát roi toả ra
-    for (let i = 0; i < 5; i++) {
-      const a = -cfg.angle / 2 + (i / 4) * cfg.angle;
-      const d = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
-      this.spawnWhip(d, cfg.length, i === 2);
-    }
-    this.spawnFan(dir, cfg.length, cfg.angle);
+    // Roi thẳng, dài, quét trọn 1 vòng 360° rất nhanh bắt đầu từ hướng ngắm (người dùng 12/12: quạt cũ quá ngắn).
+    // Roi quét qua ai thì người đó mới dính đòn (mỗi người 1 lần).
+    const yaw0 = Math.atan2(dir.x, dir.z);
+    const pending = [];
     for (const u of this.foes(targets)) {
       const r = u.hitRadius ?? CHAMPION.hitRadius;
-      const to = new THREE.Vector3(u.position.x - this.position.x, 0, u.position.z - this.position.z);
-      const dist = to.length();
-      if (dist > cfg.length + r) continue;
-      if (dist > 0.5 && Math.acos(THREE.MathUtils.clamp(dir.dot(to.normalize()), -1, 1)) > cfg.angle / 2 + Math.atan2(r, Math.max(dist, 0.1))) continue;
+      const dx = u.position.x - this.position.x, dz = u.position.z - this.position.z;
+      if (Math.hypot(dx, dz) > cfg.length + r) continue;
+      let rel = Math.atan2(dx, dz) - yaw0;
+      rel = ((rel % TAU) + TAU) % TAU;
+      pending.push({ u, rel });
+    }
+    const hit = (u) => {
+      if (u.isDead) return;
       if (!this.isPuppet) {
         u.takeDamage(this.dmgTo(u, cfg.damage), 'skill', this);
         if (!u.isDead) u.applyMaskBreak?.(cfg.maskBreak);
@@ -734,23 +736,71 @@ export class KirraHunter extends RobloxCharacter {
       }
       if (u.isChampion) this.spawnBrokenMask(u, cfg.maskBreak);
       if (vfx) vfx.spawnHitSparks(u.position.clone().setY(2.4));
-    }
+      soundFX.playHitImpact(true);
+    };
+    this.spawnSpinWhip(yaw0, cfg.length, cfg.sweepTime, (swept) => {
+      for (let i = pending.length - 1; i >= 0; i--) {
+        if (pending[i].rel <= swept) { hit(pending[i].u); pending.splice(i, 1); }
+      }
+    });
     soundFX.playPunchWhoosh(3);
-    soundFX.playHitImpact(true);
     camera?.addShake?.(0.12);
     return true;
   }
 
-  // Vệt quạt mờ trên đất theo đường roi
-  spawnFan(dir, length, angle) {
-    const start = -Math.PI / 2 - angle / 2;
-    const fan = flatMesh(new THREE.CircleGeometry(length, 32, start, angle), glowMat(EMERALD, 0.35), 0.08);
+  // Roi xích thẳng quay 1 vòng quanh Kirra trong sweep giây, để lại vệt quét trên đất.
+  // onSweep(góc đã quét, rad) gọi mỗi khung hình để xét trúng.
+  spawnSpinWhip(yaw0, length, sweep, onSweep) {
     const g = new THREE.Group();
-    g.add(fan);
-    g.position.set(this.position.x, 0, this.position.z);
-    g.rotation.y = Math.atan2(dir.x, dir.z);
-    this.scene.add(g);
-    this.addEffect(0.35, (k) => { fan.material.opacity = 0.35 * (1 - k); }, () => { this.scene.remove(g); disposeTree(g); });
+    const n = Math.max(8, Math.round(length / 0.42));
+    const links = [];
+    for (let i = 0; i < n; i++) {
+      const l = new THREE.Mesh(linkGeo, solidMat(i % 2 ? EMERALD : 0x1f8a5a, 0.95));
+      l.scale.setScalar(1.3);
+      g.add(l);
+      links.push(l);
+    }
+    const tip = new THREE.Mesh(shardGeo, glowMat(EMERALD_HOT, 0.9));
+    tip.scale.setScalar(0.45);
+    g.add(tip);
+    // Vệt quét: 24 lát quạt, lát nào roi đi qua thì sáng lên rồi mờ dần
+    const SLICES = 24, step = TAU / SLICES;
+    const trail = new THREE.Group();
+    trail.position.set(this.position.x, 0, this.position.z);
+    trail.rotation.y = yaw0;
+    const slices = [];
+    for (let i = 0; i < SLICES; i++) {
+      const m = flatMesh(new THREE.CircleGeometry(length, 2, -Math.PI / 2 + i * step, step), glowMat(EMERALD, 0), 0.08);
+      trail.add(m);
+      slices.push({ m, at: -1 });
+    }
+    this.scene.add(g, trail);
+    const fade = 0.3;
+    const life = sweep + fade;
+    this.addEffect(life, (k) => {
+      const t = k * life;
+      const swept = Math.min(TAU, (t / sweep) * TAU);
+      onSweep(swept);
+      const done = t >= sweep;
+      // Roi: từ tay Kirra duỗi thẳng ra, chúc nhẹ xuống ở đầu
+      const yaw = yaw0 + swept;
+      const d = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      const fadeK = done ? 1 - (t - sweep) / fade : 1;
+      links.forEach((l, i) => {
+        const f = (i + 1) / n;
+        l.position.set(this.position.x, 0, this.position.z).addScaledVector(d, 0.6 + (length - 0.6) * f);
+        l.position.y = 2.4 - 1.0 * f;
+        l.rotation.y = yaw;
+        l.material.opacity = 0.95 * fadeK;
+      });
+      tip.position.copy(links[n - 1].position);
+      tip.rotation.y += 0.5;
+      tip.material.opacity = 0.9 * fadeK;
+      slices.forEach((s, i) => {
+        if (s.at < 0 && swept >= i * step) s.at = t;
+        if (s.at >= 0) s.m.material.opacity = 0.4 * Math.max(0, 1 - (t - s.at) / (sweep + fade * 0.6));
+      });
+    }, () => { this.scene.remove(g, trail); disposeTree(g); disposeTree(trail); });
   }
 
   // Mặt nạ vỡ đôi lơ lửng trên đầu kẻ trúng X trong suốt thời gian bị giật

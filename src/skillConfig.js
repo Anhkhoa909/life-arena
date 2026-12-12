@@ -1147,13 +1147,14 @@ export const HUNTER_SKILLS = {
     pullDamage: 200       // 120 -> 200
   },
 
-  // CHIÊU 2: GIẬT MẶT NẠ - quất roi hình quạt: sát thương; kẻ trúng trong maskBreak giây không nhận được hiệu ứng
-  // có lợi MỚI (miễn khống chế, bất tử, tăng tốc, giáp, giải khống chế). Hiệu ứng đang có thì giữ nguyên.
+  // CHIÊU 2: GIẬT MẶT NẠ - roi xích thẳng quét trọn 1 vòng quanh Kirra: sát thương; kẻ trúng trong maskBreak giây
+  // không nhận được hiệu ứng có lợi MỚI (miễn khống chế, bất tử, tăng tốc, giáp, giải khống chế). Hiệu ứng đang có thì giữ nguyên.
+  // 12/12 (người dùng): quạt 6.5m / 75° quá ngắn -> roi thẳng dài quét 360° cực nhanh.
   X: {
     cooldown: 4.5,         // 7 -> 4.5
     manaCost: 70,
-    length: 6.5,
-    angle: 1.3,           // góc quạt (rad, ~75°)
+    length: 11.0,          // tầm roi = bán kính vòng quét (6.5 -> 11)
+    sweepTime: 0.18,       // thời gian quét hết 1 vòng (giây)
     damage: 420,           // 300 -> 420
     maskBreak: 1.5
   },
@@ -1544,8 +1545,8 @@ export const CHAMPIONS = {
       },
       X: {
         name: 'Giật Mặt Nạ',
-        desc: `Quất roi hình quạt ${HUNTER_SKILLS.X.length}m: ${HUNTER_SKILLS.X.damage} sát thương; trong ${HUNTER_SKILLS.X.maskBreak}s kẻ trúng không nhận được hiệu ứng có lợi mới (miễn khống chế, bất tử, tăng tốc, giáp, giải khống chế). Hiệu ứng đang có thì giữ nguyên`,
-        indicator: { type: 'sector', length: HUNTER_SKILLS.X.length, angle: HUNTER_SKILLS.X.angle }
+        desc: `Roi xích dài ${HUNTER_SKILLS.X.length}m quét một vòng quanh người: ${HUNTER_SKILLS.X.damage} sát thương; trong ${HUNTER_SKILLS.X.maskBreak}s kẻ trúng không nhận được hiệu ứng có lợi mới (miễn khống chế, bất tử, tăng tốc, giáp, giải khống chế). Hiệu ứng đang có thì giữ nguyên`,
+        indicator: { type: 'circle', radius: HUNTER_SKILLS.X.length }
       },
       C: {
         name: 'Cuộc Săn Đêm',

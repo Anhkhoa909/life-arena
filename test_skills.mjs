@@ -4315,6 +4315,7 @@ console.log('\n[Kirra] Liệp Quỷ Sư: roi xích, Dấu Săn, Nue vồ, ghìm 
     foe.undy = true; // đang bất tử từ trước
     ready(k);
     k.castSkill('X', foe.position.clone(), null, world, null);
+    run(world, [k], HK.X.sweepTime + 0.05); // roi quét qua rồi mới trúng
     check(`X: ${HK.X.damage} sát thương, mất mặt nạ ${HK.X.maskBreak}s`, lost(foe) === HK.X.damage && foe.isMaskBroken);
     foe.applyArmorBuff('test', 0.3, 3);
     foe.unst = true; foe.spd = 1.4;
@@ -4333,12 +4334,27 @@ console.log('\n[Kirra] Liệp Quỷ Sư: roi xích, Dấu Săn, Nue vồ, ghìm 
     foe.position.set(0, 0, -4);
     ready(k);
     k.castSkill('X', foe.position.clone(), null, world, null);
+    run(world, [k], HK.X.sweepTime + 0.05);
     foe.spd = 1.6;
     check('đang tăng tốc sẵn: giữ mức cũ, không tăng thêm', Math.abs(foe.moveSpeedMultiplier - 1.3) < 1e-9);
-    const side = setup(); side.foe.position.set(5, 0, 2);
-    ready(side.k);
-    side.k.castSkill('X', new THREE.Vector3(0, 0, -6), null, side.world, null);
-    check('X: kẻ đứng ngoài quạt không trúng', lost(side.foe) === 0 && !side.foe.isMaskBroken);
+  }
+  // X quét trọn 1 vòng: trúng cả sau lưng, xa tới ${HK.X.length}m; ngoài tầm thì không; roi đi qua mới trúng
+  {
+    const { scene, world, k, foe } = setup();
+    foe.position.set(0, 0, -1.5);                          // ngay trước mặt (hướng ngắm)
+    const back = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    back.position.set(0, 0, HK.X.length - 0.5);            // sau lưng, gần hết tầm
+    const far = world.add(new RobloxCharacter(scene, { team: 'red' }));
+    far.position.set(-(HK.X.length + 2), 0, 0);            // ngang người, ngoài tầm
+    for (const u of [back, far]) { u.health.max = u.health.current = 99999; u.health.regen = 0; u.health.outOfCombatRegen = 0; u.baseHpRegen = 0; }
+    ready(k);
+    k.castSkill('X', new THREE.Vector3(0, 0, -6), null, world, null);
+    run(world, [k], 1 / 60);
+    check('X: roi quét qua trước mặt trước, sau lưng chưa trúng ngay', lost(foe) === HK.X.damage && lost(back) === 0);
+    run(world, [k], HK.X.sweepTime);
+    check(`X: quét hết vòng trúng cả sau lưng cách ${HK.X.length - 0.5}m, trong ${HK.X.sweepTime}s`, lost(back) === HK.X.damage && back.isMaskBroken);
+    check('X: kẻ đứng ngoài tầm roi không trúng', lost(far) === 0 && !far.isMaskBroken);
+    check('X: mỗi người chỉ trúng 1 lần', lost(foe) === HK.X.damage);
   }
   // C: Cuộc Săn Đêm - dấu x2 (Nue vồ dồn dập), tăng tốc, Nue to ra; hết giờ Nue vồ vùng loa: sát thương cố định + trói chân
   {
