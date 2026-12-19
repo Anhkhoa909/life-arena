@@ -215,5 +215,11 @@
 - Thế đứng võ sĩ (người dùng chê chân chụm "hèn"): dạng chân rộng bằng vai, mũi chân mở, chân trái bước lên trước, lưng thẳng, tay hơi giang; chạy thì chân khép lại.
 - `test_skills` 925/925, `test_online` 96/96. Edge headless: chạy, Z / X / C, lướt ở cả 3 ngoại hình, không lỗi.
 
+### 114. Rokka: thân ghép khối (19/12/2026)
+- Lùn, bè, nặng: thân 3 tấm đá dày, lưng gù phủ rêu, đầu nhỏ thụt giữa vai, tay dài quá gối, nắm đấm tảng đá, chân cột ngắn. Không có mặt. Màu phe ở vết nứt ngực & vòng cổ tay.
+- `blockBody.js`: số đo chân & dáng đứng / dáng chạy tách thành thông số riêng từng tướng (`finishBody`: dim + style). Rokka đứng tấn rộng, chạy lắc người, cõng thì cúi tới trước.
+- Skin Tường Đá Cổ dựng lại theo thân mới: đầu tháp canh, vai pháo đài, lưng là bệ tường có lỗ châu mai, mạch vữa, đai sắt, đuốc, dây leo; bỏ mắt khe tên & miệng cổng gỗ.
+- `test_skills` 925/925, `test_online` 96/96. Edge headless: Bắt Cóc, Pháo Thạch + Vật, Vạn Thạch Hoá, lướt, không lỗi.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

@@ -3,8 +3,10 @@ import { RobloxCharacter } from './character.js';
 import { GOLEM_SKILLS, GOLEM_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
-import { box, stdMat, addBoots } from './modelParts.js';
+import { stdMat } from './modelParts.js';
 import { lineHazard } from './hazards.js';
+import { slab, burst, part, joint, useBulk, clearBody, finishBody } from './blockBody.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // ========================================================
 // TƯỚNG 4: THẠCH GIÁP HỘ VỆ (đỡ đòn, 4200 máu, chạy chậm)
@@ -34,6 +36,83 @@ function glowMat(color, opacity) {
   });
 }
 
+// ---------- THÂN GHÉP KHỐI (19/12/2026) ----------
+// Lùn, bè, nặng: vai cực rộng, lưng gù, đầu nhỏ thụt giữa vai, tay dài gần chạm gối, nắm đấm là tảng đá, chân cột ngắn.
+// Dáng đi: hơi gù, đứng tấn rộng; chạy thì lắc người qua lại, chân không đá cao.
+const HEAVY = {
+  stand: { thigh: [-0.3, -0.06], knee: [0.42, 0.34], pitch: 0.04, armOut: 0.16, elbow: [-0.35, -0.25], spread: 0.2 },
+  run: { base: -0.22, swing: 0.62, knee: 0.95, pitch: 0.12, roll: 0.1, elbow: -0.6, spread: 0.1, bob: 0.14 },
+  cast: 0.26
+};
+const LEG = { thigh: 0.8, shin: 0.75, foot: 0.4, hipY: -0.3 };
+
+// Skin đổi qua skin.block: { rock, dark, moss: màu; fort: vai vuông kiểu pháo đài; noCrack: bỏ vết nứt ngực }
+function buildRokkaBody(c) {
+  const P = c.palette, look = c.skin?.block ?? {};
+  const body = c.torso.material, legs = c.leftThigh.material;
+  body.roughness = legs.roughness = 0.95;
+  body.metalness = legs.metalness = 0;
+  const rock = stdMat(c, look.rock ?? 0x77736e, { roughness: 0.95 }); // tảng đá sẫm: vai, lưng gù, nắm đấm, giáp gối
+  const dark = stdMat(c, look.dark ?? 0x55524f, { roughness: 1 });   // đá khớp: cổ tay, hông, bàn chân
+  const crack = stdMat(c, P.accent, { emissive: P.accent, emissiveIntensity: 0.8 });
+  const moss = stdMat(c, look.moss ?? 0x5d8a3a, { roughness: 1 });
+  clearBody(c);
+
+  // THÂN: 3 tấm thật dày xoay 60 độ; hông đá; 2 mảng ngực chéo
+  useBulk({ x: 1, z: 0.74 });
+  c.torso.geometry = mergeGeometries(burst(3, 3.0, 1.3, 2.3, { k: 0.62, kt: 0.85, top: 2.4, rot: Math.PI / 2 }));
+  part(c.torso, dark, burst(3, 1.85, 0.95, 0.6, { k: 0.75, top: 0.2, rot: Math.PI / 2 }));
+  // Lưng gù: tảng đá nghiêng đè sau gáy (chỗ cõng đồng đội), rêu phủ trên
+  useBulk({ x: 1, z: 1 });
+  const hump = joint(c.torso, 0, 2.1, -0.75);
+  hump.rotation.x = -0.35;
+  part(hump, rock, [...burst(2, 1.9, 1.15, 1.5, { k: 0.75, top: 0.75, rot: 0.2 }), slab(1.2, 1.2, 0.5, { k: 1.3, kt: 1.2, top: 1.05, rot: 0.75 })]);
+  part(hump, moss, [slab(1.0, 0.8, 0.12, { top: 1.12, rot: 0.3, x: -0.15 }), slab(0.5, 0.35, 0.5, { k: 0.4, top: 0.78, x: -0.75, z: -0.2 })]);
+  // Một đường nứt phát sáng ngoằn ngoèo chạy dọc ngực (mặt trước nghiêng theo thân)
+  const chest = joint(c.torso, 0, 1.45, 0.96);
+  chest.rotation.x = 0.18;
+  if (!look.noCrack) for (const [x, y, h, r] of [[0.05, 0.55, 0.62, 0.3], [0.03, 0.08, 0.55, -0.42], [0.06, -0.38, 0.6, 0.28]]) {
+    part(chest, crack, [slab(0.14, 0.06, h, { k: 0.75, top: h / 2 })]).position.set(x, y, 0);
+    chest.children.at(-1).rotation.z = r;
+  }
+
+  // ĐẦU: nhỏ, thụt giữa hai vai; mũ đá lởm chởm, không mặt
+  c.head.scale.setScalar(0.66);
+  c.head.position.set(0, 2.58, 0.42);
+  useBulk({ x: 1, z: 1 });
+  part(c.head, rock, [slab(1.5, 1.5, 0.42, { k: 0.92, kt: 0.92, top: 0.85 }), slab(1.0, 0.9, 0.35, { k: 1.25, top: 1.12, rot: 0.5, x: -0.1 }), slab(1.15, 0.3, 0.45, { k: 0.8, top: -0.25, z: 0.6 })]);
+
+  const elbows = [], feet = [];
+  [['left', -1], ['right', 1]].forEach(([n, s]) => {
+    // TAY: tảng vai, bắp tay, cẳng tay loe, nắm đấm đá khổng lồ
+    const sh = c[n + 'Shoulder'], arm = c[n + 'Arm'];
+    sh.position.set(s * 1.62, 1.75, 0);
+    useBulk({ x: 1, z: 1 });
+    if (look.fort) part(sh, rock, [slab(1.6, 1.6, 1.2, { k: 0.85, kt: 0.85, top: 0.8 })]);
+    else part(sh, rock, [...burst(3, 1.45, 0.85, 1.05, { k: 0.8, kt: 0.8, top: 0.75, rot: s * 0.2 }), slab(0.8, 0.7, 0.3, { k: 1.4, kt: 1.3, top: 1.0, rot: s * 0.5, x: s * 0.08 })]);
+    if (!look.fort) part(sh, moss, [slab(0.72, 0.6, 0.1, { top: 1.06, rot: s * 0.9, x: s * 0.12, z: -0.06 })]);
+    arm.geometry = mergeGeometries(burst(2, 0.9, 0.68, 1.35, { k: 0.85, top: 0.1, rot: 0.25 }));
+    const el = joint(arm, s * 0.08, -1.1);
+    part(el, body, burst(3, 0.85, 0.48, 0.95, { k: 1.25, kt: 1.25, top: 0.15 }));
+    part(el, crack, burst(3, 1.1, 0.62, 0.09, { top: -0.55 }));
+    part(el, rock, [...burst(3, 1.45, 0.84, 1.1, { k: 0.82, kt: 0.82, top: -0.7, rot: s * 0.15 }), slab(1.0, 0.35, 0.5, { k: 0.85, top: -0.95, z: 0.55 })]);
+    elbows.push(el);
+
+    // CHÂN: cột đá ngắn, giáp gối, bàn chân tảng có 3 ngón đá
+    const hip = c[n + 'Hip'], knee = c[n + 'Knee'];
+    hip.position.set(s * 0.62, LEG.hipY, 0);
+    c[n + 'Thigh'].geometry = mergeGeometries(burst(3, 1.12, 0.64, LEG.thigh + 0.2, { k: 0.88, top: 0.1 }));
+    knee.position.set(0, -LEG.thigh, 0);
+    c[n + 'Shin'].geometry = mergeGeometries(burst(3, 1.0, 0.57, LEG.shin + 0.15, { k: 1.15, kt: 1.15, top: 0.1 }));
+    part(knee, rock, [slab(0.75, 0.4, 0.55, { k: 0.6, kt: 0.8, top: 0.28, z: 0.42 })]);
+    const foot = joint(knee, 0, -LEG.shin);
+    part(foot, dark, [slab(1.15, 1.2, 0.45, { k: 1.12, kt: 1.1, top: 0.05, z: 0.08 }), ...[-0.4, 0, 0.4].map((x) => slab(0.34, 0.4, 0.28, { k: 1.1, top: -0.12, x, z: 0.8 }))]);
+    feet.push(foot);
+  });
+  finishBody(c, { elbows, feet, dim: LEG, style: HEAVY, barLift: 1 });
+  Object.assign(c.blockBody, { hump, chest }); // skin gắn đồ lên lưng gù & mặt ngực
+}
+
 export class StoneGolem extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
@@ -60,79 +139,7 @@ export class StoneGolem extends RobloxCharacter {
     super.buildModel();
     const P = this.palette;
     this.root.scale.setScalar(1.2);
-
-    const rockMat = new THREE.MeshStandardMaterial({ color: STONE, roughness: 0.95, flatShading: true });
-    const crackMat = new THREE.MeshStandardMaterial({ color: P.accent, emissive: P.accent, emissiveIntensity: 0.8 });
-    this.materials.push(rockMat, crackMat);
-
-    // Tảng đá trên hai vai
-    for (const [shoulder, sx] of [[this.leftShoulder, -1], [this.rightShoulder, 1]]) {
-      const r = new THREE.Mesh(rockGeo, rockMat);
-      r.scale.set(0.85, 0.65, 0.85);
-      r.position.set(sx * 0.15, 0.35, 0);
-      r.castShadow = true;
-      shoulder.add(r);
-    }
-    // Lưng đá (chỗ cõng đồng đội)
-    const back = new THREE.Mesh(rockGeo, rockMat);
-    back.scale.set(1.05, 0.95, 0.55);
-    back.position.set(0, 0.15, -0.75);
-    back.castShadow = true;
-    this.torso.add(back);
-    // Vết nứt phát sáng trên ngực & mắt
-    for (const [x, y, w, h] of [[-0.35, 0.2, 0.12, 0.9], [0.3, -0.25, 0.7, 0.1], [0.15, 0.45, 0.1, 0.5]]) {
-      const c = new THREE.Mesh(boxGeo, crackMat);
-      c.scale.set(w, h, 0.05);
-      c.position.set(x, y, 0.53);
-      this.torso.add(c);
-    }
-    for (const x of [-0.28, 0.28]) {
-      const eye = new THREE.Mesh(boxGeo, crackMat);
-      eye.scale.set(0.22, 0.12, 0.05);
-      eye.position.set(x, 0.1, 0.64);
-      this.head.add(eye);
-    }
-
-    // Gờ mày đá nhô ra che mắt, hàm vuông, mảnh đá trên đỉnh đầu
-    box(this.head, rockMat, 1.4, 0.24, 0.32, 0, 0.3, 0.55, true);
-    box(this.head, rockMat, 1.05, 0.32, 0.22, 0, -0.42, 0.64);
-    box(this.head, crackMat, 0.6, 0.06, 0.03, 0, -0.42, 0.76); // miệng nứt sáng
-    for (const [x, z, s] of [[-0.3, 0.1, 0.35], [0.25, -0.2, 0.45], [0.05, 0.3, 0.28]]) {
-      const r = new THREE.Mesh(rockGeo, rockMat);
-      r.scale.setScalar(s);
-      r.position.set(x, 0.7, z);
-      this.head.add(r);
-    }
-    // Nắm đấm đá khổng lồ
-    for (const arm of [this.leftArm, this.rightArm]) {
-      const fist = new THREE.Mesh(rockGeo, rockMat);
-      fist.scale.set(0.8, 0.7, 0.8);
-      fist.position.y = -0.95;
-      fist.castShadow = true;
-      arm.add(fist);
-      box(arm, crackMat, 1.04, 0.08, 1.04, 0, -0.35, 0); // vòng nứt cổ tay
-    }
-    // Đá ở đầu gối, chân đá to
-    for (const knee of [this.leftKnee, this.rightKnee]) {
-      const r = new THREE.Mesh(rockGeo, rockMat);
-      r.scale.set(0.55, 0.45, 0.45);
-      r.position.set(0, 0, 0.35);
-      knee.add(r);
-    }
-    addBoots(this, rockMat);
-    // Rêu xanh trên tảng đá vai và lưng
-    const mossMat = stdMat(this, 0x5d8a3a, { roughness: 1 });
-    for (const [sh, s] of [[this.leftShoulder, -1], [this.rightShoulder, 1]]) {
-      const moss = new THREE.Mesh(rockGeo, mossMat);
-      moss.scale.set(0.45, 0.14, 0.38);
-      moss.position.set(s * 0.25, 0.78, -0.15);
-      moss.rotation.y = s * 0.6;
-      sh.add(moss);
-    }
-    const backMoss = new THREE.Mesh(rockGeo, mossMat);
-    backMoss.scale.set(0.6, 0.16, 0.3);
-    backMoss.position.set(-0.2, 0.95, -0.8);
-    this.torso.add(backMoss);
+    buildRokkaBody(this);
   }
 
   // ---------- TRẠNG THÁI ----------
@@ -591,10 +598,8 @@ export class StoneGolem extends RobloxCharacter {
 
   // ---------- ANIMATION: chạy cõng thì cúi người lao tới ----------
   updateAnimations(dt) {
+    this.blockBody.lean = this.runTimer > 0 ? 0.25 : 0;
     super.updateAnimations(dt);
-    if (this.runTimer > 0 && this.isMoving && !this.isPunching) {
-      this.torso.rotation.x = THREE.MathUtils.lerp(this.torso.rotation.x, 0.45, Math.min(1, 12 * dt));
-    }
   }
 
   // ---------- CẬP NHẬT MỖI KHUNG HÌNH ----------

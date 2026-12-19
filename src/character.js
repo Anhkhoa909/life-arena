@@ -5,7 +5,7 @@ import { Vital } from './vitals.js';
 import { UnitStatus } from './status.js';
 import { horizontalDistance } from './world.js';
 import { box, stdMat, addFace, addBoots, markEdges, makeBlobShadow } from './modelParts.js';
-import { buildBlockBody, poseBlockBody, settleBlockBody, BODY_RISE } from './blockBody.js';
+import { buildBlockBody, poseBlockBody, settleBlockBody } from './blockBody.js';
 import { circleHazard } from './hazards.js';
 import { itemBonus, itemHit, EMPTY_BONUS, planPurchase } from './economy.js';
 import { GOLD, ITEM_BY_ID, ARMOR_BUFF } from './skillConfig.js';
@@ -1442,10 +1442,11 @@ export class RobloxCharacter {
     }
 
     if (this.blockBody) {
-      const T = { pitch: targetTorsoPitch, armZ: [targetLeftArmZ, targetRightArmZ], thigh: [targetLeftThigh, targetRightThigh], knee: [targetLeftKnee, targetRightKnee] };
+      const T = { pitch: targetTorsoPitch, roll: targetTorsoRoll, armZ: [targetLeftArmZ, targetRightArmZ], thigh: [targetLeftThigh, targetRightThigh], knee: [targetLeftKnee, targetRightKnee] };
       poseBlockBody(this, T);
-      targetTorsoY += BODY_RISE;
+      targetTorsoY += this.blockBody.rise;
       targetTorsoPitch = T.pitch;
+      targetTorsoRoll = T.roll;
       [targetLeftArmZ, targetRightArmZ] = T.armZ;
       [targetLeftThigh, targetRightThigh] = T.thigh;
       [targetLeftKnee, targetRightKnee] = T.knee;
@@ -1470,10 +1471,7 @@ export class RobloxCharacter {
     this.leftKnee.rotation.x = THREE.MathUtils.lerp(this.leftKnee.rotation.x, targetLeftKnee, lerpSpeed);
     this.rightKnee.rotation.x = THREE.MathUtils.lerp(this.rightKnee.rotation.x, targetRightKnee, lerpSpeed);
 
-    if (this.blockBody) {
-      const run = this.isMoving ? Math.abs(Math.cos(this.runCycle)) * 0.1 : Math.sin(t * 2.2) * 0.015;
-      settleBlockBody(this, lerpSpeed, run);
-    }
+    if (this.blockBody) settleBlockBody(this, lerpSpeed);
 
     // Skin: áo choàng bay theo nhịp chạy, vương miện xoay, hào quang
     if (this.skinCape) {

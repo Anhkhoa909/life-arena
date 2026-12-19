@@ -553,24 +553,25 @@ export const SKINS = {
     desc: 'Bức tường đá cổ đã đứng che thành cổ suốt bao thế kỷ, nay tự đứng dậy. Tháp canh làm đầu, pháo đài làm vai.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng vị vua thứ 1',
     palette: { torso: 0x9a8670, legs: 0x7d6c58, skin: 0x9a8670, accent: 0xffc83d, accentEmissive: 0x7a5200 },
+    block: { rock: 0xa8957c, dark: 0x6f5f4e, moss: 0x4f8a3a, fort: true, noCrack: true },
     build(champ) {
-      for (const m of champ.materials) if (m.color?.getHex?.() === 0x8d8a86) m.color.setHex(0x9a8670);
       stripGear(champ);
       const stone = stdMat(champ, 0xa8957c, { roughness: 0.95, flatShading: true });
       const dark = stdMat(champ, 0x857360, { roughness: 1, flatShading: true });
       const mortar = stdMat(champ, 0x3e342a, { roughness: 1 });
       const slate = stdMat(champ, 0x4a5568, { roughness: 0.7, flatShading: true });
       const iron = stdMat(champ, 0x34363c, { metalness: 0.6, roughness: 0.4 });
-      const wood = stdMat(champ, 0x5a3a1c, { roughness: 0.8 });
       const ivy = stdMat(champ, 0x4f8a3a, { roughness: 1 });
       const glow = stdMat(champ, 0xffc65a, { emissive: 0xffa020, emissiveIntensity: 1.2 });
       const gold = goldMat(champ);
       const H = champ.head, T = champ.torso;
 
-      // Thân: khối đá xây to hơn + mạch vữa so le
-      box(T, stone, 2.3, 2.3, 1.3, 0, 0, 0, true);
-      for (const y of [-0.58, 0, 0.58]) box(T, mortar, 2.33, 0.05, 1.33, 0, y, 0);
-      for (const [x, y] of [[-0.6, -0.87], [0.5, -0.87], [0, -0.29], [-0.85, -0.29], [0.85, -0.29], [-0.5, 0.29], [0.6, 0.29], [0, 0.87], [-0.8, 0.87], [0.8, 0.87]]) box(T, mortar, 0.05, 0.55, 1.33, x, y, 0);
+      // Thân: mạch vữa chạy vòng quanh 3 tấm đá (thân thon dần xuống dưới) + mạch dọc so le ở mặt trước
+      const B = champ.blockBody, chest = B.chest;
+      useBulk({ x: 1, z: 0.74 });
+      const ring = (y) => { const d = (2.4 - y) / 2.3; return burst(3, 3.0 * (1 - 0.38 * d) + 0.04, 1.3 * (1 - 0.15 * d) + 0.04, 0.05, { top: y, rot: Math.PI / 2 }); };
+      part(T, mortar, [2.0, 1.5, 1.0, 0.5].map(ring));
+      for (const [x, y] of [[-0.3, 0.8], [0.35, 0.8], [0.45, 0.3], [-0.45, 0.3], [-0.25, -0.2], [0.3, -0.2], [0, -0.7]]) box(chest, mortar, 0.05, 0.46, 0.06, x, y, -0.01);
       // Đầu: tháp canh - thân đá, sàn, lỗ châu mai, mái ngói nhọn, cờ
       box(H, stone, 1.5, 1.45, 1.5, 0, 0, 0, true);
       box(H, mortar, 1.53, 0.05, 1.53, 0, 0.25, 0);
@@ -583,44 +584,38 @@ export const SKINS = {
       box(H, gold, 0.1, 0.5, 0.1, 0, 2.9, 0);
       const pennant = box(H, stdMat(champ, 0xb8862e, { side: THREE.DoubleSide }), 0.5, 0.26, 0.04, 0.28, 3.0, 0);
       (champ.skinTicks ??= []).push((dt, t) => { pennant.rotation.y = Math.sin(t * 3) * 0.4; });
-      // Mắt: 2 khe bắn tên sáng vàng; miệng: cổng gỗ đai sắt
-      for (const s of [-1, 1]) box(H, glow, 0.14, 0.4, 0.06, s * 0.32, 0.12, 0.76);
-      box(H, wood, 0.56, 0.42, 0.06, 0, -0.42, 0.76);
-      box(H, iron, 0.6, 0.06, 0.07, 0, -0.32, 0.77);
-      box(H, iron, 0.6, 0.06, 0.07, 0, -0.52, 0.77);
-      // Vai: 2 pháo đài vuông có lỗ châu mai
+      // Không mặt (người dùng chọn): bỏ 2 khe tên & cổng gỗ trước kia làm mắt, miệng
+      // Vai: 2 pháo đài vuông có lỗ châu mai, khe tên sáng
+      useBulk({ x: 1, z: 1 });
+      const merlons = (r, y, size) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].filter((j) => i || j).map((j) => slab(size, size, size * 1.1, { top: y, x: i * r, z: j * r })));
       for (const sh of [champ.leftShoulder, champ.rightShoulder]) {
-        box(sh, stone, 1.5, 1.1, 1.5, 0, 0.35, 0, true);
-        box(sh, mortar, 1.53, 0.05, 1.53, 0, 0.4, 0);
-        for (const [x, z] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55], [0, 0.55], [0, -0.55], [-0.55, 0], [0.55, 0]]) box(sh, stone, 0.32, 0.34, 0.32, x, 1.06, z);
-        box(sh, glow, 0.1, 0.3, 0.05, 0, 0.35, 0.76);
+        part(sh, dark, [slab(1.75, 1.75, 0.2, { top: 0.86 })]);
+        part(sh, stone, merlons(0.68, 1.2, 0.34));
+        part(sh, mortar, [slab(1.52, 1.52, 0.05, { top: 0.2 })]);
+        box(sh, glow, 0.12, 0.34, 0.05, 0, 0.4, 0.79);
       }
-      // Tay: ống đá + nắm đấm khối đá vuông đai sắt
-      for (const arm of [champ.leftArm, champ.rightArm]) {
-        box(arm, dark, 1.15, 1.4, 1.15, 0, -0.3, 0);
-        box(arm, mortar, 1.18, 0.05, 1.18, 0, -0.1, 0);
-        box(arm, stone, 1.45, 1.0, 1.45, 0, -1.25, 0, true);
-        for (const y of [-1.0, -1.5]) box(arm, iron, 1.49, 0.1, 1.49, 0, y, 0);
-      }
-      // Chân: cột đá + bệ chân
-      for (const th of [champ.leftThigh, champ.rightThigh]) box(th, dark, 1.15, 1.05, 1.15, 0, 0, 0);
-      for (const shin of [champ.leftShin, champ.rightShin]) {
-        box(shin, dark, 1.15, 1.05, 1.15, 0, 0, 0);
-        box(shin, stone, 1.4, 0.4, 1.55, 0, -0.38, 0.08);
-      }
-      // 2 ngọn đuốc trên ngực (lửa lập loè) + huy hiệu Oriaris giữa
+      // Lưng gù: bệ tường thành có lỗ châu mai
+      part(B.hump, dark, [slab(1.75, 1.45, 0.2, { top: 1.2 })]);
+      part(B.hump, stone, [-0.66, 0, 0.66].flatMap((x) => [slab(0.36, 0.34, 0.36, { top: 1.52, x, z: -0.5 }), slab(0.36, 0.34, 0.36, { top: 1.52, x, z: 0.5 })]));
+      // Nắm đấm đai sắt, mạch vữa trên cột chân
+      [-1, 1].forEach((s, i) => part(B.elbows[i], iron, [burst(3, 1.48, 0.87, 0.11, { top: -0.86, rot: s * 0.15 }), burst(3, 1.33, 0.79, 0.11, { top: -1.48, rot: s * 0.15 })]));
+      for (const th of [champ.leftThigh, champ.rightThigh]) part(th, mortar, burst(3, 1.09, 0.67, 0.05, { top: -0.3 }));
+      for (const shin of [champ.leftShin, champ.rightShin]) part(shin, mortar, burst(3, 1.12, 0.65, 0.05, { top: -0.4 }));
+      // 2 ngọn đuốc hai bên ngực (lửa lập loè) + huy hiệu Oriaris giữa
       const flames = [];
       for (const s of [-1, 1]) {
-        box(T, iron, 0.14, 0.5, 0.14, s * 0.78, 0.3, 0.72);
+        box(chest, iron, 0.14, 0.55, 0.14, s * 0.78, 0.25, 0.12);
+        box(chest, iron, 0.26, 0.08, 0.26, s * 0.78, 0.52, 0.12);
         const f = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.5, 6), glow);
-        f.position.set(s * 0.78, 0.78, 0.72);
-        T.add(f);
+        f.position.set(s * 0.78, 0.8, 0.12);
+        chest.add(f);
         flames.push(f);
       }
       champ.skinTicks.push((dt, t) => flames.forEach((f, i) => { f.scale.set(1, 0.8 + 0.3 * Math.sin(t * 13 + i * 2), 1); }));
-      addOriarisCrest(champ, T, 0.2, 0.67, 0.9);
+      addOriarisCrest(champ, chest, 0.2, 0.05, 0.85);
+      champ.barLift += 1; // tháp canh cao hơn đầu thường
       // Dây thường xuân bò trên đá
-      for (const [p, x, y, z, w, h] of [[T, -0.9, -0.3, 0.66, 0.3, 1.2], [T, 0.95, 0.5, -0.66, 0.35, 1.0], [H, -0.55, -0.1, 0.76, 0.25, 0.7], [champ.rightArm, 0.58, -0.5, 0.3, 0.06, 0.9], [champ.leftShoulder, -0.6, 0.2, 0.76, 0.3, 0.5]]) {
+      for (const [p, x, y, z, w, h] of [[chest, -0.42, -0.45, 0.03, 0.22, 0.8], [H, -0.55, -0.1, 0.76, 0.25, 0.7], [champ.leftShoulder, -0.45, 0.25, 0.79, 0.28, 0.6], [champ.rightShoulder, 0.4, 0.1, 0.78, 0.22, 0.7]]) {
         box(p, ivy, w, h, 0.05, x, y, z);
         box(p, ivy, w * 1.6, h * 0.25, 0.05, x + w * 0.2, y - h * 0.2, z + 0.01);
       }
