@@ -495,19 +495,33 @@ export const SKINS = {
       part(T, gold, burst(4, 1.47, 0.69, 0.07, { top: 0.88 }));
       const crest = addOriarisCrest(champ, T, 1.36, chestZ(1.36) + 0.06, 0.5);
       crest.rotation.x = CHEST_TILT;
-      // Vạt áo đỏ trước / sau: bay theo đùi để chân không đâm xuyên qua
+      // Tà áo đỏ trước / sau dài tới cổ chân, viền vàng. 2 khúc, khớp ở ngang gối:
+      // khúc trên bay theo đùi để chân không đâm xuyên, khúc dưới rủ xuống theo trọng lực
+      const FLAP = 1.54;
       const flaps = [1, -1].map((d) => {
-        const g = new THREE.Group();
-        g.position.set(0, -0.12, d * 0.47);
-        T.add(g);
-        part(g, red, [slab(0.6, 0.06, 1.1, { k: 1.25 })]);
-        part(g, gold, [slab(0.77, 0.1, 0.08, { top: -1.06 })]);
-        return g;
+        const up = new THREE.Group(), low = new THREE.Group();
+        up.position.set(0, -0.12, d * 0.47);
+        low.position.y = -FLAP;
+        T.add(up);
+        up.add(low);
+        const panel = (g, w, k) => {
+          part(g, gold, [slab(w + 0.1, 0.05, FLAP + 0.03, { k })]);  // lớp viền: rộng hơn nhưng mỏng hơn lớp đỏ
+          part(g, red, [slab(w, 0.1, FLAP + 0.03, { k })]);   // dày hơn viền: đỏ cả 2 mặt
+        };
+        panel(up, 0.6, 1.2);
+        panel(low, 0.72, 1.2);
+        part(low, gold, [slab(0.96, 0.13, 0.1, { top: -FLAP + 0.07 })]);
+        return { up, low };
       });
-      champ.skinTicks.push((dt) => {
+      champ.skinTicks.push((dt, t) => {
         const a = champ.leftHip.rotation.x, b = champ.rightHip.rotation.x, k = Math.min(1, 18 * dt);
-        flaps[0].rotation.x = lerp(flaps[0].rotation.x, Math.min(a, b, 0) - 0.05, k);
-        flaps[1].rotation.x = lerp(flaps[1].rotation.x, Math.max(a, b, 0) + 0.05, k);
+        const shin = Math.max(a + champ.leftKnee.rotation.x, b + champ.rightKnee.rotation.x);
+        const pitch = T.rotation.x, sway = Math.sin(t * 1.7) * 0.02;
+        const [f, r] = flaps;
+        f.up.rotation.x = lerp(f.up.rotation.x, Math.min(a, b, 0) - 0.05, k);
+        f.low.rotation.x = lerp(f.low.rotation.x, -f.up.rotation.x - pitch + sway, k);
+        r.up.rotation.x = lerp(r.up.rotation.x, Math.max(a, b, 0) + 0.05, k);
+        r.low.rotation.x = lerp(r.low.rotation.x, Math.min(0.6, Math.max(-pitch, shin - r.up.rotation.x)) + sway, k); // cẳng chân hất ra sau thì đẩy tà lên
       });
       // Giáp vai bạc thêm một lớp phủ xuống bắp tay
       useBulk('arm');

@@ -208,5 +208,11 @@
 - Cân bằng: bản đầu bot chỉ thắng **6%** (roi 247 DPS, chiêu 6-7s). Chỉnh: roi 0.55s/210, Z & X hồi 4.5s (380 / 420), gầm 500, vồ 300, máu 3600; bot kéo khi địch cách > 3.5m, dùng C để đuổi. Giờ **41%** (+6 hoà / 96 trận); thua trắng Tiễn Nữ, Ma Quân, Hỏa Quyền (khắc cứng, chấp nhận).
 - `test_skills` 920/920, `test_online` 96/96. Edge headless: thẻ Kirra trong cửa hàng ổn.
 
+### 113. Terro: thân ghép khối (19/12/2026)
+- Người dùng tự vẽ mẫu thân trên Tinkercad: lấy khối cơ bản xoay / lặp / cắt qua nhau thành khối phức tạp. `src/blockBody.js`: thân = 1 tấm vát xoay 4 lần; tay chân, găng, giày cũng ghép từ tấm vát; mỗi màu trong một khớp gộp 1 mesh.
+- Thêm khớp khuỷu tay & cổ chân; chạy thì gối gập thật, đấm thì tay duỗi. Chân dài hơn nửa người (cao thêm 0.6, thanh máu nâng theo). Không có mặt (người dùng chọn). Chỉ số & tầm trúng đòn không đổi.
+- 2 skin Gusest, Cận Vệ Oriaris dựng lại theo thân mới (màu từng phần: `skin.block`); tà áo Gusest dài tới cổ chân, 2 khúc bay theo chân.
+- `test_skills` 925/925, `test_online` 96/96. Edge headless: chạy, Z / X / C, lướt ở cả 3 ngoại hình, không lỗi.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.
