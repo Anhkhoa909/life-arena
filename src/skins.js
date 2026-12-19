@@ -212,9 +212,9 @@ const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k
 function arisShowcase({ scene, camera, champ, ui }) {
   const DUR = 5.8;
   const camFrom = camera.position.clone();
-  const camNear = new THREE.Vector3(0, 5.4, 16.5);
+  const camNear = new THREE.Vector3(0, 6.2, 21.5); // đủ xa để thấy trọn mũi giáo giơ cao
   const look = new THREE.Vector3(0, 3.4, 0);
-  const lookNear = new THREE.Vector3(0, 3.9, 0);
+  const lookNear = new THREE.Vector3(0, 5.3, 0);
   const halos = champ.skinSpin ?? [];
   const add = (o) => { scene.add(o); return o; };
   const glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
@@ -255,11 +255,13 @@ function arisShowcase({ scene, camera, champ, ui }) {
       const bow = t < 2.2 ? ease(t / 0.6) : 1 - ease((t - 2.2) / 0.4);
       champ.head.rotation.x = 0.45 * bow - 0.25 * (t > 2.3 && t < DUR - 0.8 ? ease((t - 2.3) / 0.4) : 0);
       const raise = t < 2.2 ? 0 : t < DUR - 0.9 ? ease((t - 2.2) / 0.45) : 1 - ease((t - (DUR - 0.9)) / 0.7);
-      champ.rightShoulder.rotation.x = lerp(-0.2, -3.05, raise);
-      champ.rightShoulder.rotation.z = lerp(0, 0.15, raise);
+      champ.rightShoulder.rotation.x = lerp(0.56, -3.05, raise);
+      champ.rightShoulder.rotation.z = 0.16; // 0.56 / 0.16 / -0.1: tư thế vác giáo sau lưng (tyrant.js)
       champ.leftShoulder.rotation.x = lerp(0.1 * bow, -0.9, raise);
       champ.leftShoulder.rotation.z = lerp(-0.25 * bow, -0.9, raise);
-      if (champ.skinCape) champ.skinCape.rotation.x = 0.2 + 0.7 * (t > 2.6 && t < 3.6 ? Math.sin(((t - 2.6) / 1) * Math.PI) : 0);
+      champ.blockBody.elbows[1].rotation.x = lerp(-0.1, 0, raise);
+      champ.poseSpear(0, raise); // giơ giáo dựng đứng lên trời
+      champ.clothFlare = 0.7 * (t > 2.6 && t < 3.6 ? Math.sin(((t - 2.6) / 1) * Math.PI) : 0); // tà áo tung lên khi cột sáng giáng
 
       // Đốm sáng đổ về ngực (0.3 -> 2.4s), bung ra khi vòng mặt trời bùng (2.7s)
       for (const p of parts) {
@@ -311,6 +313,7 @@ function arisShowcase({ scene, camera, champ, ui }) {
       for (const m of [pillar, wave, orb]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
       for (const h of halos) h.obj.scale.setScalar(1);
       champ.head.rotation.x = 0;
+      champ.clothFlare = 0;
       camera.position.copy(camFrom);
       camera.lookAt(look);
       ui.title(false);
@@ -321,23 +324,26 @@ function arisShowcase({ scene, camera, champ, ui }) {
 export const SKINS = {
   // Phần thưởng lớn nhất sự kiện Ngục Linh Hồn: giải phóng đủ 7 vị vua
   // Làm lại 27/11 (người dùng: "hoàng đế xấu quá"): bản đầu gần giống hệt Bạo Quân gốc (vốn trắng vàng).
-  // Giờ: áo trắng ngọc + quần xanh hoàng gia, áo choàng hoàng gia dài chấm đất, vương miện vàng nạm ngọc,
+  // Giờ: áo trắng ngọc + quần & tà xanh hoàng gia, tà sau rộng dài tới cổ chân, vương miện vàng nạm ngọc,
   // vầng hào quang sau đầu, giáp vai vàng, tóc bạch kim, giáo vàng có cánh; bỏ quả cầu cam trên đầu.
   'tyrant-aris': {
     id: 'tyrant-aris', champ: 'tyrant', name: 'Shine Emperor', tier: 'SS', tags: ['event', 'collab'],
     desc: 'Vị Hoàng đế, thuật gia mạnh nhất lịch sử. Ánh sáng tự tìm đến ngài.',
     source: 'Sự kiện Ngục Linh Hồn: giải phóng đủ 7 vị vua',
-    palette: { torso: 0xf6f3ff, legs: 0x1d2a66, accent: 0xffcf4a, accentEmissive: 0x7a5200 },
+    palette: { torso: 0xf6f3ff, legs: 0x2b3f96, accent: 0xffcf4a, accentEmissive: 0x7a5200 },
+    // Thân ghép khối của Solva (19/12/2026): áo ngọc kín người, 4 tà xanh hoàng gia, tà sau rộng như đuôi áo choàng
+    block: {
+      robe: true, train: true, skin: 0xf2c9a4, hair: 0xf4f8ff, trim: 0xffc93c, wrap: 0xfbf8ff, tail: 0x2746b0,
+      spear: { shaft: 0xfffbe8, dark: 0x2746b0, glow: 0x8fc4ff }
+    },
     build(champ) {
       // Vàng sáng (kim loại vừa phải: quá bóng thì không có cảnh phản chiếu -> tối thành nâu đất)
       const gold = stdMat(champ, 0xffd34d, { emissive: 0x8a5a00, emissiveIntensity: 0.55, metalness: 0.35, roughness: 0.3 });
       const pearl = stdMat(champ, 0xfbf8ff, { roughness: 0.45 });
-      const royal = 0x1d2a66;
+      const royal = stdMat(champ, 0x2746b0, { roughness: 0.7 });
       const sapphire = stdMat(champ, 0x2f7bff, { emissive: 0x0a2a88, emissiveIntensity: 0.8, roughness: 0.15, metalness: 0.3 });
 
-      // Bỏ quả cầu cam của bản gốc; tóc thành bạch kim
-      if (champ.headOrb) champ.headOrb.visible = false;
-      champ.head.traverse(o => { if (o.material?.color?.getHex?.() === 0xf3dc98) { o.material = o.material.clone(); o.material.color.setHex(0xf4f8ff); champ.materials.push(o.material); } });
+      champ.headOrb.visible = false; // vương miện thay quả cầu cam của bản gốc
 
       // Vương miện vàng: vành + chóp nhọn hình kim tự tháp quanh đầu (chóp giữa trán cao nhất) + ngọc xanh
       box(champ.head, gold, 1.5, 0.22, 1.5, 0, 0.9, 0);
@@ -413,40 +419,26 @@ export const SKINS = {
         lock.rotation.z = rz;
       }
 
-      // Giáp vai vàng 2 lớp + viền trắng ngọc; giáp tay vàng
-      for (const sh of [champ.leftShoulder, champ.rightShoulder]) {
-        box(sh, pearl, 1.24, 0.22, 1.24, 0, 0.16, 0);
-        box(sh, gold, 1.34, 0.16, 1.34, 0, 0.02, 0);
-        box(sh, gold, 1.0, 0.12, 1.0, 0, 0.32, 0);
-      }
-      for (const arm of [champ.leftArm, champ.rightArm]) box(arm, gold, 1.08, 0.36, 1.08, 0, -0.5, 0);
+      // Giáp vai vàng 2 lớp + viền ngọc, ống tay xanh hoàng gia
+      const T = champ.torso, { chest, elbows } = champ.blockBody;
+      useBulk({ x: 1, z: 1.12 });
+      [[champ.leftShoulder, -1], [champ.rightShoulder, 1]].forEach(([sh, s], i) => {
+        part(sh, gold, [slab(0.62, 0.72, 0.2, { k: 1.35, kt: 1.2, top: 0.52, x: s * 0.1 }), slab(0.92, 0.92, 0.1, { top: 0.1, x: s * 0.14 })]);
+        part(sh, pearl, [slab(0.82, 0.84, 0.24, { k: 1.12, kt: 1.06, top: 0.32, x: s * 0.12 })]);
+        part(sh, sapphire, [slab(0.22, 0.22, 0.16, { k: 1.3, kt: 1.3, top: 0.64, x: s * 0.1, rot: 0.78 })]);
+        part(elbows[i], royal, burst(4, 0.46, 0.19, 0.2, { k: 1.2, kt: 1.2, top: 0.12 }));
+      });
 
-      // Áo choàng hoàng gia dài chấm đất (xanh hoàng gia, viền vàng) + cổ lông trắng
-      const cape = addCape(champ, royal, 0xffcf4a);
-      cape.scale.y = 1.12;
-      box(champ.torso, pearl, 2.3, 0.34, 1.3, 0, 0.98, -0.02);
-      addOriarisCrest(champ, champ.torso, 0.15, 0.56, 0.95);
-      // Đai vàng nạm ngọc
-      box(champ.torso, gold, 2.1, 0.26, 1.1, 0, -0.82, 0);
-      box(champ.torso, sapphire, 0.26, 0.26, 0.1, 0, -0.82, 0.57);
-
-      // Giáo vàng ròng có cánh, ngọc xanh ở chân mũi giáo
-      if (champ.handSpear) {
-        const goldBasic = new THREE.MeshBasicMaterial({ color: 0xffd76a });
-        const white = new THREE.MeshBasicMaterial({ color: 0xfffbe8 });
-        const [shaft, tip] = champ.handSpear.children;
-        if (shaft) shaft.material = goldBasic;
-        if (tip) tip.material = white;
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: 0x5aa0ff }));
-        orb.position.z = 3.75;
-        champ.handSpear.add(orb);
-        for (const s of [-1, 1]) {
-          const wing = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.9, 4), goldBasic);
-          wing.position.set(s * 0.42, 0.12, 3.55);
-          wing.rotation.set(Math.PI / 2, 0, s * -1.0);
-          champ.handSpear.add(wing);
-        }
-      }
+      // Áo: dải xanh hoàng gia giữa ngực viền vàng, huy hiệu Oriaris, cổ áo lông trắng xoè
+      useBulk({ x: 1, z: 1 });
+      part(chest, gold, [slab(0.5, 0.1, 1.5, { k: 0.7, top: 0.5, z: 0.04 })]);
+      part(chest, royal, [slab(0.38, 0.16, 1.5, { k: 0.7, top: 0.49, z: 0.04 })]);
+      addOriarisCrest(champ, chest, 0.12, 0.26, 0.62);
+      useBulk({ x: 1.08, z: 0.95 });
+      part(T, pearl, [...burst(4, 1.12, 0.46, 0.3, { k: 1.3, kt: 1.3, top: 1.98 }), ...burst(4, 1.42, 0.59, 0.12, { top: 1.7 })]);
+      // Khoá đai nạm ngọc
+      useBulk({ x: 1, z: 1 });
+      part(T, sapphire, [slab(0.2, 0.2, 0.24, { top: 0.04, rot: 0.78, z: 0.6 })]);
     },
     aura: 0xffe08a,
     fx: 'shine',            // chiêu có hiệu ứng riêng (tyrant.js: shineSlash / dressShineSpear / ...)

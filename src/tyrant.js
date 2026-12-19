@@ -3,7 +3,9 @@ import { RobloxCharacter } from './character.js';
 import { TYRANT_SKILLS, TYRANT_STATS, CHAMPION } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
-import { box, stdMat, addFace, addBoots, addCuffs } from './modelParts.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { stdMat } from './modelParts.js';
+import { slab, burst, part, joint, useBulk, clearBody, finishBody } from './blockBody.js';
 import { trapezoid } from './indicators.js';
 import { lineHazard, shapeHazard } from './hazards.js';
 
@@ -45,15 +47,11 @@ function glowMat(color, opacity) {
 }
 
 // Ngọn giáo ánh sáng (dọc trục +Z, mũi ở +Z) - dùng cho giáo đang bay
-function makeFlyingSpear() {
+function makeFlyingSpear(look) {
   const g = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 5, 8), new THREE.MeshBasicMaterial({ color: LIGHT }));
-  shaft.rotation.x = Math.PI / 2;
-  g.add(shaft);
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 8), new THREE.MeshBasicMaterial({ color: GOLD }));
-  tip.rotation.x = Math.PI / 2;
-  tip.position.z = 3.0;
-  g.add(tip);
+  const body = buildSpear(null, look);
+  body.position.z = -1.8; // tâm giáo về giữa thân
+  g.add(body);
   const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 5.6, 10, 1, true), glowMat(GOLD, 0.35));
   glow.rotation.x = Math.PI / 2;
   g.add(glow);
@@ -62,12 +60,222 @@ function makeFlyingSpear() {
 
 function disposeTree(obj) {
   obj.traverse(o => {
-    if (o.geometry && o.geometry !== sphereGeo && o.geometry !== cylGeo && o.geometry !== circleGeo && o.geometry !== ringGeo && o.geometry !== fxBoxGeo && o.geometry !== featherGeo) {
+    if (o.geometry && !spearGeos.has(o.geometry) && o.geometry !== sphereGeo && o.geometry !== cylGeo && o.geometry !== circleGeo && o.geometry !== ringGeo && o.geometry !== fxBoxGeo && o.geometry !== featherGeo) {
       o.geometry.dispose();
     }
     if (o.material) o.material.dispose();
   });
 }
+
+// ---------- THÂN GHÉP KHỐI (19/12/2026) ----------
+// Sát thủ ánh sáng: cao, mảnh, chân dài, thân trên để trần, dưới nhiều lớp tà trắng vàng dài tới cổ chân, không mặt.
+// Đứng nghiêng người thủ giáo, chạy thì đổ hẳn người về trước, sải chân dài.
+const SWIFT = {
+  stand: { thigh: [-0.42, 0.22], knee: [0.5, 0.22], pitch: 0.02, armOut: 0.14, elbow: [-0.5, -0.95], spread: 0.1 },
+  run: { base: -0.28, swing: 0.88, knee: 1.6, pitch: 0.16, roll: 0, elbow: -0.95, spread: 0.02, bob: 0.12 },
+  cast: 0.16
+};
+const LEG = { thigh: 1.6, shin: 1.6, foot: 0.28, hipY: -0.25 };
+
+// Huy hiệu mặt trời: 3 miếng vuông mỏng xoay chồng nhau thành sao 12 cánh, mặt hướng +Z
+const sunBadge = (size, t = 0.08) => Array.from({ length: 3 }, (_, i) =>
+  slab(size, size, t + i * 0.012, { top: (t + i * 0.012) / 2, rot: (i * Math.PI) / 6 }).rotateX(Math.PI / 2));
+
+// Skin đổi qua skin.block: { skin, hair, trim, wrap, tail: màu; robe: mặc áo kín (không để trần); train: tà sau rộng; spear: màu giáo }
+function buildSolvaBody(c) {
+  const P = c.palette, look = c.skin?.block ?? {};
+  const pants = c.leftThigh.material, skin = c.leftArm.children[0].material;
+  const gold = stdMat(c, P.accent, { roughness: 0.65 });                                  // vải vàng
+  const trim = stdMat(c, look.trim ?? 0xe0992a, { metalness: 0.35, roughness: 0.4 });                  // viền vàng sẫm
+  const wrap = stdMat(c, look.wrap ?? 0xfffdf6, { roughness: 0.75 });                                  // vải quấn trắng
+  const tail = look.tail ? stdMat(c, look.tail, { roughness: 0.7 }) : gold;               // vải 4 tà chéo
+  const hair = stdMat(c, look.hair ?? HAIR, { roughness: 0.6 });
+  const sun = stdMat(c, 0xff8c1a, { emissive: 0xff6a00, emissiveIntensity: 0.9, roughness: 0.3 });
+  const tan = look.skin ?? 0xe9b184;
+  c.head.material.color.setHex(tan); // da ngăm ấm: tách khỏi vải vàng
+  skin.color.setHex(tan);
+  if (!look.robe) c.torso.material.color.setHex(tan); // thân trên để trần
+  Object.assign(c.torso.material, { roughness: 0.6, metalness: 0 });
+  clearBody(c);
+
+  // THÂN: 1 tấm vát xoay 4 lần, eo thon; hông xoè nhẹ
+  useBulk({ x: 1.08, z: 0.8 });
+  c.torso.geometry = mergeGeometries([
+    ...burst(4, 1.55, 0.54, 1.85, { k: 0.5, top: 1.7 }),
+    ...burst(4, 0.76, 0.32, 0.34, { k: 1.25, top: -0.1 })
+  ]);
+  part(c.torso, trim, burst(4, 0.94, 0.39, 0.1, { top: 0.12 }));
+  part(c.torso, gold, burst(4, 0.98, 0.41, 0.2, { top: 0.02 }));       // đai vải
+  // Cơ ngực, cơ bụng phía trước; bả vai & sống lưng phía sau (cho thân có bề dày khi nhìn nghiêng)
+  const body = c.torso.material;
+  const chest = joint(c.torso, 0, 1.12, 0.5), back = joint(c.torso, 0, 1.12, -0.5);
+  chest.rotation.x = 0.16;
+  back.rotation.x = -0.16;
+  useBulk({ x: 1, z: 1 });
+  part(chest, body, [-1, 1].flatMap((s) => [
+    slab(0.6, 0.3, 0.52, { k: 0.8, kt: 0.75, top: 0.42, rot: s * 0.2, x: s * 0.33 }),
+    ...(look.robe ? [] : [0, 1, 2]).map((i) => slab(0.27 - i * 0.02, 0.16, 0.24, { k: 0.9, kt: 0.8, top: -0.18 - i * 0.26, x: s * 0.155, z: -0.02 }))
+  ]));
+  part(back, body, [-1, 1].flatMap((s) => [
+    slab(0.56, 0.28, 0.7, { k: 0.55, kt: 0.6, top: 0.44, rot: -s * 0.2, x: s * 0.36 }),
+    slab(0.22, 0.14, 0.85, { k: 0.8, top: -0.2, x: s * 0.13 })
+  ]));
+  // Vòng cổ vàng đeo mặt trời
+  useBulk({ x: 1.08, z: 0.95 });
+  part(c.torso, trim, burst(4, 0.98, 0.41, 0.13, { k: 1.12, top: 1.8 }));
+  part(c.torso, skin, burst(2, 0.5, 0.5, 0.4, { top: 2.0 }));
+  useBulk({ x: 1, z: 1 });
+  if (!look.robe) {
+    part(chest, trim, sunBadge(0.42, 0.1)).position.set(0, 0.3, 0.2);
+    part(chest, sun, sunBadge(0.22, 0.1)).position.set(0, 0.3, 0.26);
+  }
+
+  // ĐẦU: không mặt; tóc là các tấm lệch nhau vuốt ra sau
+  c.head.scale.setScalar(0.56);
+  c.head.position.set(0, 2.16, 0.04);
+  useBulk({ x: 1, z: 1 });
+  part(c.head, hair, [
+    slab(1.4, 1.4, 0.34, { k: 1.02, top: 0.86 }), slab(1.15, 1.1, 0.26, { k: 1.2, kt: 1.2, top: 1.06, rot: 0.25, z: -0.05 }),
+    slab(1.42, 0.34, 1.25, { k: 0.75, top: 0.75, z: -0.58 }),
+    ...[-1, 1].map((s) => slab(0.2, 0.8, 0.95, { k: 0.8, kt: 0.5, top: 0.72, x: s * 0.64, z: -0.02 }))
+  ]);
+  for (const [x, y, z, rx, rz, h] of [[-0.36, 0.72, 0.66, 0.12, 0.45, 0.5], [0.08, 0.74, 0.69, 0.1, -0.3, 0.62], [0.46, 0.72, 0.64, 0.12, -0.6, 0.48], // mái
+    [-0.38, 0.95, -0.5, 1.25, 0.25, 0.95], [0.36, 0.98, -0.5, 1.35, -0.25, 1.05], [0, 0.6, -0.62, 0.95, 0, 1.05], [-0.3, 0.2, -0.64, 0.6, 0.15, 0.95], [0.32, 0.22, -0.64, 0.65, -0.15, 0.9]]) {                              // lọn vuốt sau
+    const lock = part(c.head, hair, [slab(z < 0 ? 0.62 : 0.4, z < 0 ? 0.42 : 0.2, h, { k: 0.25, kt: 0.4 })]);
+    lock.position.set(x, y, z);
+    lock.rotation.set(rx, 0, rz);
+  }
+
+  const elbows = [], feet = [];
+  [['left', -1], ['right', 1]].forEach(([n, s]) => {
+    // TAY: để trần, vòng vàng ở bắp tay, bao cổ tay vàng
+    const sh = c[n + 'Shoulder'], arm = c[n + 'Arm'];
+    sh.position.set(s * 0.98, 1.34, 0);
+    useBulk({ x: 1, z: 1.12 });
+    arm.geometry = mergeGeometries([
+      slab(0.5, 0.56, 0.62, { top: 0.26, x: -s * 0.16 }),
+      ...burst(2, 0.46, 0.4, 1.1, { k: 0.82, kt: 0.82, top: 0.08, x: s * 0.1 })
+    ]);
+    part(sh, body, burst(2, 0.58, 0.5, 0.52, { k: 0.85, kt: 0.85, top: 0.34, rot: s * 0.2, x: s * 0.08 })); // cơ vai
+    part(sh, trim, burst(4, 0.62, 0.26, 0.14, { top: -0.3, x: s * 0.1 }));                                     // vòng bắp tay
+    const el = joint(arm, s * 0.1, -0.98);
+    part(el, body, burst(2, 0.42, 0.36, 0.3, { top: 0.12 }));
+    part(el, gold, burst(4, 0.5, 0.21, 0.42, { k: 0.82, kt: 0.82, top: -0.12 }));                              // bao cổ tay
+    part(el, trim, [...burst(4, 0.55, 0.23, 0.07, { top: -0.1 }), ...burst(4, 0.48, 0.2, 0.07, { top: -0.48 })]);
+    part(el, wrap, burst(2, 0.36, 0.3, 0.3, { top: -0.44 }));
+    part(el, skin, [slab(0.42, 0.46, 0.36, { k: 0.85, kt: 0.85, top: -0.68 })]);
+    elbows.push(el);
+
+    // CHÂN: quần vải phồng ở đùi, ống chân quấn trắng ôm gọn
+    const hip = c[n + 'Hip'], knee = c[n + 'Knee'];
+    hip.position.set(s * 0.34, LEG.hipY, 0);
+    useBulk({ x: 1, z: 1.12 });
+    c[n + 'Thigh'].geometry = mergeGeometries(burst(4, 0.62, 0.26, LEG.thigh + 0.14, { k: 0.86, kt: 0.86, top: 0.06 }));
+    knee.position.set(0, -LEG.thigh, 0);
+    c[n + 'Shin'].geometry = mergeGeometries(burst(4, 0.56, 0.24, 0.62, { k: 0.8, kt: 0.8, top: 0.1 }));
+    part(knee, wrap, [...burst(4, 0.42, 0.18, LEG.shin - 0.4, { k: 0.74, kt: 0.74, top: -0.4 }), slab(0.28, 0.26, 0.75, { k: 0.5, kt: 0.2, top: -0.5, z: -0.12 })]);
+    part(knee, trim, [...burst(4, 0.5, 0.21, 0.09, { top: -0.48 }), ...burst(4, 0.4, 0.17, 0.07, { top: -1.12 })]);
+    const foot = joint(knee, 0, -LEG.shin);
+    part(foot, wrap, [slab(0.38, 0.46, 0.34, { k: 1.1, kt: 1.15, top: 0.06 })]);
+    part(foot, gold, [slab(0.34, 0.56, 0.17, { k: 1.15, top: -0.11, z: 0.38 })]);
+    feet.push(foot);
+  });
+
+  // TÀ ÁO NHIỀU LỚP quanh hông: 1 lớp ngắn cố định, 4 tà chéo tới quá gối, tà trước & sau 2 khúc dài tới cổ chân.
+  // yaw: hướng tà quay ra; leg: chân nâng tà này lên (2: cả hai chân)
+  useBulk({ x: 1.08, z: 0.95 });
+  part(c.torso, gold, burst(4, 0.9, 0.37, 0.5, { k: 1.4, kt: 1.4, top: -0.04 }));
+  part(c.torso, trim, burst(4, 1.27, 0.525, 0.07, { top: -0.5 }));
+  useBulk({ x: 1, z: 1 });
+  part(c.torso, trim, sunBadge(0.36, 0.1)).position.set(0, -0.08, 0.52); // khoá đai mặt trời
+  const panel = (yaw, r, w, h, mat, edge, leg, low) => {
+    const base = joint(c.torso, Math.sin(yaw) * r, -0.14, Math.cos(yaw) * r * 0.9);
+    base.rotation.y = yaw;
+    const up = joint(base, 0, 0);
+    const cloth = (g, wTop, k, hem) => {
+      part(g, edge, [slab(wTop + 0.1, 0.05, h + 0.03, { k }), ...(hem ? [slab((wTop + 0.1) * k, 0.12, 0.1, { top: -h + 0.08 })] : [])]);
+      part(g, mat, [slab(wTop, 0.09, h + 0.02, { k })]);
+    };
+    cloth(up, w, 1.2, !low);
+    const lo = low ? joint(up, 0, -h) : null;
+    if (lo) cloth(lo, w * 1.2, 1.15, true);
+    return { up, lo, yaw, leg };
+  };
+  c.cloth = [
+    panel(0, 0.5, 0.5, 1.55, wrap, trim, 2, true),
+    panel(Math.PI, 0.5, look.train ? 0.95 : 0.62, 1.55, wrap, trim, 2, true),
+    ...[-1, 1].flatMap((s, i) => [panel(s * 0.95, 0.5, 0.5, 1.75, tail, trim, i), panel(s * 2.2, 0.5, 0.56, 2.0, tail, trim, i)])
+  ];
+  finishBody(c, { elbows, feet, dim: LEG, style: SWIFT, barLift: 2.25 }); // thanh máu nằm trên quả cầu
+  c.blockBody.chest = chest; // skin gắn đồ lên mặt ngực
+}
+
+// Tà áo: rủ theo trọng lực, chân đá về phía nào thì đẩy tà phía đó lên, chạy thì tà sau tung ra.
+// Góc tính trong hệ trục của thân: > 0 là hất ra ngoài.
+function swayCloth(c, k) {
+  const t = c.animTime, pitch = c.torso.rotation.x, run = c.isMoving || c.isDashing;
+  const thigh = [c.leftHip.rotation.x, c.rightHip.rotation.x];
+  const shin = [thigh[0] + c.leftKnee.rotation.x, thigh[1] + c.rightKnee.rotation.x];
+  const push = (a, leg, cos) => (leg === 2 ? Math.max(-a[0] * cos, -a[1] * cos) : -a[leg] * cos);
+  c.cloth.forEach(({ up, lo, yaw, leg }, i) => {
+    const cos = Math.cos(yaw), wave = Math.sin(t * (run ? 10 : 1.8) + i * 1.1) * (run ? 0.06 : 0.02);
+    const hang = pitch * cos + (run && cos < 0 ? 0.3 : 0) + (c.clothFlare ?? 0) + wave;
+    const a = Math.min(1.35, Math.max(hang + 0.08, push(thigh, leg, cos) + 0.06));
+    up.rotation.x = THREE.MathUtils.lerp(up.rotation.x, -a, k);
+    if (!lo) return;
+    const b = Math.max(hang, Math.min(0.9, push(shin, leg, cos)));
+    lo.rotation.x = THREE.MathUtils.lerp(lo.rotation.x, a - b, k);
+  });
+}
+
+// ---------- GIÁO MẶT TRỜI (ghép khối) ----------
+// Dựng dọc trục đứng rồi ngả cho mũi hướng +Z. at(z): chỗ đặt theo chiều dài giáo, tay nắm ở z = 0.
+let spearParts = null;
+const spearGeos = new Set(); // dùng chung cho mọi cây giáo: không được dispose
+function buildSpear(owner, look = {}) {
+  if (!spearParts) {
+    useBulk({ x: 1, z: 1 });
+    const at = (z) => ({ top: -z });
+    const ring = (z, w, h) => burst(2, w, w, h, at(z));
+    const side = (s, w, h, z, x, tilt) => slab(w, 0.1, h, { k: 0.12, top: 0 }).rotateZ(s * tilt).translate(s * x, -z, 0);
+    const flat = (geos) => { const g = mergeGeometries(geos.flat()).rotateX(-Math.PI / 2); spearGeos.add(g); return g; };
+    spearParts = {
+      shaft: flat([burst(2, 0.15, 0.15, 5.2, at(-1.8))]),
+      dark: flat([[-0.42, -0.2, 0.02, 0.24].map((z) => ring(z, 0.2, 0.14)), ring(-1.15, 0.2, 0.3), ring(1.5, 0.2, 0.1), ring(1.7, 0.2, 0.1)].flat()),
+      gold: flat([
+        ring(-1.75, 0.26, 0.16), slab(0.26, 0.26, 0.5, { k: 0.08, kt: 0.08 }).rotateX(Math.PI).translate(0, 1.72, 0), // đốc nhọn
+        ring(1.6, 0.25, 0.1), ring(2.75, 0.26, 0.14), burst(2, 0.2, 0.2, 0.5, { k: 1.5, kt: 1.5, top: -2.9 }),         // cổ giáo
+        sunBadge(0.66, 0.16).map((g) => g.translate(0, -3.5, 0)),                                                       // mặt trời
+        slab(0.3, 0.12, 0.42, { k: 2.3, top: -3.7 }), slab(0.69, 0.12, 1.45, { k: 0.04, top: -4.12 }),                 // lưỡi chính
+        ...[-1, 1].flatMap((s) => [side(s, 0.2, 0.85, 3.5, 0.3, 0.75), side(s, 0.17, 0.75, 3.85, 0.72, -0.12)])        // 2 ngạnh cong
+      ]),
+      glow: flat([sunBadge(0.34, 0.24).map((g) => g.translate(0, -3.5, 0)), slab(0.14, 0.18, 0.4, { k: 1.8, top: -3.75 }), slab(0.25, 0.18, 1.15, { k: 0.05, top: -4.14 })])
+    };
+  }
+  const g = new THREE.Group();
+  const mats = {
+    shaft: new THREE.MeshStandardMaterial({ color: look.shaft ?? 0xfff3d6, emissive: 0x6a5520, roughness: 0.5 }),
+    dark: new THREE.MeshStandardMaterial({ color: look.dark ?? 0x9a4a1c, roughness: 0.8 }),
+    gold: new THREE.MeshStandardMaterial({ color: GOLD, emissive: 0x8a5a00, emissiveIntensity: 0.6, metalness: 0.3, roughness: 0.3 }),
+    glow: new THREE.MeshBasicMaterial({ color: look.glow ?? 0xfffbe0 })
+  };
+  for (const n in mats) {
+    const m = new THREE.Mesh(spearParts[n], mats[n]);
+    m.castShadow = true;
+    g.add(m);
+    owner?.materials.push(mats[n]);
+  }
+  return g;
+}
+
+// Hướng giáo trong hệ trục của thân: mũi theo dir, mặt lưỡi quay theo face
+const spearQuat = (dir, face) => {
+  const z = new THREE.Vector3(...dir).normalize(), x = new THREE.Vector3(...face).cross(z).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
+};
+const SPEAR_BACK = spearQuat([-0.66, 0.75, -0.04], [0, 0, -1]); // chéo sau lưng: tay ở hông phải, mũi nhô trên vai trái
+const SPEAR_UP = spearQuat([0, 1, 0.08], [0, 0, -1]);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _h = new THREE.Quaternion();
 
 export class SunTyrant extends RobloxCharacter {
   constructor(scene, opts = {}) {
@@ -164,77 +372,30 @@ export class SunTyrant extends RobloxCharacter {
     this.aura.scale.setScalar(2.4 + 1.2 * k * pulse);
   }
 
-  // ---------- MÔ HÌNH (sát thủ, đồ vải gọn nhẹ - KHÔNG giáp): tóc ngả vàng, quả cầu cam trên đầu,
-  // áo trắng viền vàng, quần vàng, khăn quàng & đai vải vàng, áo choàng, giáo ánh sáng ----------
+  // ---------- MÔ HÌNH: thân ghép khối + quả cầu cam trên đầu + giáo mặt trời ----------
   buildModel() {
     super.buildModel();
-    const P = this.palette;
-
-    const goldMat = new THREE.MeshStandardMaterial({ color: GOLD, emissive: 0x664400, metalness: 0.7, roughness: 0.25 });
-    const capeMat = new THREE.MeshStandardMaterial({ color: P.accent, emissive: P.accentEmissive, roughness: 0.6, side: THREE.DoubleSide });
-    const shaftMat = new THREE.MeshBasicMaterial({ color: LIGHT });
-    const tipMat = new THREE.MeshBasicMaterial({ color: GOLD });
-    this.materials.push(goldMat, capeMat, shaftMat, tipMat);
-    const clothMat = stdMat(this, P.accent, { roughness: 0.7 });       // vải vàng
-    const whiteMat = stdMat(this, 0xfffdf6, { roughness: 0.7 });       // vải trắng
-
-    // Áo choàng ngắn sau lưng
-    const cape = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.4), capeMat);
-    cape.position.set(0, -0.3, -0.56);
-    cape.rotation.x = 0.12;
-    cape.castShadow = true;
-    this.torso.add(cape);
-
-    // Mặt kiêu hãnh + tóc hơi ngả vàng phủ kín đỉnh đầu
-    const hairMat = stdMat(this, HAIR, { roughness: 0.6 });
-    addFace(this, this.head, { eye: 0x5a3a08, brow: 0xb8913c, mood: 'proud' });
-    box(this.head, hairMat, 1.38, 0.32, 1.38, 0, 0.72, 0);
-    box(this.head, hairMat, 1.38, 1.0, 0.3, 0, 0.2, -0.56);
-    box(this.head, hairMat, 1.38, 0.2, 0.16, 0, 0.5, 0.62);
-    for (const s of [-1, 1]) box(this.head, hairMat, 0.17, 0.85, 0.7, s * 0.62, 0.18, 0.1);
-    for (const [x, z, rz] of [[-0.35, 0.45, 0.5], [0.1, 0.5, -0.2], [0.45, 0.4, -0.6]]) {
-      const lock = box(this.head, hairMat, 0.34, 0.2, 0.3, x, 0.42, z + 0.25); // lọn mái lệch
-      lock.rotation.z = rz;
-    }
+    buildSolvaBody(this);
 
     // Quả cầu cam phát sáng lơ lửng trên đỉnh đầu
     this.headOrb = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({
       color: 0xff8c1a, emissive: 0xff6a00, emissiveIntensity: 0.9, roughness: 0.3
     }));
     this.materials.push(this.headOrb.material);
-    this.headOrb.scale.setScalar(0.34);
-    this.headOrb.position.y = 1.3;
+    this.headOrbY = 1.95;
+    this.headOrb.scale.setScalar(0.38);
+    this.headOrb.position.y = this.headOrbY;
     const orbGlow = new THREE.Mesh(sphereGeo, glowMat(0xffa040, 0.35));
     orbGlow.scale.setScalar(1.7);
     this.headOrb.add(orbGlow);
     this.head.add(this.headOrb);
 
-    // Áo trắng: viền vàng dọc ngực, khăn quàng cổ vàng có đuôi bay, đai vải vàng
-    box(this.torso, clothMat, 0.22, 1.9, 0.06, 0, 0, 0.52);
-    box(this.torso, clothMat, 1.55, 0.3, 1.15, 0, 0.9, 0);
-    const scarfTail = box(this.torso, clothMat, 0.32, 1.1, 0.08, 0.4, 0.4, -0.68);
-    scarfTail.rotation.set(0.35, 0, -0.2);
-    box(this.torso, clothMat, 2.06, 0.24, 1.06, 0, -0.82, 0);
-    box(this.torso, goldMat, 0.3, 0.3, 0.08, 0, -0.82, 0.54);
-    const sashTail = box(this.torso, clothMat, 0.26, 0.7, 0.06, -0.55, -1.15, 0.56);
-    sashTail.rotation.z = 0.15;
-    // Ống tay vải trắng viền vàng, quấn ống chân trắng
-    addCuffs(this, clothMat, 0.18, -0.45);
-    addBoots(this, whiteMat);
-
-    // Giáo ánh sáng trên tay phải: cầm ngang, mũi chĩa về phía trước (+Z).
-    // updateAnimations xoay bù để giáo luôn nằm ngang dù tay giơ lên hay hạ xuống.
+    // Giáo trên tay phải: bình thường vác chéo sau lưng, ra đòn thì vung ra trước (xem poseSpear)
     this.handSpear = new THREE.Group();
-    this.handSpear.position.set(0, -0.85, 0);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 5.6, 8), shaftMat);
-    shaft.rotation.x = Math.PI / 2;
-    shaft.position.z = 1.0;
-    this.handSpear.add(shaft);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 8), tipMat);
-    tip.rotation.x = Math.PI / 2;
-    tip.position.z = 4.35;
-    this.handSpear.add(tip);
-    this.rightArm.add(this.handSpear);
+    this.handSpear.add(buildSpear(this, this.skin?.block?.spear));
+    this.blockBody.elbows[1].add(this.handSpear);
+    this.spearBack = 1;   // 1: đang vác sau lưng, 0: đang chĩa ra trước
+    this.spearReady = 0;  // còn bao lâu nữa mới thu giáo về lưng
 
     // Hào quang: thân người phát sáng vàng (emissive) + quầng sáng bao quanh
     this.glowMats = this.materials.slice(0, 4); // đầu, thân, chân, da của lớp gốc
@@ -248,34 +409,60 @@ export class SunTyrant extends RobloxCharacter {
     this.group.add(this.aura);
   }
 
-  // ---------- ĐÂM GIÁO ----------
-  // Luôn đâm bằng tay phải (tay cầm giáo) + giáo luôn nằm ngang
+  // ---------- CẦM GIÁO ----------
   updateAnimations(dt) {
     super.updateAnimations(dt);
-    if (this.headOrb) {
-      // Quả cầu cam nhấp nhô nhẹ, sáng rực hơn khi Hào Quang lên bậc
-      this.headOrb.position.y = 1.3 + Math.sin(this.animTime * 3) * 0.07;
-      this.headOrb.material.emissiveIntensity = 0.9 + 0.5 * (this.radiance / this.radianceMax);
-    }
     if (!this.handSpear) return;
+    // Quả cầu cam nhấp nhô nhẹ, sáng rực hơn khi Hào Quang lên bậc
+    this.headOrb.position.y = this.headOrbY + Math.sin(this.animTime * 3) * 0.07;
+    this.headOrb.material.emissiveIntensity = 0.9 + 0.5 * (this.radiance / this.radianceMax);
+    swayCloth(this, Math.min(1, 12 * dt));
+
+    const el = this.blockBody.elbows, L = THREE.MathUtils.lerp;
+    const punching = this.isPunching && this.punchTimer > 0;
+    const active = punching || this.isGathering || this.isBlocking || this.castPoseTimer > 0 || (this.sun && !this.sun.fired) || this.spears.length > 0;
+    // Đánh xong còn thủ giáo một lúc rồi mới thu về lưng (đánh liên tiếp không bị giật qua lại)
+    this.spearReady = active ? 0.8 : Math.max(0, this.spearReady - dt);
+    const out = this.spearReady > 0;
+    this.spearBack = L(this.spearBack, out ? 0 : 1, Math.min(1, (out ? 40 : 9) * dt));
+
     let thrust = 0;
-    if (this.isPunching && this.punchTimer > 0) {
-      const prog = 1 - this.punchTimer / 0.22;
-      thrust = Math.sin(prog * Math.PI);
-      this.rightShoulder.rotation.x = -0.35 - 1.1 * thrust; // đưa tay ra trước
-      this.leftShoulder.rotation.x = THREE.MathUtils.lerp(this.leftShoulder.rotation.x, 0.3, Math.min(1, 20 * dt));
+    if (punching) {
+      // Co khuỷu lấy đà rồi duỗi thẳng tay đâm, tay trái co sau hông
+      thrust = Math.sin((1 - this.punchTimer / 0.22) * Math.PI);
+      this.rightShoulder.rotation.x = -0.35 - 1.1 * thrust;
+      this.leftShoulder.rotation.x = L(this.leftShoulder.rotation.x, 0.3, Math.min(1, 20 * dt));
+      el[1].rotation.x = -1.2 * (1 - thrust);
+      el[0].rotation.x = -1.1;
     } else if (this.isGathering) {
       // Tụ sáng: giơ cao giáo lên trời
       const k = Math.min(1, 14 * dt);
-      this.rightShoulder.rotation.x = THREE.MathUtils.lerp(this.rightShoulder.rotation.x, -2.9, k);
-      this.leftShoulder.rotation.x = THREE.MathUtils.lerp(this.leftShoulder.rotation.x, -0.6, k);
+      this.rightShoulder.rotation.x = L(this.rightShoulder.rotation.x, -2.9, k);
+      this.leftShoulder.rotation.x = L(this.leftShoulder.rotation.x, -0.6, k);
+      el[1].rotation.x = L(el[1].rotation.x, 0, k);
+    } else if (!out) {
+      // Vác giáo: tay phải đưa ra sau hông, giữ yên kể cả khi chạy
+      const k = this.spearBack;
+      this.rightShoulder.rotation.x = L(this.rightShoulder.rotation.x, 0.56, k);
+      this.rightShoulder.rotation.z = L(this.rightShoulder.rotation.z, 0.16, k);
+      el[1].rotation.x = L(el[1].rotation.x, -0.1, k);
     }
-    // Xoay bù góc vai + góc người -> giáo nằm ngang, mũi hơi chếch lên
-    const a = this.rightShoulder.rotation.x + this.torso.rotation.x;
-    this.handSpear.rotation.x = -a - 0.12;
-    // Giáo phóng ra phía trước (theo hướng thân người, đổi sang hệ trục của cánh tay)
-    const push = 1.6 * thrust;
-    this.handSpear.position.set(0, -0.85 + push * Math.sin(a), push * Math.cos(a));
+    this.poseSpear(thrust);
+  }
+
+  // Đặt hướng giáo theo hệ trục của thân rồi đổi sang hệ trục của bàn tay (tay xoay kiểu gì giáo vẫn đúng hướng).
+  // up (0..1): dựng đứng giáo lên trời (hoạt cảnh của skin)
+  poseSpear(thrust = 0, up = 0) {
+    const k = this.spearBack * (1 - up);
+    _m.makeRotationX(-0.12 - this.torso.rotation.x);          // chĩa ra trước, nằm ngang, mũi hơi chếch lên
+    const q = _q.setFromRotationMatrix(_m);
+    if (up > 0) q.slerp(SPEAR_UP, up);
+    q.slerp(SPEAR_BACK, k);
+    const hand = _h.copy(this.rightShoulder.quaternion).multiply(this.blockBody.elbows[1].quaternion).invert();
+    this.handSpear.quaternion.copy(hand).multiply(q);
+    // Vác sau lưng thì nắm gần giữa cán (giáo tụt xuống); đâm thì giáo phóng ra trước; giơ lên trời thì nắm sát mũi
+    this.handSpear.position.set(0, 0, 1.6 * thrust - 0.9 * k - 2 * up).applyQuaternion(this.handSpear.quaternion);
+    this.handSpear.position.y -= 0.86;
   }
 
   // Đánh thường: đâm giáo (logic trúng của lớp gốc) + hiệu ứng chém
@@ -455,7 +642,7 @@ export class SunTyrant extends RobloxCharacter {
     this.faceTowards(this.position.clone().add(dir));
     this.castPoseTimer = 0.15;
 
-    const mesh = makeFlyingSpear();
+    const mesh = makeFlyingSpear(this.skin?.block?.spear);
     mesh.position.copy(this.position).addScaledVector(dir, 1.0);
     mesh.position.y = 2.6;
     mesh.rotation.y = Math.atan2(dir.x, dir.z);

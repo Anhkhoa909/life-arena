@@ -221,5 +221,12 @@
 - Skin Tường Đá Cổ dựng lại theo thân mới: đầu tháp canh, vai pháo đài, lưng là bệ tường có lỗ châu mai, mạch vữa, đai sắt, đuốc, dây leo; bỏ mắt khe tên & miệng cổng gỗ.
 - `test_skills` 925/925, `test_online` 96/96. Edge headless: Bắt Cóc, Pháo Thạch + Vật, Vạn Thạch Hoá, lướt, không lỗi.
 
+### 115. Solva: thân ghép khối + giáo mới + Shine Emperor (19/12/2026)
+- Cao, mảnh, chân dài; thân trên để trần (cơ ngực, bụng, bả vai bằng khối), vòng cổ mặt trời, bao cổ tay vàng. Không có mặt. Da đổi từ vàng sang ngăm ấm cho khỏi lẫn vào vải vàng.
+- Tà áo nhiều lớp: 1 lớp ngắn, 4 tà chéo, tà trước & sau 2 khúc dài tới cổ chân; chân đá về phía nào thì tà phía đó bay lên (`swayCloth`).
+- Giáo ghép khối: lưỡi có lõi sáng, 2 ngạnh cong, mặt trời ở cổ giáo, chỗ nắm quấn da, đốc nhọn; giáo bay của chiêu Z cũng là cây này. Bình thường vác chéo sau lưng, ra đòn thì vung ra trước, 0,8 giây sau mới thu về (`poseSpear`).
+- Shine Emperor dựng lại theo thân mới: áo ngọc kín người, giáp vai vàng, tà xanh hoàng gia, tà sau rộng thay áo choàng, giáo lõi xanh. Hoạt cảnh: giơ giáo dựng đứng lên trời, camera lùi ra cho thấy trọn mũi giáo.
+- `test_skills` 925/925 (sửa 1 kiểm tra: skin Aris giờ có tà áo dài thay cho áo choàng), `test_online` 96/96. Edge headless: đánh thường, Z, X, C, tụ sáng, hoạt cảnh, không lỗi.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.
