@@ -273,7 +273,7 @@ const spearQuat = (dir, face) => {
   const z = new THREE.Vector3(...dir).normalize(), x = new THREE.Vector3(...face).cross(z).normalize();
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
 };
-const SPEAR_BACK = spearQuat([-0.66, 0.75, -0.04], [0, 0, -1]); // chéo sau lưng: tay ở hông phải, mũi nhô trên vai trái
+const SPEAR_BACK = spearQuat([0.72, -0.69, 0.04], [0, 0, -1]); // chéo sau lưng: tay ở hông phải, mũi chúc xuống, đuôi nhô trên vai trái
 const SPEAR_UP = spearQuat([0, 1, 0.08], [0, 0, -1]);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _h = new THREE.Quaternion();
 
@@ -460,8 +460,8 @@ export class SunTyrant extends RobloxCharacter {
     q.slerp(SPEAR_BACK, k);
     const hand = _h.copy(this.rightShoulder.quaternion).multiply(this.blockBody.elbows[1].quaternion).invert();
     this.handSpear.quaternion.copy(hand).multiply(q);
-    // Vác sau lưng thì nắm gần giữa cán (giáo tụt xuống); đâm thì giáo phóng ra trước; giơ lên trời thì nắm sát mũi
-    this.handSpear.position.set(0, 0, 1.6 * thrust - 0.9 * k - 2 * up).applyQuaternion(this.handSpear.quaternion);
+    // Vác sau lưng thì nắm gần mũi (lưỡi không chạm đất); đâm thì giáo phóng ra trước; giơ lên trời thì nắm sát mũi
+    this.handSpear.position.set(0, 0, 1.6 * thrust - 2.1 * k - 2 * up).applyQuaternion(this.handSpear.quaternion);
     this.handSpear.position.y -= 0.86;
   }
 
