@@ -1,0 +1,195 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { markEdges, stdMat } from './modelParts.js';
+
+// ========================================================
+// THÂN GHÉP KHỐI (người dùng tự vẽ mẫu, 19/12/2026)
+// Ý tưởng: lấy vài khối cơ bản, xoay / lặp / cho cắt qua nhau -> một khối tổng phức tạp.
+// Viên gạch chính là "tấm vát" (hộp thon về một đầu); thân = 1 tấm xoay 4 lần (0, 45, 90, 135 độ).
+// Khối nào cử động cùng nhau và cùng màu thì gộp làm một mesh; qua khớp thì tách.
+// Khung giữ nguyên tên khớp cũ (torso, leftShoulder, leftKnee...) nên hoạt ảnh & chiêu cũ vẫn chạy,
+// thêm khớp mới: khuỷu tay và cổ chân (champ.blockBody).
+// ========================================================
+
+// Cỡ từng phần, tách 2 chiều: x = bề ngang (nhìn từ trước), z = bề dày (trước ra sau). Không đổi chiều cao.
+const BULK = { torso: { x: 1.1, z: 0.825 }, arm: { x: 1.1, z: 1.32 }, leg: { x: 1.1, z: 1.32 } };
+const HEAD = 0.57; // cỡ đầu so với đầu hộp cũ
+let bulk = BULK.torso; // đang dựng phần nào thì lấy số của phần đó
+export const useBulk = (name) => { bulk = BULK[name]; }; // skin gọi trước khi dựng đồ cho phần đó
+
+// Tấm vát: rộng w, dày t, cao h, đầu dưới thon còn k lần; mặt trên ở độ cao top; xoay quanh trục đứng
+export function slab(w, t, h, { k = 1, kt = 1, top = 0, rot = 0, x = 0, z = 0 } = {}) {
+  const g = markEdges(new THREE.BoxGeometry(w, h, t));
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const low = p.getY(i) < 0;
+    p.setXYZ(i, p.getX(i) * (low ? k : 1), p.getY(i) + top - h / 2, p.getZ(i) * (low ? kt : 1));
+  }
+  g.rotateY(rot).translate(x, 0, z).scale(bulk.x, 1, bulk.z); // kéo giãn sau khi xoay: cả chùm tấm dẹt đều
+  g.computeVertexNormals();
+  return g;
+}
+
+// Chùm n tấm xoay đều quanh trục. Mỗi tấm lệch cao độ một chút để các mặt trùng nhau không nhấp nháy.
+export function burst(n, w, t, h, o = {}) {
+  return Array.from({ length: n }, (_, i) => slab(w, t, h, { ...o, top: (o.top ?? 0) - i * 0.006, rot: (o.rot ?? 0) + (i * Math.PI) / n }));
+}
+
+export function part(parent, mat, geos) {
+  const m = new THREE.Mesh(mergeGeometries(geos.flat()), mat);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+
+const joint = (parent, x, y, z = 0) => {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  parent.add(g);
+  return g;
+};
+
+const THIGH = 1.5, SHIN = 1.5, FOOT = 0.3, HIP_Y = -0.3; // chân dài 3.3, hơn nửa chiều cao
+export const BODY_RISE = THIGH + SHIN + FOOT - 2.7;      // người cao hơn thân hộp cũ bao nhiêu (chân cũ: 2.7 tính tới hông này)
+
+// Mặt trước của thân ở độ cao y (thân thon dần xuống eo) và độ nghiêng của nó: để gắn đồ lên ngực
+export const chestZ = (y) => 0.9 * BULK.torso.z * (1 - 0.51 * (1.75 - y) / 1.95);
+export const CHEST_TILT = 0.192;
+
+// Màu từng phần; skin ghi đè bằng skin.block (mỗi mục: [màu, tuỳ chọn vật liệu])
+const COLORS = {
+  metal: [0x8a93a6, { metalness: 0.6, roughness: 0.35 }],   // giáp vai, giáp gối, khoá đai, đốt ngón tay
+  glove: [0x3a4150, { metalness: 0.5, roughness: 0.45 }],   // găng loe
+  fist: null,                                               // nắm đấm (null: cùng màu găng)
+  belt: [0x3a4150, { metalness: 0.5, roughness: 0.45 }],
+  boot: [0x4a3423, { roughness: 0.8 }],
+  sleeve: null                                              // cẳng tay (null: màu da)
+};
+
+// Thay thân hộp cũ của tướng bằng thân ghép khối. Gọi cuối buildModel, trước khi gắn mặt & tóc.
+export function buildBlockBody(c) {
+  const cloth = c.torso.material, legs = c.leftThigh.material, skin = c.leftArm.children[0].material;
+  const P = c.palette;
+  const look = c.skin?.block ?? {};
+  const pick = (k, fallback) => { const v = look[k] ?? COLORS[k]; return v ? stdMat(c, v[0], v[1]) : fallback; };
+  legs.color.setHex(look.legs ?? (c.team === 'red' ? 0x7d4a56 : 0x4d6089)); // quần sáng hơn bảng màu gốc: khỏi chìm vào nền tối trong trận
+  const metal = pick('metal'), glove = pick('glove'), belt = pick('belt');
+  const fist = pick('fist', glove), sleeve = pick('sleeve', skin);
+  const glow = stdMat(c, P.accent, { emissive: P.accent, emissiveIntensity: 0.9 });
+  const boot = pick('boot');
+
+  // Bỏ đồ trang trí của thân cũ, giữ đầu và các khớp
+  const keep = new Set([c.head, c.leftShoulder, c.rightShoulder, c.leftHip, c.rightHip]);
+  for (const o of [...c.torso.children]) if (!keep.has(o)) c.torso.remove(o);
+  for (const arm of [c.leftArm, c.rightArm]) arm.clear();
+
+  // THÂN: 1 tấm vát x 4; hông: tấm đó lật ngược
+  bulk = BULK.torso;
+  c.torso.geometry = mergeGeometries([
+    ...burst(4, 1.8, 0.61, 1.95, { k: 0.49, top: 1.75 }),
+    ...burst(4, 0.8, 0.34, 0.32, { k: 1.2, top: -0.16 })
+  ]);
+  part(c.torso, belt, burst(4, 1.04, 0.42, 0.22, { top: -0.06 }));      // đai
+  part(c.torso, metal, [slab(0.34, 0.1, 0.28, { k: 0.6, top: -0.03, z: 0.54 })]);
+  if (!c.skin) {
+    const crest = part(c.torso, glow, [slab(0.42, 0.06, 0.46, { k: 0.15 })]); // phù hiệu nêm trên mảng ngực
+    crest.position.set(0, 1.4, 0.705);
+    crest.rotation.x = CHEST_TILT;
+  }
+
+  c.head.scale.setScalar(HEAD);
+  c.head.position.y = 1.72 + HEAD * 0.625;
+
+  const B = { elbows: [], feet: [], elbowTarget: [0, 0] };
+  [['left', -1], ['right', 1]].forEach(([n, s]) => {
+    // TAY
+    bulk = BULK.arm;
+    const sh = c[n + 'Shoulder'], arm = c[n + 'Arm'];
+    sh.position.set(s * 1.14, 1.33, 0);
+    arm.position.set(0, 0, 0);
+    arm.geometry = mergeGeometries([
+      slab(0.61, 0.61, 0.72, { top: 0.3, x: -s * 0.22 }),                 // khối vai cắm vào thân
+      slab(0.52, 0.54, 1.1, { k: 0.8, kt: 0.8, top: 0.06, x: s * 0.12 }) // bắp tay
+    ]);
+    part(sh, metal, [slab(0.5, 0.74, 0.2, { k: 1.35, kt: 1.12, top: 0.42, x: s * 0.08 }), slab(0.34, 0.5, 0.14, { k: 1.3, top: 0.52, x: s * 0.04 })]);
+    part(sh, glow, [slab(0.7, 0.85, 0.06, { top: 0.22, x: s * 0.08 })]);
+    const el = joint(arm, s * 0.12 * bulk.x, -0.98);
+    part(el, sleeve, burst(2, 0.42, 0.3, 0.5, { k: 0.95, top: 0.08 }));
+    part(el, glove, burst(4, 0.48, 0.2, 0.55, { k: 1.4, top: -0.22 }));  // găng loe
+    part(el, fist, [slab(0.56, 0.58, 0.4, { k: 0.85, kt: 0.85, top: -0.74 })]);
+    part(el, glow, burst(4, 0.6, 0.25, 0.08, { top: -0.38 }));
+    if (!look.plainFist) part(el, metal, [slab(0.46, 0.14, 0.16, { top: -0.86, z: 0.29 })]);  // đốt ngón tay
+    B.elbows.push(el);
+
+    // CHÂN
+    bulk = BULK.leg;
+    const hip = c[n + 'Hip'], knee = c[n + 'Knee'];
+    hip.position.set(s * 0.36, HIP_Y, 0);
+    c[n + 'Thigh'].position.set(0, 0, 0);
+    c[n + 'Thigh'].geometry = mergeGeometries(burst(4, 0.64, 0.28, THIGH + 0.12, { k: 0.72, kt: 0.72, top: 0.06 }));
+    knee.position.set(0, -THIGH, 0);
+    c[n + 'Shin'].position.set(0, 0, 0);
+    c[n + 'Shin'].geometry = mergeGeometries([
+      ...burst(4, 0.48, 0.21, SHIN, { k: 0.72, kt: 0.72, top: 0.08 }),
+      slab(0.34, 0.3, SHIN * 0.6, { k: 0.5, kt: 0.2, top: -0.08, z: -0.14 })     // bắp chân
+    ]);
+    const cap = part(knee, metal, [slab(0.36, 0.14, 0.42, { k: 0.3, kt: 0.6 })]); // giáp gối hình nêm
+    cap.position.set(0, 0.2, 0.25 * bulk.z);
+    part(knee, boot, burst(4, 0.56, 0.23, 0.66, { k: 0.8, kt: 0.8, top: -SHIN + 0.66 }));
+    const foot = joint(knee, 0, -SHIN);
+    part(foot, boot, [slab(0.44, 0.5, 0.36, { k: 1.1, kt: 1.15, top: 0.06 }), slab(0.4, 0.5, 0.2, { k: 1.15, top: -0.1, z: 0.42 })]);
+    B.feet.push(foot);
+  });
+  c.blockBody = B;
+  c.barLift = BODY_RISE;             // thanh máu & sao choáng nhích lên theo chiều cao mới
+  c.status.starHeight += BODY_RISE;
+}
+
+// Tư thế mục tiêu cho thân mới. T: các góc mục tiêu mà updateAnimations vừa tính (sửa tại chỗ).
+export function poseBlockBody(c, T) {
+  const B = c.blockBody;
+  const planted = c.isGrounded && !c.isLeaping;
+  const special = c.isStomping || c.isRoaring || c.isDashing || c.isCharging || c.castPoseTimer > 0;
+  B.toe = [0, 0];
+  let el = [-0.28, -0.28]; // khuỷu hơi co khi đứng yên
+  if (planted && c.isMoving && !special) {
+    // Bước chạy: chân đưa ra trước thì gối gập gọn lại, chạm đất thì gần thẳng
+    [0, Math.PI].forEach((off, i) => {
+      const f = c.runCycle + off, swing = Math.max(0, Math.cos(f + 0.5));
+      T.thigh[i] = -0.2 - 0.72 * Math.sin(f);
+      T.knee[i] = 0.25 + 1.4 * swing;
+      B.toe[i] = 0.55 * swing;
+    });
+    el = [-1.35, -1.35];
+  } else if (planted && !special) {
+    for (let i = 0; i < 2; i++) { T.thigh[i] -= 0.14; T.knee[i] += 0.28; } // đứng: gối hơi chùng
+  }
+  // Thân cúi / ngửa thì chân vẫn đứng vững trên đất
+  if (planted && !c.isDashing && !c.isCharging) for (let i = 0; i < 2; i++) T.thigh[i] -= T.pitch;
+  if (c.isLeaping) el = [-0.5, -0.5];
+  if (c.isRoaring) el = [-1.1, -1.1];
+  if (c.isBlocking) el = [-1.5, -1.5];
+  if (c.isPunching && !c.isLeaping) {
+    const right = c.comboIndex === 1 || c.comboIndex === 3;
+    const ext = Math.sin(THREE.MathUtils.clamp(1 - c.punchTimer / 0.22, 0, 1) * Math.PI);
+    el = [-1.7, -1.7];                        // tay kia thủ thế
+    el[right ? 1 : 0] = -1.7 * (1 - ext);     // tay đấm duỗi thẳng
+  }
+  B.elbowTarget = el;
+}
+
+// Sau khi các khớp đã nội suy: xoay khuỷu, cổ chân, rồi hạ / nâng người cho bàn chân vừa chạm đất
+export function settleBlockBody(c, k, bob) {
+  const B = c.blockBody, p = c.torso.rotation.x;
+  let down = 0;
+  [[c.leftHip, c.leftKnee], [c.rightHip, c.rightKnee]].forEach(([hip, knee], i) => {
+    B.elbows[i].rotation.x = THREE.MathUtils.lerp(B.elbows[i].rotation.x, B.elbowTarget[i], k);
+    const a = p + hip.rotation.x, b = a + knee.rotation.x;
+    const flat = c.isGrounded && !c.isLeaping ? -b + (B.toe?.[i] ?? 0) : 0.35;
+    B.feet[i].rotation.x = THREE.MathUtils.lerp(B.feet[i].rotation.x, flat, k);
+    down = Math.max(down, THIGH * Math.cos(a) + SHIN * Math.cos(b) + FOOT);
+  });
+  // Đang chạy: sải chân rộng nhất là lúc cả người bay qua, không hụp xuống theo chân
+  if (c.isMoving && !c.isStomping) down = Math.max(down, THIGH + SHIN + FOOT - 0.22);
+  if (c.isGrounded && !c.isLeaping) c.torso.position.y = down - HIP_Y * Math.cos(p) + bob;
+}

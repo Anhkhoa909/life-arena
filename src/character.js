@@ -5,6 +5,7 @@ import { Vital } from './vitals.js';
 import { UnitStatus } from './status.js';
 import { horizontalDistance } from './world.js';
 import { box, stdMat, addFace, addBoots, markEdges, makeBlobShadow } from './modelParts.js';
+import { buildBlockBody, poseBlockBody, settleBlockBody, BODY_RISE } from './blockBody.js';
 import { circleHazard } from './hazards.js';
 import { itemBonus, itemHit, EMPTY_BONUS, planPurchase } from './economy.js';
 import { GOLD, ITEM_BY_ID, ARMOR_BUFF } from './skillConfig.js';
@@ -780,6 +781,8 @@ export class RobloxCharacter {
     this.rightShin.castShadow = true;
     this.rightKnee.add(this.rightShin);
 
+    // Terro (cả skin): thân ghép khối (blockBody.js); skin đổi màu từng phần qua skin.block
+    if (this.championId === 'brawler') buildBlockBody(this);
     if (this.championId === 'brawler') this.buildBrawlerGear();
   }
 
@@ -792,7 +795,7 @@ export class RobloxCharacter {
     const glowMat = stdMat(this, P.accent, { emissive: P.accent, emissiveIntensity: 0.9 });
     const bootMat = stdMat(this, 0x2a1d14, { roughness: 0.8 });
 
-    addFace(this, this.head, { mood: 'fierce' });
+    if (!this.blockBody) addFace(this, this.head, { mood: 'fierce' }); // thân ghép khối: không có mặt (người dùng chọn)
 
     // Tóc đen dựng ngược
     box(this.head, hairMat, 1.36, 0.3, 1.36, 0, 0.7, 0);
@@ -810,6 +813,8 @@ export class RobloxCharacter {
       const tail = box(this.head, glowMat, 0.16, 0.75, 0.08, s * 0.18, 0.15, -0.78);
       tail.rotation.set(0.6, 0, s * 0.35);
     }
+
+    if (this.blockBody) return; // thân ghép khối đã có sẵn giáp vai, găng, đai, giày
 
     // Giáp vai
     for (const sh of [this.leftShoulder, this.rightShoulder]) {
@@ -1436,6 +1441,14 @@ export class RobloxCharacter {
       targetRightArm = -1.1;
     }
 
+    if (this.blockBody) {
+      const T = { pitch: targetTorsoPitch, thigh: [targetLeftThigh, targetRightThigh], knee: [targetLeftKnee, targetRightKnee] };
+      poseBlockBody(this, T);
+      targetTorsoY += BODY_RISE;
+      [targetLeftThigh, targetRightThigh] = T.thigh;
+      [targetLeftKnee, targetRightKnee] = T.knee;
+    }
+
     // Giới hạn <= 1: khi FPS thấp (dt lớn) hệ số > 1 sẽ làm khớp xoay vọt quá đà và dao động
     const lerpSpeed = Math.min(1, 26.0 * dt);
     this.torso.position.y = THREE.MathUtils.lerp(this.torso.position.y, targetTorsoY, lerpSpeed);
@@ -1454,6 +1467,11 @@ export class RobloxCharacter {
 
     this.leftKnee.rotation.x = THREE.MathUtils.lerp(this.leftKnee.rotation.x, targetLeftKnee, lerpSpeed);
     this.rightKnee.rotation.x = THREE.MathUtils.lerp(this.rightKnee.rotation.x, targetRightKnee, lerpSpeed);
+
+    if (this.blockBody) {
+      const run = this.isMoving ? Math.abs(Math.cos(this.runCycle)) * 0.1 : Math.sin(t * 2.2) * 0.015;
+      settleBlockBody(this, lerpSpeed, run);
+    }
 
     // Skin: áo choàng bay theo nhịp chạy, vương miện xoay, hào quang
     if (this.skinCape) {
