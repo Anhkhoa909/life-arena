@@ -1442,9 +1442,11 @@ export class RobloxCharacter {
     }
 
     if (this.blockBody) {
-      const T = { pitch: targetTorsoPitch, thigh: [targetLeftThigh, targetRightThigh], knee: [targetLeftKnee, targetRightKnee] };
+      const T = { pitch: targetTorsoPitch, armZ: [targetLeftArmZ, targetRightArmZ], thigh: [targetLeftThigh, targetRightThigh], knee: [targetLeftKnee, targetRightKnee] };
       poseBlockBody(this, T);
       targetTorsoY += BODY_RISE;
+      targetTorsoPitch = T.pitch;
+      [targetLeftArmZ, targetRightArmZ] = T.armZ;
       [targetLeftThigh, targetRightThigh] = T.thigh;
       [targetLeftKnee, targetRightKnee] = T.knee;
     }

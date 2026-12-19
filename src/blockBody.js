@@ -124,7 +124,7 @@ export function buildBlockBody(c) {
     // CHÂN
     bulk = BULK.leg;
     const hip = c[n + 'Hip'], knee = c[n + 'Knee'];
-    hip.position.set(s * 0.36, HIP_Y, 0);
+    hip.position.set(s * 0.4, HIP_Y, 0);
     c[n + 'Thigh'].position.set(0, 0, 0);
     c[n + 'Thigh'].geometry = mergeGeometries(burst(4, 0.64, 0.28, THIGH + 0.12, { k: 0.72, kt: 0.72, top: 0.06 }));
     knee.position.set(0, -THIGH, 0);
@@ -151,6 +151,7 @@ export function poseBlockBody(c, T) {
   const planted = c.isGrounded && !c.isLeaping;
   const special = c.isStomping || c.isRoaring || c.isDashing || c.isCharging || c.castPoseTimer > 0;
   B.toe = [0, 0];
+  B.spread = c.isLeaping ? 0.12 : 0.2; // dạng chân (rad): tung chiêu thì đứng tấn rộng
   let el = [-0.28, -0.28]; // khuỷu hơi co khi đứng yên
   if (planted && c.isMoving && !special) {
     // Bước chạy: chân đưa ra trước thì gối gập gọn lại, chạm đất thì gần thẳng
@@ -161,8 +162,15 @@ export function poseBlockBody(c, T) {
       B.toe[i] = 0.55 * swing;
     });
     el = [-1.35, -1.35];
+    B.spread = 0.03;
   } else if (planted && !special) {
-    for (let i = 0; i < 2; i++) { T.thigh[i] -= 0.14; T.knee[i] += 0.28; } // đứng: gối hơi chùng
+    // Thế đứng võ sĩ (người dùng chê chân chụm "hèn"): dạng chân, chân trái bước lên trước, lưng thẳng, tay hơi giang
+    T.thigh[0] -= 0.3; T.knee[0] += 0.34;
+    T.thigh[1] += 0.02; T.knee[1] += 0.2;
+    T.pitch -= 0.1;
+    T.armZ[0] -= 0.1; T.armZ[1] += 0.1;
+    B.spread = 0.17;
+    el = [-0.45, -0.35];
   }
   // Thân cúi / ngửa thì chân vẫn đứng vững trên đất
   if (planted && !c.isDashing && !c.isCharging) for (let i = 0; i < 2; i++) T.thigh[i] -= T.pitch;
@@ -182,12 +190,18 @@ export function poseBlockBody(c, T) {
 export function settleBlockBody(c, k, bob) {
   const B = c.blockBody, p = c.torso.rotation.x;
   let down = 0;
+  B.open = THREE.MathUtils.lerp(B.open ?? 0, B.spread ?? 0, k);
   [[c.leftHip, c.leftKnee], [c.rightHip, c.rightKnee]].forEach(([hip, knee], i) => {
     B.elbows[i].rotation.x = THREE.MathUtils.lerp(B.elbows[i].rotation.x, B.elbowTarget[i], k);
     const a = p + hip.rotation.x, b = a + knee.rotation.x;
     const flat = c.isGrounded && !c.isLeaping ? -b + (B.toe?.[i] ?? 0) : 0.35;
     B.feet[i].rotation.x = THREE.MathUtils.lerp(B.feet[i].rotation.x, flat, k);
-    down = Math.max(down, THIGH * Math.cos(a) + SHIN * Math.cos(b) + FOOT);
+    // Dạng chân sang bên, gối & mũi chân mở ra; bàn chân xoay ngược lại để vẫn áp phẳng mặt đất
+    const s = i ? 1 : -1;
+    hip.rotation.y = s * B.open * 1.3;
+    hip.rotation.z = s * B.open;
+    B.feet[i].rotation.z = -s * B.open;
+    down = Math.max(down, (THIGH * Math.cos(a) + SHIN * Math.cos(b)) * Math.cos(B.open) + FOOT);
   });
   // Đang chạy: sải chân rộng nhất là lúc cả người bay qua, không hụp xuống theo chân
   if (c.isMoving && !c.isStomping) down = Math.max(down, THIGH + SHIN + FOOT - 0.22);

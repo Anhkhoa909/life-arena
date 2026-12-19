@@ -212,6 +212,7 @@
 - Người dùng tự vẽ mẫu thân trên Tinkercad: lấy khối cơ bản xoay / lặp / cắt qua nhau thành khối phức tạp. `src/blockBody.js`: thân = 1 tấm vát xoay 4 lần; tay chân, găng, giày cũng ghép từ tấm vát; mỗi màu trong một khớp gộp 1 mesh.
 - Thêm khớp khuỷu tay & cổ chân; chạy thì gối gập thật, đấm thì tay duỗi. Chân dài hơn nửa người (cao thêm 0.6, thanh máu nâng theo). Không có mặt (người dùng chọn). Chỉ số & tầm trúng đòn không đổi.
 - 2 skin Gusest, Cận Vệ Oriaris dựng lại theo thân mới (màu từng phần: `skin.block`); tà áo Gusest dài tới cổ chân, 2 khúc bay theo chân.
+- Thế đứng võ sĩ (người dùng chê chân chụm "hèn"): dạng chân rộng bằng vai, mũi chân mở, chân trái bước lên trước, lưng thẳng, tay hơi giang; chạy thì chân khép lại.
 - `test_skills` 925/925, `test_online` 96/96. Edge headless: chạy, Z / X / C, lướt ở cả 3 ngoại hình, không lỗi.
 
 ### Việc có thể làm tiếp
