@@ -248,5 +248,11 @@
 - Dáng đứng / chạy riêng (`LADY`): thẳng người, bước ngắn. Chân bị váy che nên ẩn đi để không chọc thủng váy. Chỉ số không đổi.
 - `test_skills` 925/925, `test_online` 96/96. Edge headless: mặc skin này đánh trận 1v1 (đánh thường, Z, X, C), không lỗi.
 
+### 119. Fera: thân ghép khối (20/12/2026)
+- Pháp sư bộ tộc mang dấu 3 linh thú: mũ trùm nguyên da đầu sói (mõm, nanh, tai) & áo choàng lông 4 khúc; vai trái lông vũ đại bàng; vai phải vảy hydra. Váy 2 tầng viền lông, 4 tà dài, vòng cổ nanh thú. Không có mặt.
+- Gậy mới: 3 vuốt xương ôm ngọc linh hồn. Đứng thì chống gậy, chạy thì chĩa ra trước, đánh thường vung đầu gậy, Z / X / C giơ cao; lúc phóng C tay trái chỉ theo tia quét.
+- 3 viên ngọc ở đai sáng dần theo bậc Thú Hồn (không bị tối theo người). Chỉ số & chiêu không đổi; 3 linh thú gọi ra vẫn là mô hình cũ.
+- `test_skills` 925/925, `test_online` 96/96. Edge headless: trận 1v1 đánh thường, Z, X, C, không lỗi.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

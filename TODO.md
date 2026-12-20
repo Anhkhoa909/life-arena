@@ -22,7 +22,7 @@
 - [ ] Skin Bậc 1 "Venkai Morra · Nữ Chúa Dạ Tiệc" cho Kirra: ra sau (sự kiện / bán riêng).
 
 ## Tướng để sau
-- [ ] Thân ghép khối (`src/blockBody.js`) cho 8 tướng còn lại: đã có Terro, Rokka, Solva, Selyx, Venya (cả skin). Tiếp theo: nhóm mặc váy (Fera, Gelia, Campa), tà áo dùng `clothPanel` / `swayCloth`, váy xếp tầng xem `skirtTiers` của Venya.
+- [ ] Thân ghép khối (`src/blockBody.js`) cho 7 tướng còn lại: đã có Terro, Rokka, Solva, Selyx, Venya (cả skin), Fera. Tiếp theo: nhóm mặc váy (Gelia, Campa), tà áo dùng `clothPanel` / `swayCloth`, váy xếp tầng xem `skirtTiers` của Venya.
 - [ ] `test_online` chập chờn: mục 2v2 đối đầu "máu 4 tướng khớp (lệch < 400)" thỉnh thoảng rớt (đo 20/12: bản trước Selyx 1/16, bản sau 2/16 lần chạy; lệch 1700-2200). Xem là lệch máu thật giữa 2 máy hay do chụp đúng lúc tướng vừa trúng đòn / hồi sinh.
 - [ ] **Oriaris Aris** làm tướng riêng (không làm skin): thuật gia mạnh nhất, bộ chiêu **không dựa vào sát thương to** (khống chế, đọc trận, phản đòn...); ấn ký tím của Vocalt có thể làm nội tại. Ra ở sự kiện sau Đại Tiệc.
 
