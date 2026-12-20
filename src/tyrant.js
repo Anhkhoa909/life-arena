@@ -5,7 +5,7 @@ import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { stdMat } from './modelParts.js';
-import { slab, burst, part, joint, useBulk, clearBody, finishBody } from './blockBody.js';
+import { slab, burst, part, joint, useBulk, clearBody, finishBody, clothPanel, swayCloth } from './blockBody.js';
 import { trapezoid } from './indicators.js';
 import { lineHazard, shapeHazard } from './hazards.js';
 
@@ -188,19 +188,7 @@ function buildSolvaBody(c) {
   part(c.torso, trim, burst(4, 1.27, 0.525, 0.07, { top: -0.5 }));
   useBulk({ x: 1, z: 1 });
   part(c.torso, trim, sunBadge(0.36, 0.1)).position.set(0, -0.08, 0.52); // khoá đai mặt trời
-  const panel = (yaw, r, w, h, mat, edge, leg, low) => {
-    const base = joint(c.torso, Math.sin(yaw) * r, -0.14, Math.cos(yaw) * r * 0.9);
-    base.rotation.y = yaw;
-    const up = joint(base, 0, 0);
-    const cloth = (g, wTop, k, hem) => {
-      part(g, edge, [slab(wTop + 0.1, 0.05, h + 0.03, { k }), ...(hem ? [slab((wTop + 0.1) * k, 0.12, 0.1, { top: -h + 0.08 })] : [])]);
-      part(g, mat, [slab(wTop, 0.09, h + 0.02, { k })]);
-    };
-    cloth(up, w, 1.2, !low);
-    const lo = low ? joint(up, 0, -h) : null;
-    if (lo) cloth(lo, w * 1.2, 1.15, true);
-    return { up, lo, yaw, leg };
-  };
+  const panel = (...a) => clothPanel(c, ...a);
   c.cloth = [
     panel(0, 0.5, 0.5, 1.55, wrap, trim, 2, true),
     panel(Math.PI, 0.5, look.train ? 0.95 : 0.62, 1.55, wrap, trim, 2, true),
@@ -208,24 +196,6 @@ function buildSolvaBody(c) {
   ];
   finishBody(c, { elbows, feet, dim: LEG, style: SWIFT, barLift: 2.25 }); // thanh máu nằm trên quả cầu
   c.blockBody.chest = chest; // skin gắn đồ lên mặt ngực
-}
-
-// Tà áo: rủ theo trọng lực, chân đá về phía nào thì đẩy tà phía đó lên, chạy thì tà sau tung ra.
-// Góc tính trong hệ trục của thân: > 0 là hất ra ngoài.
-function swayCloth(c, k) {
-  const t = c.animTime, pitch = c.torso.rotation.x, run = c.isMoving || c.isDashing;
-  const thigh = [c.leftHip.rotation.x, c.rightHip.rotation.x];
-  const shin = [thigh[0] + c.leftKnee.rotation.x, thigh[1] + c.rightKnee.rotation.x];
-  const push = (a, leg, cos) => (leg === 2 ? Math.max(-a[0] * cos, -a[1] * cos) : -a[leg] * cos);
-  c.cloth.forEach(({ up, lo, yaw, leg }, i) => {
-    const cos = Math.cos(yaw), wave = Math.sin(t * (run ? 10 : 1.8) + i * 1.1) * (run ? 0.06 : 0.02);
-    const hang = pitch * cos + (run && cos < 0 ? 0.3 : 0) + (c.clothFlare ?? 0) + wave;
-    const a = Math.min(1.35, Math.max(hang + 0.08, push(thigh, leg, cos) + 0.06));
-    up.rotation.x = THREE.MathUtils.lerp(up.rotation.x, -a, k);
-    if (!lo) return;
-    const b = Math.max(hang, Math.min(0.9, push(shin, leg, cos)));
-    lo.rotation.x = THREE.MathUtils.lerp(lo.rotation.x, a - b, k);
-  });
 }
 
 // ---------- GIÁO MẶT TRỜI (ghép khối) ----------

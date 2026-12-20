@@ -228,5 +228,12 @@
 - Shine Emperor dựng lại theo thân mới: áo ngọc kín người, giáp vai vàng, tà xanh hoàng gia, tà sau rộng thay áo choàng, giáo lõi xanh. Hoạt cảnh: giơ giáo dựng đứng lên trời, camera lùi ra cho thấy trọn mũi giáo.
 - `test_skills` 925/925 (sửa 1 kiểm tra: skin Aris giờ có tà áo dài thay cho áo choàng), `test_online` 96/96. Edge headless: đánh thường, Z, X, C, tụ sáng, hoạt cảnh, không lỗi.
 
+### 116. Selyx: thân ghép khối + Sứ Giả Vocalt (20/12/2026)
+- Ninja gọn, khom người thủ thế: mũ trùm sâu chỉ thấy bóng tối (không mặt), phù hiệu trăng khuyết trên vành mũ đổi màu theo dạng trăng, vạt áo bắt chéo, khăn quàng 2 đuôi nhiều khúc lượn sóng, đại phi tiêu 4 cánh đeo sau lưng (chỉ trang trí).
+- Có khuỷu tay: tay trước co lại cầm phi tiêu, lúc phi thì giật qua vai rồi quất thẳng ra. Trăng Tròn vẫn đổi áo trắng, viền màu phe giữ nguyên. Chỉ số & chiêu không đổi.
+- Skin Sứ Giả Vocalt dựng lại theo thân mới: áo khoác dài viền đỏ, mặt nạ sứ thon cằm, mũ chóp dài, ổ khoá & chùm chìa khoá ở đai, chìa khoá ngục khổng lồ sau lưng thay đại phi tiêu.
+- Tà áo (`clothPanel`, `swayCloth`) chuyển từ `tyrant.js` sang `blockBody.js` để các tướng mặc váy dùng chung.
+- `test_skills` 925/925. `test_online` 96/96, đôi lúc rớt "máu 4 tướng khớp" (bản cũ cũng vậy, xem TODO). Edge headless: trận 1v1 đánh thường, Z, X, C, không lỗi.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

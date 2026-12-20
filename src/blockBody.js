@@ -226,3 +226,38 @@ export function settleBlockBody(c, k) {
   if (c.isMoving && !c.isStomping) down = Math.max(down, (thigh + shin + foot) * 0.933);
   if (c.isGrounded && !c.isLeaping) c.torso.position.y = down - hipY * Math.cos(p) + bob;
 }
+
+// ---------- TÀ ÁO (Solva, Selyx...) ----------
+// Một tà quanh hông: yaw = hướng quay ra, leg = chân nâng tà này lên (2: cả hai chân), low = thêm khúc dưới.
+// Gom các tà vào c.cloth rồi gọi swayCloth mỗi khung hình.
+export function clothPanel(c, yaw, r, w, h, mat, edge, leg, low) {
+  const base = joint(c.torso, Math.sin(yaw) * r, -0.14, Math.cos(yaw) * r * 0.9);
+  base.rotation.y = yaw;
+  const up = joint(base, 0, 0);
+  const cloth = (g, wTop, k, hem) => {
+    part(g, edge, [slab(wTop + 0.1, 0.05, h + 0.03, { k }), ...(hem ? [slab((wTop + 0.1) * k, 0.12, 0.1, { top: -h + 0.08 })] : [])]);
+    part(g, mat, [slab(wTop, 0.09, h + 0.02, { k })]);
+  };
+  cloth(up, w, 1.2, !low);
+  const lo = low ? joint(up, 0, -h) : null;
+  if (lo) cloth(lo, w * 1.2, 1.15, true);
+  return { up, lo, yaw, leg };
+}
+
+// Tà áo: rủ theo trọng lực, chân đá về phía nào thì đẩy tà phía đó lên, chạy thì tà sau tung ra.
+// Góc tính trong hệ trục của thân: > 0 là hất ra ngoài.
+export function swayCloth(c, k) {
+  const t = c.animTime, pitch = c.torso.rotation.x, run = c.isMoving || c.isDashing;
+  const thigh = [c.leftHip.rotation.x, c.rightHip.rotation.x];
+  const shin = [thigh[0] + c.leftKnee.rotation.x, thigh[1] + c.rightKnee.rotation.x];
+  const push = (a, leg, cos) => (leg === 2 ? Math.max(-a[0] * cos, -a[1] * cos) : -a[leg] * cos);
+  c.cloth.forEach(({ up, lo, yaw, leg }, i) => {
+    const cos = Math.cos(yaw), wave = Math.sin(t * (run ? 10 : 1.8) + i * 1.1) * (run ? 0.06 : 0.02);
+    const hang = pitch * cos + (run && cos < 0 ? 0.3 : 0) + (c.clothFlare ?? 0) + wave;
+    const a = Math.min(1.35, Math.max(hang + 0.08, push(thigh, leg, cos) + 0.06));
+    up.rotation.x = THREE.MathUtils.lerp(up.rotation.x, -a, k);
+    if (!lo) return;
+    const b = Math.max(hang, Math.min(0.9, push(shin, leg, cos)));
+    lo.rotation.x = THREE.MathUtils.lerp(lo.rotation.x, a - b, k);
+  });
+}

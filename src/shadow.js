@@ -3,7 +3,9 @@ import { RobloxCharacter } from './character.js';
 import { SHADOW_SKILLS, SHADOW_STATS, CHAMPION, TOWER } from './skillConfig.js';
 import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
-import { box, stdMat, addFace, addBoots } from './modelParts.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { stdMat } from './modelParts.js';
+import { slab, burst, part, joint, useBulk, clearBody, finishBody, clothPanel, swayCloth } from './blockBody.js';
 
 // ========================================================
 // TƯỚNG 10: ẢNH SÁT · NGUYỆT ẢNH PHI TIÊU (xạ thủ phi tiêu, ý tưởng của người dùng, 27/11/2026)
@@ -76,6 +78,169 @@ function flatMesh(geo, mat, y = 0.06) {
   return m;
 }
 
+// ---------- THÂN GHÉP KHỐI (20/12/2026) ----------
+// Ninja ánh trăng: gọn, khom người thủ thế, mũ trùm sâu chỉ thấy bóng tối (không mặt), khăn quàng 2 đuôi dài,
+// đại phi tiêu 4 cánh đeo sau lưng. Chạy thì đổ người sát về trước.
+const NINJA = {
+  stand: { thigh: [-0.75, 0.35], knee: [1.0, 0.4], pitch: 0.16, armOut: 0.14, elbow: [-1.5, -0.8], spread: 0.15 },
+  run: { base: -0.32, swing: 0.88, knee: 1.6, pitch: 0.26, roll: 0, elbow: -1.0, spread: 0.02, bob: 0.1 },
+  cast: 0.2
+};
+const LEG = { thigh: 1.5, shin: 1.5, foot: 0.28, hipY: -0.25 };
+// Trăng Tròn: quần áo trắng (skin đổi qua skin.block.full)
+const FULL_LOOK = { torso: 0xf4f6ff, legs: 0xdfe4f2, hood: 0xffffff };
+
+// Dải vải nhiều khúc nối nhau (đuôi khăn): trả về các khớp từ gốc tới ngọn
+function ribbon(parent, mat, x, y, z, w, h, n) {
+  const joints = [];
+  for (let i = 0, g = parent; i < n; i++) {
+    g = i ? joint(g, 0, -h) : joint(g, x, y, z);
+    part(g, mat, [slab(w * (1 + i * 0.14), 0.08, h + 0.04, { k: 1.14 })]);
+    joints.push(g);
+  }
+  return joints;
+}
+
+// Skin đổi qua skin.block: { full: màu dạng Trăng Tròn, coat: áo khoác dài, noStar: bỏ đại phi tiêu sau lưng }
+function buildSelyxBody(c) {
+  const P = c.palette, look = c.skin?.block ?? {};
+  const top = c.torso.material, pants = c.leftThigh.material;
+  const hood = stdMat(c, P.hood, { roughness: 0.75 });
+  const cloth = stdMat(c, P.torso, { roughness: 0.75, side: THREE.DoubleSide }); // lớp áo ngoài, tà áo
+  const wrap = stdMat(c, P.legs, { roughness: 0.8 });                            // vải quấn tay chân, khăn che mặt
+  const accent = stdMat(c, P.accent, { emissive: P.accentEmissive, roughness: 0.45 });
+  const steel = stdMat(c, 0xb4bed6, { roughness: 0.3, metalness: 0.5 });
+  const dark = stdMat(c, 0x3c4260, { roughness: 0.4, metalness: 0.45 });
+  c.head.material.color.setHex(0x0b0a14); // trong mũ trùm chỉ có bóng tối
+  Object.assign(top, { roughness: 0.75, metalness: 0 });
+  clearBody(c);
+
+  // THÂN: 1 tấm vát xoay 4 lần, eo thon
+  useBulk({ x: 1, z: 0.8 });
+  c.torso.geometry = mergeGeometries([
+    ...burst(4, 1.5, 0.52, 1.8, { k: 0.52, top: 1.65 }),
+    ...burst(4, 0.76, 0.32, 0.34, { k: 1.25, top: -0.1 })
+  ]);
+  // Vạt áo bắt chéo trước ngực, viền màu phe
+  const chest = joint(c.torso, 0, 0.95, 0.5);
+  chest.rotation.x = 0.16;
+  useBulk({ x: 1, z: 1 });
+  for (const s of [1, -1]) {
+    const flap = joint(chest, s * 0.17, 0.1, s * 0.025 - 0.02);
+    flap.rotation.z = -s * 0.36;
+    part(flap, cloth, [slab(0.56, 0.16, 1.1, { k: 0.8, top: 0.5 })]);
+    part(flap, accent, [slab(0.09, 0.19, s > 0 ? 1.08 : 0.6, { top: 0.49, x: -s * 0.25 })]);
+  }
+  // Đai lưng: dải màu phe, túi phi tiêu 2 bên hông
+  useBulk({ x: 1, z: 0.86 });
+  part(c.torso, wrap, burst(4, 1.0, 0.42, 0.44, { top: 0.2 }));
+  part(c.torso, accent, burst(4, 1.05, 0.44, 0.13, { top: 0.05 }));
+  useBulk({ x: 1, z: 1 });
+  part(c.torso, dark, [-1, 1].map((s) => slab(0.2, 0.42, 0.42, { k: 0.85, top: -0.1, x: s * 0.6, z: 0.05 })));
+  part(c.torso, steel, [-1, 1].map((s) => slab(0.23, 0.45, 0.1, { top: -0.08, x: s * 0.6, z: 0.05 })));
+
+  // KHĂN QUÀNG: 2 vòng dày lệch nhau quanh cổ, 2 đuôi dài bay sau lưng
+  useBulk({ x: 1.05, z: 0.95 });
+  part(c.torso, accent, burst(4, 1.12, 0.46, 0.3, { k: 1.15, top: 1.9 }));
+  part(c.torso, accent, burst(4, 1.1, 0.46, 0.5, { top: 1.8, rot: 0.1 })); // lõi khăn: không hở cổ
+  part(c.torso, accent, burst(4, 1.4, 0.58, 0.28, { k: 0.97, top: 1.68, rot: 0.2 }));
+  useBulk({ x: 1, z: 1 });
+  c.scarfTails = [ribbon(c.torso, accent, -0.5, 1.7, -0.42, 0.32, 0.74, 4), ribbon(c.torso, accent, -0.28, 1.68, -0.5, 0.28, 0.62, 3)];
+
+  // ĐẠI PHI TIÊU 4 cánh đeo chéo sau lưng
+  if (!look.noStar) {
+    const big = c.backStar = joint(c.torso, 0.06, 0.8, -0.62);
+    big.rotation.set(-0.14, 0, Math.PI / 4);
+    for (let i = 0; i < 4; i++) {
+      const arm = joint(big, 0, 0);
+      arm.rotation.z = (i * Math.PI) / 2;
+      part(arm, steel, [slab(0.07, 0.07, 1.22, { k: 7, top: 1.36 })]);             // cánh nhọn
+      part(arm, dark, [slab(0.04, 0.11, 0.9, { k: 7, top: 1.04 })]);               // sống cánh sẫm
+    }
+    part(big, accent, Array.from({ length: 4 }, (_, i) => slab(0.42, 0.2, 0.174, { top: 0.087 }).rotateZ((i * Math.PI) / 4)));
+  }
+
+  // ĐẦU: mũ trùm sâu nhô ra trước, chóp vuốt ra sau, khăn che nửa dưới
+  c.head.scale.setScalar(0.57);
+  c.head.position.set(0, 2.22, 0.06);
+  const H = c.head;
+  part(H, hood, [
+    slab(1.1, 1.2, 0.36, { k: 1.38, kt: 1.32, top: 0.9, z: -0.02 }),
+    slab(1.54, 0.4, 1.4, { k: 0.82, top: 0.58, z: -0.6 }),
+    ...[-1, 1].map((s) => slab(0.24, 1.5, 1.3, { kt: 0.72, top: 0.58, x: s * 0.68, z: 0.06 }))
+  ]);
+  const brim = part(H, hood, [slab(1.5, 0.3, 0.34, { k: 0.94, kt: 0.7, top: 0.17 })]);
+  brim.position.set(0, 0.5, 0.72);
+  brim.rotation.x = -0.3;
+  const tip = part(H, hood, [slab(0.22, 0.2, 1.05, { k: 4.6, kt: 4.2, top: 1.0 })]);
+  tip.position.set(0, 0.54, -0.3);
+  tip.rotation.x = -1.05;
+  part(H, wrap, [slab(1.24, 0.24, 0.6, { k: 0.78, kt: 0.6, top: -0.12, z: 0.66 }), slab(0.5, 0.2, 0.42, { k: 0.4, top: -0.16, z: 0.76 })]);
+  // Phù hiệu trăng khuyết trên vành mũ (đổi màu theo dạng trăng)
+  c.moonBadge = new THREE.Mesh(crescentGeo, steel);
+  c.moonBadge.scale.setScalar(0.24);
+  c.moonBadge.position.set(-0.06, 0.74, 0.84);
+  c.moonBadge.rotation.x = -0.12;
+  H.add(c.moonBadge);
+
+  const elbows = [], feet = [];
+  [['left', -1], ['right', 1]].forEach(([n, s]) => {
+    // TAY: giáp vai nhỏ 2 lớp, cẳng tay quấn vải, bao cổ tay thép
+    const sh = c[n + 'Shoulder'], arm = c[n + 'Arm'];
+    sh.position.set(s * 0.95, 1.28, 0);
+    useBulk({ x: 1, z: 1.12 });
+    arm.geometry = mergeGeometries([
+      slab(0.5, 0.54, 0.6, { top: 0.26, x: -s * 0.16 }),
+      ...burst(2, 0.44, 0.38, 1.08, { k: 0.8, kt: 0.8, top: 0.08, x: s * 0.1 })
+    ]);
+    part(sh, dark, [slab(0.4, 0.54, 0.18, { k: 1.35, kt: 1.15, top: 0.36, x: s * 0.07 }), slab(0.48, 0.55, 0.18, { k: 1.2, kt: 1.1, top: 0.16, x: s * 0.11 })]);
+    part(sh, accent, [slab(0.59, 0.62, 0.05, { top: 0.0, x: s * 0.11 })]);
+    const el = joint(arm, s * 0.1, -0.96);
+    part(el, wrap, burst(2, 0.38, 0.33, 0.78, { k: 0.88, kt: 0.88, top: 0.12 }));
+    part(el, dark, burst(4, 0.47, 0.2, 0.36, { k: 0.86, kt: 0.86, top: -0.18 }));
+    part(el, accent, [...burst(4, 0.5, 0.21, 0.07, { top: -0.12 }), ...burst(4, 0.43, 0.18, 0.06, { top: -0.54 })]);
+    part(el, wrap, [slab(0.38, 0.42, 0.34, { k: 0.85, kt: 0.85, top: -0.64 })]);
+    elbows.push(el);
+
+    // CHÂN: quần phồng túm ở gối, ống chân quấn vải, giày vải tách mũi
+    const hip = c[n + 'Hip'], knee = c[n + 'Knee'];
+    hip.position.set(s * 0.34, LEG.hipY, 0);
+    c[n + 'Thigh'].geometry = mergeGeometries(burst(4, 0.64, 0.27, LEG.thigh + 0.12, { k: 0.88, kt: 0.88, top: 0.06 }));
+    knee.position.set(0, -LEG.thigh, 0);
+    c[n + 'Shin'].geometry = mergeGeometries(burst(4, 0.58, 0.25, 0.5, { k: 0.72, kt: 0.72, top: 0.12 }));
+    part(knee, wrap, [...burst(4, 0.42, 0.18, LEG.shin - 0.3, { k: 0.76, kt: 0.76, top: -0.3 }), slab(0.27, 0.26, 0.72, { k: 0.5, kt: 0.2, top: -0.4, z: -0.12 })]);
+    part(knee, accent, [...burst(4, 0.47, 0.195, 0.07, { top: -0.4 }), ...burst(4, 0.4, 0.165, 0.06, { top: -1.12 })]);
+    part(knee, dark, [slab(0.3, 0.1, 0.62, { k: 0.6, top: -0.46, z: 0.2 })]); // nẹp ống chân
+    const foot = joint(knee, 0, -LEG.shin);
+    part(foot, wrap, [
+      slab(0.36, 0.46, 0.34, { k: 1.1, kt: 1.15, top: 0.06 }),
+      slab(0.23, 0.46, 0.18, { k: 1.1, top: -0.1, x: s * 0.08, z: 0.36 }), slab(0.12, 0.4, 0.17, { k: 1.1, top: -0.11, x: -s * 0.14, z: 0.34 })
+    ]);
+    feet.push(foot);
+  });
+
+  // TÀ ÁO: ngắn tới giữa đùi; áo khoác của skin thì dài quá gối
+  const panel = (...a) => clothPanel(c, ...a);
+  c.cloth = look.coat
+    ? [panel(Math.PI, 0.5, 0.85, 1.3, cloth, accent, 2, true), ...[-1, 1].flatMap((s, i) => [
+        panel(s * 0.75, 0.5, 0.5, 1.2, cloth, accent, i, true), panel(s * 1.95, 0.5, 0.7, 1.25, cloth, accent, i, true)])]
+    : [panel(0, 0.5, 0.42, 1.25, cloth, accent, 2), panel(Math.PI, 0.5, 0.62, 1.3, cloth, accent, 2),
+        ...[-1, 1].flatMap((s, i) => [panel(s * 1.0, 0.5, 0.46, 0.85, cloth, accent, i), panel(s * 2.1, 0.5, 0.5, 1.0, cloth, accent, i)])];
+  finishBody(c, { elbows, feet, dim: LEG, style: NINJA });
+  c.blockBody.chest = chest;
+
+  // Quần áo đổi màu theo dạng trăng (người dùng): Trăng Khuất màu tối theo phe, Trăng Tròn TRẮNG.
+  // Viền / khăn màu phe giữ nguyên để vẫn nhận ra phe.
+  const W = look.full ?? FULL_LOOK;
+  c.outfit = [
+    { mat: top, dark: P.torso, full: W.torso },
+    { mat: cloth, dark: P.hood, full: W.hood },
+    { mat: hood, dark: P.hood, full: W.hood },
+    { mat: pants, dark: P.legs, full: W.legs },
+    { mat: wrap, dark: P.legs, full: W.legs }
+  ];
+}
+
 export class MoonShadow extends RobloxCharacter {
   constructor(scene, opts = {}) {
     const team = opts.team || 'blue';
@@ -97,83 +262,24 @@ export class MoonShadow extends RobloxCharacter {
     this.applyFormLook();
   }
 
-  // ---------- MÔ HÌNH: mũ trùm, khăn che mặt, khăn quàng dài, phi tiêu trên 2 tay ----------
+  // ---------- MÔ HÌNH: thân ghép khối + phi tiêu trên 2 tay ----------
   buildModel() {
     super.buildModel();
-    const P = this.palette;
-    const hoodMat = stdMat(this, P.hood, { roughness: 0.75 });
-    const clothMat = stdMat(this, P.torso, { roughness: 0.7 });
-    const legMat = stdMat(this, P.legs, { roughness: 0.7 });
-    const accentMat = stdMat(this, P.accent, { emissive: P.accentEmissive, roughness: 0.35 });
-    const steelMat = stdMat(this, 0xc9d2e8, { roughness: 0.25, metalness: 0.6 });
-
-    addFace(this, this.head, { eye: 0x241a4a, brow: 0x1a1430, mood: 'fierce' });
-
-    // Mũ trùm: đỉnh + 2 bên + sau gáy, chừa mặt
-    box(this.head, hoodMat, 1.42, 0.36, 1.42, 0, 0.74, 0);
-    for (const s of [-1, 1]) box(this.head, hoodMat, 0.16, 1.25, 1.3, s * 0.68, 0.1, -0.05);
-    box(this.head, hoodMat, 1.42, 1.35, 0.3, 0, 0.1, -0.62);
-    box(this.head, hoodMat, 1.42, 0.2, 0.18, 0, 0.5, 0.62);   // vành mũ trên trán
-    // Khăn che nửa dưới mặt
-    box(this.head, clothMat, 1.3, 0.42, 0.1, 0, -0.32, 0.65);
-    // Dải băng trán màu phe, 2 đuôi bay sau gáy
-    box(this.head, accentMat, 1.46, 0.12, 1.46, 0, 0.42, 0);
-    this.headTails = [];
-    for (const s of [-1, 1]) {
-      const t = box(this.head, accentMat, 0.12, 0.08, 0.9, s * 0.15, 0.42, -1.1);
-      t.rotation.y = s * 0.25;
-      this.headTails.push(t);
-    }
-
-    // Khăn quàng dài quấn cổ + vạt buông sau lưng (lắc theo nhịp chạy)
-    box(this.torso, accentMat, 2.1, 0.32, 1.15, 0, 0.9, 0);
-    this.scarf = new THREE.Group();
-    this.scarf.position.set(0.45, 0.85, -0.6);
-    this.torso.add(this.scarf);
-    const tail = box(this.scarf, accentMat, 0.42, 2.2, 0.1, 0, -1.1, 0);
-    tail.position.y = -1.1;
-
-    // Đai lưng + túi phi tiêu sau lưng
-    box(this.torso, legMat, 2.06, 0.3, 1.06, 0, -0.75, 0);
-    for (const s of [-1, 1]) {
-      const st = new THREE.Mesh(starGeo, steelMat);
-      st.rotation.x = Math.PI / 2;
-      st.scale.setScalar(0.32);
-      st.position.set(s * 0.45, -0.75, -0.56);
-      this.torso.add(st);
-    }
-    // Vạt áo ngắn
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.25, 0.7, 8), clothMat);
-    skirt.position.y = -1.2;
-    this.torso.add(skirt);
-    addBoots(this, legMat);
-    // Băng quấn cổ tay
-    for (const arm of [this.leftArm, this.rightArm]) box(arm, accentMat, 1.06, 0.2, 1.06, 0, -0.45, 0);
-
-    // Phi tiêu cầm trên 2 tay (xoay tròn): tay phải để phi, tay trước (trái) co lên trước mặt
-    this.handStar = new THREE.Mesh(starGeo, steelMat);
-    this.handStar.scale.setScalar(0.55);
-    this.handStar.position.set(0, -1.05, 0.3);
-    this.rightArm.add(this.handStar);
-    this.frontStar = new THREE.Mesh(starGeo, steelMat);
-    this.frontStar.scale.setScalar(0.5);
-    this.frontStar.position.set(0, -1.05, 0.3);
-    this.leftArm.add(this.frontStar);
-
     // Vật liệu phi tiêu dùng chung (không đưa vào this.materials để khỏi mờ theo bụi cỏ)
     this.starMats = { dark: new THREE.MeshBasicMaterial({ color: DARK, side: THREE.DoubleSide }), full: new THREE.MeshBasicMaterial({ color: MOON, side: THREE.DoubleSide }) };
     for (const m of Object.values(this.starMats)) m.userData.shared = true;
+    buildSelyxBody(this);
 
-    // Quần áo đổi màu theo dạng trăng (người dùng): Trăng Khuất màu tối theo phe, Trăng Tròn TRẮNG.
-    // Viền / khăn màu phe giữ nguyên để vẫn nhận ra phe.
-    const WHITE = { torso: 0xf4f6ff, legs: 0xdfe4f2, hood: 0xffffff };
-    this.outfit = [
-      { mat: this.torso.material, dark: P.torso, full: WHITE.torso },
-      { mat: this.leftThigh.material, dark: P.legs, full: WHITE.legs },
-      { mat: hoodMat, dark: P.hood, full: WHITE.hood },
-      { mat: clothMat, dark: P.torso, full: WHITE.torso },
-      { mat: legMat, dark: P.legs, full: WHITE.legs }
-    ];
+    // Phi tiêu kẹp trong bàn tay (xoay tròn): tay trước (trái) co lên trước mặt để phi
+    const [left, right] = this.blockBody.elbows;
+    this.handStar = new THREE.Mesh(starGeo, this.starMats.dark);
+    this.frontStar = new THREE.Mesh(starGeo, this.starMats.dark);
+    for (const [star, el] of [[this.handStar, right], [this.frontStar, left]]) {
+      star.scale.setScalar(0.52);
+      star.position.set(0, -1.0, 0.26);
+      star.rotation.x = Math.PI / 2;
+      el.add(star);
+    }
   }
 
   // Đổi hình theo dạng trăng: màu quần áo, màu phi tiêu trên tay
@@ -181,7 +287,7 @@ export class MoonShadow extends RobloxCharacter {
     if (!this.outfit) return;
     const full = this.isFullMoon;
     for (const o of this.outfit) o.mat.color.setHex(full ? o.full : o.dark);
-    this.handStar.material = this.frontStar.material = full ? this.starMats.full : this.starMats.dark;
+    this.handStar.material = this.frontStar.material = this.moonBadge.material = full ? this.starMats.full : this.starMats.dark;
   }
 
   // ---------- DẠNG TRĂNG ----------
@@ -748,15 +854,16 @@ export class MoonShadow extends RobloxCharacter {
 
     const punching = this.isPunching && this.punchTimer > 0;
     const skillThrow = this.throwTimer > 0;
-    // PHI BẰNG TAY TRƯỚC đang co (người dùng): từ tư thế co trước mặt giật ngược lên qua vai (-2.9)
-    // rồi bật mạnh ra trước (-1.4), tay mở ra ngoài lúc buông phi tiêu
+    // PHI BẰNG TAY TRƯỚC đang co (người dùng): giật ngược lên qua vai, khuỷu gập hết cỡ,
+    // rồi quất mạnh ra trước, khuỷu duỗi thẳng, tay mở ra ngoài lúc buông phi tiêu
     const flick = (t, dur) => {
       const p = 1 - t / dur;
-      if (p < 0.3) return { x: -2.0 - (p / 0.3) * 0.9, z: 0.4 };
+      if (p < 0.3) return { x: -1.0 - (p / 0.3) * 1.5, z: 0.25, el: -1.5 - (p / 0.3) * 0.5 };
       const q = (p - 0.3) / 0.7;
       const e = 1 - (1 - q) * (1 - q);
-      return { x: -2.9 + e * 1.5, z: 0.4 * (1 - e) };
+      return { x: -2.5 + e * 1.0, z: 0.25 * (1 - e), el: -2.0 * (1 - e) };
     };
+    const el = this.blockBody.elbows;
     const k = Math.min(1, 25 * dt);
 
     // Tay phải: để tự nhiên (chạy vung theo nhịp), giơ lên khi niệm chiêu
@@ -769,11 +876,17 @@ export class MoonShadow extends RobloxCharacter {
       this.leftShoulder.rotation.x = f.x;
       this.leftShoulder.rotation.z = f.z;
       this.frontPose = f.x;
+      this.frontElbow = el[0].rotation.x = f.el;
+      // Tay kia vung ra sau lấy đà
+      this.rightShoulder.rotation.x = THREE.MathUtils.lerp(this.rightShoulder.rotation.x, 0.55, k);
+      el[1].rotation.x = THREE.MathUtils.lerp(el[1].rotation.x, -0.7, k);
       leftThrow = true;
     } else {
-      this.frontPose = THREE.MathUtils.lerp(this.frontPose ?? -2.0, this.castPoseTimer > 0 ? -2.6 : -2.0, k);
+      this.frontPose = THREE.MathUtils.lerp(this.frontPose ?? -0.8, this.castPoseTimer > 0 ? -2.6 : -0.8, k);
+      this.frontElbow = THREE.MathUtils.lerp(this.frontElbow ?? -1.6, this.castPoseTimer > 0 ? -0.4 : -1.6, k);
+      el[0].rotation.x = this.frontElbow;
       this.leftShoulder.rotation.x = this.frontPose;
-      this.leftShoulder.rotation.z = 0.4; // hơi khép vào trước ngực
+      this.leftShoulder.rotation.z = 0.3; // hơi khép vào trước ngực
     }
 
     // X: xoay người theo từng vòng phi tiêu
@@ -782,9 +895,15 @@ export class MoonShadow extends RobloxCharacter {
     this.handStar.visible = false; // chỉ tay trước cầm phi tiêu
     this.frontStar.rotation.y += dt * (leftThrow ? 30 : 6);
     this.frontStar.visible = !leftThrow;
-    const sway = this.isMoving ? Math.sin(this.runCycle * 2) * 0.2 : Math.sin(this.animTime * 2) * 0.05;
-    this.scarf.rotation.x = (this.isMoving ? 0.7 : 0.15) + sway;
-    for (const t of this.headTails) t.rotation.x = (this.isMoving ? 0.5 : 0.1) + sway;
+    swayCloth(this, Math.min(1, 12 * dt));
+    // Khăn quàng: từng khúc lượn sóng trễ dần về ngọn; chạy thì bay gần ngang, đứng yên rủ xuống
+    const run = this.isMoving || this.isDashing, pitch = this.torso.rotation.x;
+    this.scarfTails.forEach((tail, i) => tail.forEach((g, n) => {
+      const wave = Math.sin(this.animTime * (run ? 11 : 2) - n * 0.9 + i * 1.7) * (run ? 0.16 : 0.05);
+      const rest = n ? (run ? 0.06 : -0.05) : (run ? 1.05 : 0.42) - pitch; // gốc: bù độ nghiêng của thân
+      g.rotation.x = THREE.MathUtils.lerp(g.rotation.x, rest + wave, Math.min(1, 10 * dt));
+      if (!n) g.rotation.z = (i ? 1 : -1) * 0.16;
+    }));
   }
 
   // ---------- CHƠI QUA MẠNG ----------
