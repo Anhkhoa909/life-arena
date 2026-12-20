@@ -242,5 +242,11 @@
 - `ribbon` (dải vải / tóc nhiều khúc) chuyển sang `blockBody.js` dùng chung với Selyx.
 - `test_skills` 925/925, `test_online` 96/96. Edge headless: trận 1v1 đánh thường, Z, C không lỗi; X kiểm bằng script (cả 3 ngoại hình).
 
+### 118. Ca Sĩ Nhà Leonidas: đầm dạ hội quý tộc (20/12/2026)
+- Người dùng muốn váy kiêu sa hơn, đậm chất quý tộc. Thay váy 3 tầng bằng đầm chuông dài chấm gót (`buildGown` trong `archer.js`, bật bằng `skin.block.gown`): 16 nếp gấp, xẻ trước lộ lụa ngà thêu vàng, gấu ren, nơ to sau eo, đuôi váy 2 khúc kéo lê.
+- Áo trễ vai, corset đan dây vàng, cổ quạt ren sau gáy, vòng cổ ngọc đỏ, tay phồng, găng dài, vương miện. Ống tên thu nhỏ.
+- Dáng đứng / chạy riêng (`LADY`): thẳng người, bước ngắn. Chân bị váy che nên ẩn đi để không chọc thủng váy. Chỉ số không đổi.
+- `test_skills` 925/925, `test_online` 96/96. Edge headless: mặc skin này đánh trận 1v1 (đánh thường, Z, X, C), không lỗi.
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.

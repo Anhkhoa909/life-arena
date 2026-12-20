@@ -65,13 +65,74 @@ const ARCHER = {
   run: { base: -0.24, swing: 0.8, knee: 1.5, pitch: 0.06, roll: 0, elbow: -1.2, spread: 0.0, bob: 0.12 },
   cast: 0.12
 };
+// Mặc đầm dài (skin Ca Sĩ Nhà Leonidas): đứng thẳng, hai tay giang khỏi váy, bước chạy ngắn & êm
+const LADY = {
+  stand: { thigh: [-0.14, 0.1], knee: [0.16, 0.08], pitch: -0.1, armOut: 0.36, elbow: [-0.5, -0.7], spread: 0.04 },
+  run: { base: -0.14, swing: 0.5, knee: 0.8, pitch: 0.0, roll: 0, elbow: -0.9, spread: 0.0, bob: 0.07 },
+  cast: 0.06
+};
 const LEG = { thigh: 1.5, shin: 1.55, foot: 0.28, hipY: -0.25 };
 const UPPER = 0.96, FORE = 0.8;         // bắp tay, cẳng tay tới giữa bàn tay
 const AIM_YAW = 0.45;                   // người xoay nghiêng khi giương cung
 const STRING_Z = -0.5, DRAW = 0.8;      // dây cung nghỉ ở sau tay nắm bao xa, kéo thêm bao xa
 const BOW_TIP = 1.62;
 
-// Skin đổi qua skin.block: { skin, hair, skirt: [màu từng tầng], gown: váy dài, boot, glove, metal, wood, tail: màu tà sau }
+// ĐẦM DẠ HỘI (look.gown: { velvet, fold, silk, lace }): hình chuông 3 khúc nối nhau dài tới gót, nếp gấp dọc,
+// xẻ trước lộ lụa ngà thêu vàng, gấu ren, đuôi váy kéo lê. Khúc dưới treo vào khúc trên nên đung đưa liền một mảng.
+function buildGown(c, G, gold) {
+  const velvet = stdMat(c, G.velvet, { roughness: 0.6 }), fold = stdMat(c, G.fold, { roughness: 0.8 });
+  const silk = stdMat(c, G.silk, { roughness: 0.45 }), lace = stdMat(c, G.lace, { roughness: 0.7 });
+  const BZ = 0.92;
+  // [độ cao so với khúc trên, chiều cao, rộng trên, rộng dưới]
+  const rows = [[-0.02, 1.0, 0.86, 1.8], [-0.98, 1.08, 1.78, 2.44], [-1.06, 1.16, 2.42, 2.9]];
+  let parent = c.torso;
+  c.skirtTiers = rows.map(([y, h, w0, w1], i) => {
+    const g = parent = joint(parent, 0, y);
+    const s = w1 / w0;
+    useBulk({ x: 1, z: BZ });
+    part(g, fold, burst(4, w0 * 0.96, w0 * 0.4, h, { k: s, kt: s }));                       // thân chuông
+    part(g, velvet, burst(8, w0 * 1.02, w0 * 0.11, h + 0.01, { k: s, kt: s, rot: Math.PI / 16 })); // 16 nếp gấp dọc
+    // Dải đặt dọc mặt trước / sau theo độ dốc của váy: x = lệch ngang ở đầu trên, dx = lệch thêm ở gấu
+    const slope = Math.atan(((w1 - w0) / 2) * BZ / h), len = h / Math.cos(slope);
+    const strip = (w, t, o, lift) => slab(w, t, len + 0.02, o).rotateX(-slope).translate(0, 0, (w0 / 2) * BZ + lift);
+    useBulk({ x: 1, z: 1 });
+    const pw = 0.3 + i * 0.3, pk = (pw + 0.3) / pw;                                         // lụa ngà loe dần xuống
+    part(g, silk, [strip(pw, 0.14, { k: pk }, 0.03)]);
+    part(g, gold, [-1, 1].map((q) => slab(0.09, 0.1, Math.hypot(len, 0.15) + 0.02).rotateZ(q * Math.atan(0.15 / len)).translate(q * pw / 2, 0, 0).rotateX(-slope).translate(0, 0, (w0 / 2) * BZ + 0.09)));
+    // Hoa văn thêu vàng hình thoi trên lụa
+    part(g, gold, [0.3, 0.72].flatMap((f) => [0.2 + i * 0.05, 0.1].map((d, n) => slab(d, 0.05, d).translate(0, d / 2, 0).rotateZ(Math.PI / 4).translate(n ? 0 : 0, -len * f - (n ? d + 0.12 : 0), 0.08).rotateX(-slope).translate(0, 0, (w0 / 2) * BZ + 0.04))));
+    return g;
+  });
+  // Vạt ngắn quanh eo, nhọn phía trước
+  const [hip, , low] = c.skirtTiers;
+  useBulk({ x: 1, z: BZ });
+  part(hip, velvet, burst(4, 0.94, 0.39, 0.4, { k: 1.5, kt: 1.5, top: 0.04 }));
+  part(hip, gold, burst(4, 1.42, 0.59, 0.05, { k: 1.03, kt: 1.03, top: -0.34 }));
+  // Gấu: viền vàng + 2 lớp ren
+  part(low, gold, burst(8, 3.0, 0.6, 0.09, { top: -1.05 }));
+  part(low, lace, [...burst(8, 2.88, 0.5, 0.14, { k: 1.03, kt: 1.03, top: -1.12 }), ...burst(8, 2.94, 0.36, 0.12, { k: 1.03, kt: 1.03, top: -1.2, rot: 0.2 })]);
+  // Đuôi váy kéo lê phía sau: 2 khúc, khúc trên ôm theo váy, khúc dưới trải ra sàn; có nếp gấp, viền vàng
+  useBulk({ x: 1, z: 1 });
+  const train = joint(low, 0, -0.12, -1.06), sweep = joint(train, 0, -0.85);
+  c.gownTrain = [train, sweep];
+  for (const [g, w, h, k, hem] of [[train, 1.25, 0.85, 1.25, false], [sweep, 1.5625, 0.95, 1.35, true]]) {
+    part(g, gold, [slab(w + 0.14, 0.07, h + 0.03, { k }), ...(hem ? [slab((w + 0.14) * k, 0.16, 0.1, { top: -h + 0.07 })] : [])]);
+    part(g, fold, [slab(w, 0.13, h + 0.02, { k })]);
+    part(g, velvet, [-0.4, -0.2, 0, 0.2, 0.4].map((f) => slab(w * 0.13, 0.2, h + 0.02, { k }).applyMatrix4(new THREE.Matrix4().makeShear(0, 0, -w * f * (k - 1) / h, 0, 0, 0)).translate(w * f, 0, 0)));
+  }
+  // Nơ to sau eo: 2 cánh, 2 dải, nút vàng
+  const bow = joint(hip, 0, -0.22, -0.66);
+  for (const q of [-1, 1]) {
+    part(bow, velvet, [slab(0.2, 0.2, 0.62, { k: 2.6, kt: 1.3 }).rotateZ(q * 1.42), slab(0.22, 0.1, 0.95, { k: 1.9 }).rotateX(0.5).rotateZ(q * 0.3)]);
+    part(bow, gold, [slab(0.5, 0.24, 0.06, { top: -0.6 }).rotateZ(q * 1.42), slab(0.42, 0.12, 0.06, { top: -0.92 }).rotateX(0.5).rotateZ(q * 0.3)]);
+  }
+  part(bow, gold, [slab(0.26, 0.3, 0.26, { top: 0.13 })]);
+  c.cloth = [];
+  // Váy chấm gót che kín chân: ẩn chân để sải bước không chọc thủng váy
+  c.leftHip.visible = c.rightHip.visible = false;
+}
+
+// Skin đổi qua skin.block: { skin, hair, skirt: [màu từng tầng], gown: đầm dạ hội (buildGown), boot, glove, metal, wood, tail: màu tà sau }
 function buildVenyaBody(c) {
   const P = c.palette, look = c.skin?.block ?? {};
   const top = c.torso.material, pants = c.leftThigh.material, skin = c.leftArm.children[0].material;
@@ -110,10 +171,9 @@ function buildVenyaBody(c) {
 
   // VÁY: khối ngang xếp tầng, tầng dưới rộng hơn tầng trên, mỗi tầng một viền; đung đưa trễ dần xuống dưới
   useBulk({ x: 1.05, z: 0.95 });
-  const rows = look.gown
-    ? [[0.95, 0.02, 0.62, 1.55], [1.25, -0.46, 0.7, 1.5], [1.62, -1.02, 0.8, 1.35]]
-    : [[0.9, 0.0, 0.42, 1.5], [1.16, -0.32, 0.42, 1.42], [1.42, -0.64, 0.44, 1.28]];
-  c.skirtTiers = rows.map(([w, y, h, k], i) => {
+  const rows = [[0.9, 0.0, 0.42, 1.5], [1.16, -0.32, 0.42, 1.42], [1.42, -0.64, 0.44, 1.28]];
+  if (look.gown) buildGown(c, look.gown, metal);
+  else c.skirtTiers = rows.map(([w, y, h, k], i) => {
     const g = joint(c.torso, 0, y);
     part(g, tiers[i % tiers.length], burst(4, w, w * 0.414, h, { k, kt: k }));
     part(g, accent, burst(4, w * k * 1.01, w * k * 0.418, 0.08, { k: 1.03, kt: 1.03, top: -h + 0.06 }));
@@ -121,7 +181,7 @@ function buildVenyaBody(c) {
   });
   // 2 tà gió dài phía sau
   useBulk({ x: 1, z: 1 });
-  c.cloth = [-1, 1].map((s, i) => clothPanel(c, Math.PI - s * 0.42, 0.4, 0.36, look.gown ? 1.5 : 1.15, tail, accent, i, true));
+  c.cloth ??= [-1, 1].map((s, i) => clothPanel(c, Math.PI - s * 0.42, 0.4, 0.36, 1.15, tail, accent, i, true));
 
   // ĐẦU: không mặt; tóc mái chéo, đuôi ngựa cao nhiều đốt, kẹp tóc hình lá
   c.head.scale.setScalar(0.54);
@@ -184,7 +244,7 @@ function buildVenyaBody(c) {
   });
 
   // GIÁP VAI TRÁI (tay cầm cung): 3 lá xếp tầng
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < (look.gown ? 0 : 3); i++) {
     const leaf = part(c.leftShoulder, i % 2 ? metal : accent, [slab(0.12, 0.62 - i * 0.04, 0.2, { kt: 1.15, top: 0.1 }), slab(0.11, 0.7 - i * 0.04, 0.42, { kt: 0.15, top: -0.08 })]);
     leaf.position.set(-0.1 - i * 0.07, 0.24 - i * 0.16, 0);
     leaf.rotation.z = -0.75 + i * 0.16;
@@ -193,6 +253,7 @@ function buildVenyaBody(c) {
   // ỐNG TÊN chéo sau lưng phải
   const quiver = c.quiver = joint(c.torso, 0.2, 0.78, -0.58);
   quiver.rotation.set(-0.1, 0, -0.5);
+  if (look.gown) { quiver.scale.setScalar(0.78); quiver.position.y = 0.9; } // gọn lại, không đâm vào nơ
   part(quiver, boot, burst(4, 0.5, 0.21, 1.6, { k: 0.8, kt: 0.8, top: 0.7 }));
   part(quiver, metal, [...burst(4, 0.58, 0.24, 0.12, { top: 0.74 }), ...burst(4, 0.5, 0.21, 0.08, { top: -0.1 }), ...burst(4, 0.46, 0.19, 0.12, { k: 0.6, kt: 0.6, top: -0.86 })]);
   for (const [x, z, h] of [[-0.12, 0.05, 1.2], [0.06, -0.08, 1.34], [0.12, 0.1, 1.12]]) {
@@ -228,7 +289,7 @@ function buildVenyaBody(c) {
     return m;
   });
 
-  finishBody(c, { elbows, feet, dim: LEG, style: ARCHER });
+  finishBody(c, { elbows, feet, dim: LEG, style: look.gown ? LADY : ARCHER });
   c.blockBody.chest = chest; // skin gắn đồ lên mặt ngực
 }
 
@@ -306,7 +367,20 @@ export class WindArcher extends RobloxCharacter {
     // Váy: từng tầng đung đưa trễ dần; sải chân thì váy xoè theo bước
     const run = this.isMoving || this.isDashing, pitch = this.torso.rotation.x;
     const stride = Math.max(Math.abs(this.leftHip.rotation.x), Math.abs(this.rightHip.rotation.x));
-    this.skirtTiers.forEach((g, i) => {
+    if (this.gownTrain) {
+      // Đầm dài: rủ thẳng xuống dù người nghiêng, chạy thì cả chuông váy lùa ra sau, gợn từ trên xuống
+      this.skirtTiers.forEach((g, i) => {
+        const t = this.animTime * (run ? 7 : 1.5) - i * 0.9, k = Math.min(1, (12 - i * 3) * dt);
+        g.rotation.x = L(g.rotation.x, (i ? 0 : -pitch * 0.85) + (run ? 0.07 : 0) + Math.sin(t) * (run ? 0.025 : 0.008), k);
+        g.rotation.z = L(g.rotation.z, Math.cos(t) * (run ? 0.03 : 0.01), k);
+      });
+      const hip = this.skirtTiers[0];
+      hip.scale.z = L(hip.scale.z, 1 + Math.min(0.25, stride * 0.3), Math.min(1, 10 * dt));
+      this.gownTrain.forEach((g, i) => {
+        const wave = Math.sin(this.animTime * (run ? 8 : 1.4) - i * 1.1) * (run ? 0.07 : 0.015);
+        g.rotation.x = L(g.rotation.x, (i ? (run ? 0.42 : 0.66) : (run ? 0.52 : 0.4)) + wave, Math.min(1, 8 * dt));
+      });
+    } else this.skirtTiers.forEach((g, i) => {
       const f = (i + 1) / 3, t = this.animTime * (run ? 9 : 1.8) - i * 0.8;
       const k = Math.min(1, (14 - i * 3) * dt);
       g.rotation.x = L(g.rotation.x, (run ? 0.16 * f : 0) - pitch * 0.5 * f + Math.sin(t) * (run ? 0.05 : 0.015) * f, k);
@@ -356,7 +430,7 @@ export class WindArcher extends RobloxCharacter {
     el[0].rotation.x = THREE.MathUtils.lerp(el[0].rotation.x, -0.04, aim);
 
     // Cung giữ hướng riêng, không phụ thuộc tay: bên hông thì ngả ra trước, ngắm thì dựng đứng
-    const bowQ = _q2.setFromEuler(_e1.set(0.5, 0, 0.12)).slerp(_q3.setFromEuler(_e1.set(-elev, 0, -0.1)), aim).premultiply(inv);
+    const bowQ = _q2.setFromEuler(_e1.set(0.5, 0, this.gownTrain ? -0.5 : 0.12)).slerp(_q3.setFromEuler(_e1.set(-elev, 0, -0.1)), aim).premultiply(inv);
     const armQ = _q3.copy(LS.quaternion).multiply(el[0].quaternion);
     this.bowPivot.quaternion.copy(_q4.copy(armQ).invert()).multiply(bowQ);
 

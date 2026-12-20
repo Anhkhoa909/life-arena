@@ -1184,12 +1184,12 @@ export const SKINS = {
     desc: 'Giọng ca của nhà hát Leonidas. Đêm khai tiệc, cô hát dưới chiếc mặt nạ vàng, và mũi tên nào cũng mang theo một cánh hồng.',
     source: 'Hòm Đại Tiệc (sự kiện Đại Tiệc Thiên Tài)',
     palette: { torso: 0x7a1230, legs: 0x4a0a1e, skin: 0xf8d6b8, accent: GOLD, accentEmissive: 0x6a4a00 },
-    block: { skin: 0xf8d6b8, gown: true, skirt: [0x9a1a3e, 0x5a0c22, 0x9a1a3e], boot: 0x4a0a1e, glove: 0xfff4f0, metal: 0xf0b83c, wood: 0xf0b83c, tail: 0x5a0c22 }, // thân ghép khối (archer.js)
+    block: { skin: 0xf8d6b8, gown: { velvet: 0x96163c, fold: 0x560a20, silk: 0xfbeeda, lace: 0xfffaf2 }, boot: 0x4a0a1e, glove: 0xfff4f0, metal: 0xf0b83c, wood: 0xf0b83c, tail: 0x5a0c22 }, // thân ghép khối (archer.js)
     // Hiệu ứng chiêu: gió hồng, lá -> cánh hoa hồng, vệt xoáy & mắt xích vàng
     fxColors: { wind: 0xff7aa0, leaves: [0xff2d55, 0xff6a8a, 0xc8103a, 0xffd0dc], arc: 0xffd86a },
     build(champ) {
       stripGear(champ);
-      // Thân, váy dài 3 tầng viền vàng, găng ren, cung vàng: thân ghép khối của Venya đã dựng theo bảng màu & block ở trên
+      // Thân, đầm dạ hội, găng ren, cung vàng: thân ghép khối của Venya đã dựng theo bảng màu & block ở trên
       const gold = goldMat(champ);
       const velvet = stdMat(champ, 0x9a1a3e, { roughness: 0.85 });
       const hair = stdMat(champ, 0x6a1020, { roughness: 0.55 });
@@ -1236,16 +1236,42 @@ export const SKINS = {
         const a = (i / 4) * Math.PI * 2 + 0.6;
         addRose(H, Math.sin(a) * 0.62, 0.98, -0.2 + Math.cos(a) * 0.62, 0.8).rotation.y = a;
       }
-      // Cổ áo xếp ly trắng 2 tầng, hoa hồng cài ngực
-      useBulk({ x: 1, z: 0.9 });
-      part(T, lace, [...burst(6, 1.1, 0.3, 0.1, { k: 0.9, top: 1.72 }), ...burst(6, 1.26, 0.32, 0.09, { k: 0.9, top: 1.6, rot: 0.26 })]);
+      // Vương miện nhỏ: 5 chóp vàng nạm ngọc đỏ ôm chân búi tóc
+      const ruby = stdMat(champ, 0xff2a3a, { emissive: 0xaa0010, emissiveIntensity: 0.8, roughness: 0.2 });
+      part(H, gold, [slab(1.2, 0.1, 0.12, { top: 0.96, z: 0.5 }), ...[-2, -1, 0, 1, 2].map((n) => slab(0.05, 0.06, 0.5 - Math.abs(n) * 0.11, { k: 4, top: 1.4 - Math.abs(n) * 0.11, x: n * 0.23, z: 0.5 }))]);
+      part(H, ruby, [-2, 0, 2].map((n) => slab(0.12, 0.06, 0.14, { top: 1.04, x: n * 0.23, z: 0.55 })));
+
+      // Áo trễ vai: vai & ngực trên để trần, viền ren vòng quanh, corset đan dây vàng
+      champ.leftArm.material = champ.rightArm.material = H.material;
+      useBulk({ x: 1, z: 0.8 });
+      part(T, H.material, burst(4, 1.3, 0.48, 0.34, { k: 0.9, kt: 0.95, top: 1.52 }));
+      part(T, lace, [...burst(8, 1.36, 0.22, 0.12, { k: 1.04, top: 1.28 }), ...burst(8, 1.34, 0.16, 0.12, { k: 1.04, top: 1.2, rot: 0.2 })]);
+      part(T, gold, burst(4, 1.26, 0.47, 0.05, { top: 1.1 }));
       useBulk({ x: 1, z: 1 });
-      addRose(chest, -0.34, 0.3, 0.2, 1.1);
-      // Tay áo phồng
-      for (const sh of [champ.leftShoulder, champ.rightShoulder]) {
-        part(sh, velvet, [...burst(3, 0.74, 0.52, 0.32, { k: 1.12, kt: 1.12, top: 0.36 }), ...burst(3, 0.82, 0.58, 0.3, { k: 0.72, kt: 0.72, top: 0.04 })]);
-        part(sh, gold, burst(4, 0.62, 0.26, 0.08, { top: -0.24 }));
+      part(chest, gold, [0.0, -0.2, -0.4, -0.6].flatMap((y, n) => [-1, 1].map((s) => slab(0.36 - n * 0.04, 0.05, 0.04, { top: 0.02 }).rotateZ(s * 0.5).translate(0, y, 0.13 - n * 0.005))));
+      part(chest, gold, [-1, 1].map((s) => slab(0.05, 0.08, 1.0, { top: 0.14 }).rotateZ(-s * 0.1).translate(s * 0.27, 0, 0.1)));
+      // Vòng cổ: dải vàng, 3 giọt ngọc đỏ rủ xuống ngực; trâm hoa hồng cài lệch
+      part(T, gold, burst(4, 0.52, 0.215, 0.12, { top: 1.8 }));
+      part(T, ruby, [-1, 0, 1].map((s) => slab(0.11, 0.07, s ? 0.15 : 0.24, { k: 0.3, top: s ? 1.69 : 1.67, x: s * 0.16, z: 0.27 + (s ? 0 : 0.03) })));
+      addRose(chest, -0.4, 0.2, 0.14, 0.9);
+      // Cổ quạt ren dựng sau gáy, gân vàng
+      for (let n = -3; n <= 3; n++) {
+        const rib = new THREE.Group();
+        rib.position.set(n * 0.14, 1.46, -0.36 + Math.abs(n) * 0.06);
+        rib.rotation.set(-0.42, -n * 0.2, -n * 0.24);
+        T.add(rib);
+        const h = 1.0 - Math.abs(n) * 0.09;
+        part(rib, lace, [slab(0.44, 0.05, h, { k: 0.42, top: h })]);
+        part(rib, gold, [slab(0.04, 0.09, h, { top: h + 0.02 }), slab(0.12, 0.1, 0.12, { k: 0.4, top: h + 0.1 })]);
       }
+      // Tay phồng trễ vai, bèo ren, găng trắng dài quá khuỷu
+      for (const sh of [champ.leftShoulder, champ.rightShoulder]) {
+        part(sh, velvet, [...burst(4, 0.6, 0.25, 0.2, { k: 1.3, kt: 1.3, top: 0.02 }), ...burst(4, 0.78, 0.325, 0.22, { k: 0.72, kt: 0.72, top: -0.17 })]);
+        part(sh, gold, burst(4, 0.6, 0.25, 0.06, { top: -0.36 }));
+        part(sh, lace, [...burst(4, 0.52, 0.15, 0.14, { k: 1.3, kt: 1.3, top: -0.4 }), ...burst(4, 0.38, 0.16, 0.42, { k: 0.95, kt: 0.95, top: -0.62 })]);
+      }
+      // Hoa hồng cài quanh eo váy
+      for (const a of [-1.15, 1.15, -2.1, 2.1]) addRose(champ.skirtTiers[0], Math.sin(a) * 0.76, -0.36, Math.cos(a) * 0.7, 0.75).rotation.y = a;
       // Cung quấn hoa hồng
       addRose(champ.bowPivot, 0, 0.36, 0.16, 0.9);
       addRose(champ.bowPivot, 0, -0.36, 0.16, 0.7);
