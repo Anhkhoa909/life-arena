@@ -5,7 +5,7 @@ import { horizontalDistance } from './world.js';
 import { soundFX } from './audio.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { stdMat } from './modelParts.js';
-import { slab, burst, part, joint, useBulk, clearBody, finishBody, clothPanel, swayCloth } from './blockBody.js';
+import { slab, burst, part, joint, useBulk, clearBody, finishBody, clothPanel, swayCloth, ribbon } from './blockBody.js';
 
 // ========================================================
 // TƯỚNG 10: ẢNH SÁT · NGUYỆT ẢNH PHI TIÊU (xạ thủ phi tiêu, ý tưởng của người dùng, 27/11/2026)
@@ -89,17 +89,6 @@ const NINJA = {
 const LEG = { thigh: 1.5, shin: 1.5, foot: 0.28, hipY: -0.25 };
 // Trăng Tròn: quần áo trắng (skin đổi qua skin.block.full)
 const FULL_LOOK = { torso: 0xf4f6ff, legs: 0xdfe4f2, hood: 0xffffff };
-
-// Dải vải nhiều khúc nối nhau (đuôi khăn): trả về các khớp từ gốc tới ngọn
-function ribbon(parent, mat, x, y, z, w, h, n) {
-  const joints = [];
-  for (let i = 0, g = parent; i < n; i++) {
-    g = i ? joint(g, 0, -h) : joint(g, x, y, z);
-    part(g, mat, [slab(w * (1 + i * 0.14), 0.08, h + 0.04, { k: 1.14 })]);
-    joints.push(g);
-  }
-  return joints;
-}
 
 // Skin đổi qua skin.block: { full: màu dạng Trăng Tròn, coat: áo khoác dài, noStar: bỏ đại phi tiêu sau lưng }
 function buildSelyxBody(c) {

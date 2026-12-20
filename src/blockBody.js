@@ -261,3 +261,14 @@ export function swayCloth(c, k) {
     lo.rotation.x = THREE.MathUtils.lerp(lo.rotation.x, a - b, k);
   });
 }
+
+// Dải vải nhiều khúc nối nhau (đuôi khăn, tóc đuôi ngựa): trả về các khớp từ gốc tới ngọn
+export function ribbon(parent, mat, x, y, z, w, h, n) {
+  const joints = [];
+  for (let i = 0, g = parent; i < n; i++) {
+    g = i ? joint(g, 0, -h) : joint(g, x, y, z);
+    part(g, mat, [slab(w * (1 + i * 0.14), 0.08, h + 0.04, { k: 1.14 })]);
+    joints.push(g);
+  }
+  return joints;
+}

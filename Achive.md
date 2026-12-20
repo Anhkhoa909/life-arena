@@ -235,5 +235,12 @@
 - Tà áo (`clothPanel`, `swayCloth`) chuyển từ `tyrant.js` sang `blockBody.js` để các tướng mặc váy dùng chung.
 - `test_skills` 925/925. `test_online` 96/96, đôi lúc rớt "máu 4 tướng khớp" (bản cũ cũng vậy, xem TODO). Edge headless: trận 1v1 đánh thường, Z, X, C, không lỗi.
 
+### 117. Venya: thân ghép khối + động tác kéo cung + 2 skin (20/12/2026)
+- Người dùng chốt kiểu pha: thân & tay chân là khối tổng (tấm vát xoay chồng), váy & phụ kiện là khối ngang xếp tầng. Dáng mảnh, eo thon, bốt cao, váy 3 tầng viền sáng, 2 tà gió phía sau, đuôi ngựa 4 đốt, giáp vai lá, ống tên. Không có mặt.
+- Kéo cung thật (`poseBow`): người xoay nghiêng, tay phải nắm đúng dây (`reach`: tự tính góc vai & khuỷu), dây cong theo tay, có mũi tên lắp sẵn; nhịp kéo theo hồi chiêu đòn thường nên tốc đánh nhanh thì kéo nhanh. Chiêu C ngắm lên trời. Buông cung thì cầm bên hông. Chỉ số & chiêu không đổi.
+- Người Mang Cờ và Ca Sĩ Nhà Leonidas (váy dài 3 tầng, giữ mặt nạ vàng) dựng lại theo thân mới.
+- `ribbon` (dải vải / tóc nhiều khúc) chuyển sang `blockBody.js` dùng chung với Selyx.
+- `test_skills` 925/925, `test_online` 96/96. Edge headless: trận 1v1 đánh thường, Z, C không lỗi; X kiểm bằng script (cả 3 ngoại hình).
+
 ### Việc có thể làm tiếp
 - Đã chuyển sang [TODO.md](TODO.md) (28/11/2026). Việc chưa làm ghi ở đó; file này chỉ ghi việc đã xong.
